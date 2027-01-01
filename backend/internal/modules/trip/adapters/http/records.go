@@ -107,7 +107,7 @@ func projectTrip(v app.TripView) map[string]any {
 	}
 	for key, value := range map[string]any{"revision": v.ReviewRevision, "effective_revision": v.EffectiveRevision, "operational_revision": v.Revision, "received_at": orgtime.FormatInstant(v.ReceivedAt),
 		"start_reading": projectReading(v.Start), "final_reading": final, "usage": projectUsage(v.Usage), "history": history, "closure": closure, "handovers": handovers,
-		"timeline": timeline, "timeline_truncated": v.TimelineTruncated, "data_mode": "SYNTHETIC"} {
+		"timeline": timeline, "timeline_truncated": v.TimelineTruncated, "implement_ids": append([]string{}, v.ImplementIDs...), "data_mode": "SYNTHETIC"} {
 		out[key] = value
 	}
 	return out

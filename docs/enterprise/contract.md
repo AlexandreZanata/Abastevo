@@ -5024,9 +5024,10 @@ Evidence.
 
 - **B-BR-EMP-286 — One decision command per reading.** A member with
   `meter.reading.correct` covering the reading's asset decides one reading of
-  a meter's open segment through one company command naming the reading, the
-  expected current history revision of that reading (0 when it has none), a
-  decision `SUPERSEDE`, `VOID` or `CONFIRM`, and a reason (1 to 280
+  a meter's open segment, or a `SUSPECT` reading of a closed one, of a meter in
+  service or removed (BR-METER-011), through one company command naming the
+  reading, the expected current history revision of that reading (0 when it has
+  none), a decision `SUPERSEDE`, `VOID` or `CONFIRM`, and a reason (1 to 280
   characters, no control characters). A `SUPERSEDE` also states the meter
   kind and the corrected value in exact base units, and optionally a corrected
   declaration (instant, zone and offset together). The command needs fresh company proof,
@@ -5035,7 +5036,8 @@ Evidence.
   state check; a stale expected revision is `CONFLICT`; the segment's
   installation opening reading is its anchor and is refused
   `VALIDATION_FAILED` (replacement and reset belong to EMP-METER-005). A
-  reading of another organization, asset or meter is `NOT_FOUND`.
+  reading of another organization, asset or meter is `NOT_FOUND`, and so is a
+  `VALID` reading of a closed segment, which stays as the closing counted it.
 - **B-BR-EMP-287 — Supersession and void.** `SUPERSEDE` records a new
   reading with the corrected value and either the original declaration or a
   corrected one (instant, zone, offset), the deciding member as author, the
@@ -5045,6 +5047,10 @@ Evidence.
   changed otherwise; the new reading is classified by the EMP-METER-003
   validator against the series without the original, so a correction that
   still breaks monotonicity is stored `SUSPECT` and its flags are returned.
+  The corrected instant stays in the segment of the original
+  (`VALIDATION_FAILED` otherwise). In a segment closed by a reset the value
+  recorded before the reset is the last valid point of the series, so no
+  decision makes a higher reading `VALID`.
   `VOID` makes a `VALID` or `SUSPECT` reading `VOIDED` (cause `VOIDED`) with
   actor and reason. `VOIDED` is terminal; a reading is superseded at most
   once.
@@ -5074,17 +5080,24 @@ Evidence.
   changes, because no amendment consumer can apply it yet (EMP-PLAT-016 owns
   the kernel); a parent in any other review state is decided directly.
 - **B-BR-EMP-291 — History and suspect list.** The history of a meter lists
-  every reading of its open segment in series order with value, both
-  instants, origin, method, author, capture, recorded and current state,
+  every reading of every segment, of a meter in service or removed, in series
+  order with its segment (when it opened and, once closed, the instant, the
+  change and the value recorded then), value, both instants, origin, method,
+  author, capture, recorded and current state,
   flags, note, current revision, the supersession links in both directions
   and the reason of a person decision, filterable by current state, keyset
   paginated, under `fleet.asset.read` (SELF on an assigned asset included).
-  The suspect list returns the meter's `SUSPECT` readings with their flags and
-  their current valid neighbours, under `meter.reading.correct`.
+  The suspect list returns the meter's `SUSPECT` readings of every segment with
+  their flags and their current valid neighbours in the same segment, under
+  `meter.reading.correct`. The page of a removed meter also describes the meter,
+  because the latest route answers `NOT_FOUND` for it. The list of the meters of
+  an asset includes the removed ones with their last valid reading.
 - **BUC-EMP-145 — Correct a typing error.** A supervisor opens the suspect
   list, supersedes the wrong reading with the right value and a reason; the
   original stays visible as `VOIDED`, the correction becomes current, and
   readings that were suspect because of the error return to `VALID`.
+  The same holds when the odometer was reset or replaced before anyone looked:
+  the history shows both periods and the value read at the change.
 - **BUC-EMP-146 — Void a reading.** A supervisor voids a reading recorded for
   the wrong asset with a reason; it leaves the current value and usage and
   stays visible.
@@ -9652,9 +9665,9 @@ operator path; it does not enable anything by itself.
 - **B-BR-EMP-580 — Shared Go and Kotlin F6 domain parity.** `contracts/testdata/enterprise/{stock,maintenance,intelligence}/*.psv` bind identical exact results across Go (`fuelstock/domain`, `maintenance/domain/plan`, `intelligence/domain`) and Android Kotlin (`EnterpriseFuelStock`, `EnterpriseMaintenanceCalculator`, `EnterpriseKpiCalculator`).
 - **B-BR-EMP-581 — Non-judgmental price comparisons (`EMP-KPI-005`, `VAL-15`).** `EvaluatePriceComparison` (`price-comparison-v1`) isolates comparable sources (`OFFICIAL`, `COMMUNITY`, `ANNOUNCED`, `NEGOTIATED`), refuses mismatched payment conditions (`CONDITION_MISMATCH`), stale references, or low station coverage, and never emits `"prejuízo"`/`"economia"` claim wording.
 - **B-BR-EMP-582 — Bounded findings detection and reprocessing (`EMP-FIND-001..003/005`).** Thresholded detectors (`FT-001..006`) enforce bounded configuration ranges, create at most one open finding per `(finding_type, subject_key, method_version)`, and reprocessing runs (`org_finding_runs`) supersede only undecided findings (`SUPERSEDED`) while leaving terminal decisions intact.
-- **B-BR-EMP-583 — Findings workflow & self-resolve separation (`EMP-FIND-004`).** Neither the author of the record nor the employee it concerns (the one responsible for a fueling, or the member of a reading) takes or decides the finding (`409 SELF_APPROVAL`), also under another membership of the same person; the queue lists first the findings that wait for a decision and, in them, `HIGH`, `MEDIUM` and `LOW`, each from the newest; decided findings (`CONFIRMED`, `EXPLAINED`, `FALSE_POSITIVE`) require justification and reject subsequent mutations (`409 FINDING_CLOSED`).
-- **B-BR-EMP-584 — Recurring/fine costs, payable statements & accounting views (`EMP-EXP-007`, `EMP-FIN-005/006`).** Records recurring/fine obligations (`INTERNAL_STOCK_DISPENSE`/`WORK_ORDER`/`FINE_OR_RECURRING`), groups payables into statements (`CARD_STATEMENT`, `SUPPLIER_INVOICE`), and exports separate `COMPETENCE` and `CASH` accounting CSVs (`fin.accounting_competence.csv`, `fin.accounting_cash.csv`). A recurring cost or fine names an asset of the company (`404 NOT_FOUND`) and the month of its own reporting day in the company's time zone (BR-TIME-004; `422 VALIDATION_FAILED`), which is not locked (`409 PERIOD_LOCKED`); it needs no second person. A statement names recorded payables of the company (`404 NOT_FOUND`), stays `OPEN` and records no payment (`422 VALIDATION_FAILED` for `SETTLE`): a payable is paid through its own commands.
-- **B-BR-EMP-585 — Standard-library PDF, scheduled & full ZIP reports (`EMP-RPT-003..005`).** Generates deterministic `%PDF-1.4` reports (`rpt.trip_logbook.pdf`, `rpt.fueling_statement.pdf`, `rpt.period_summary.pdf`) without unreviewed PDF packages (`CX-10`), manages recurring schedules (`org_report_schedules`), and produces SHA-256-manifested `org.full_export.zip` bundles enforcing ceiling limits (`422 EXPORT_TOO_LARGE`). The logbook lists the 200 most recent `COMPLETED` trips with an approval recorded at or before `as_of`; an amendment that is not approved keeps the trip (BR-AMD-002). Every page carries the BR-RPT-015 notice, and a report takes as many pages as its lines need. The complete package streams every audit event recorded at or before `as_of`, oldest first; tanks, work orders and findings keep no history, so they are the state at `generated_at`. An absent value is an empty cell, never 0. The manifest states the `content_basis` of each table, and a package above a ceiling is refused whole, never shortened. The logbook, the statement and the package take no filter: any parameter is `VALIDATION_FAILED`.
+- **B-BR-EMP-583 — Findings workflow & self-resolve separation (`EMP-FIND-004`).** Neither the author of the record nor the employee it concerns (the one responsible for a fueling, or the member of a reading) takes or decides the finding (`409 SELF_APPROVAL`), also under another membership of the same person; the queue lists first the findings that wait for a decision and, in them, `HIGH`, `MEDIUM` and `LOW`, each from the newest; decided findings (`CONFIRMED`, `EXPLAINED`, `FALSE_POSITIVE`, `DISMISSED`) require justification and reject subsequent mutations (`409 FINDING_CLOSED`). A confirmation also names its follow-up, `AMEND`, `VOID` or `NONE`, and with the first two the record of the evidence it is about (`422 VALIDATION_FAILED`); no decision changes a record.
+- **B-BR-EMP-584 — Recurring/fine costs, payable statements & accounting views (`EMP-EXP-007`, `EMP-FIN-005/006`).** Records recurring/fine obligations (`INTERNAL_STOCK_DISPENSE`/`WORK_ORDER`/`FINE_OR_RECURRING`), groups payables into statements (`CARD_STATEMENT`, `SUPPLIER_INVOICE`), and exports separate `COMPETENCE` and `CASH` accounting CSVs (`fin.accounting_competence.csv`, `fin.accounting_cash.csv`). Each of these files is one bare table, so its job answers a `manifest` (schema `orgexport.accounting.v1`) beside it (BR-RPT-007): company, requester, `as_of`, `generated_at`, time zone, accepted filters, review basis ("somente aprovados" for competence, "somente faturas liquidadas" for cash), the version of the indicator that adds the rows up (`IND-008`, competence only), columns, row count and the SHA-256 of the file. The manifest is stored with the file, cannot be rewritten and is removed when the file is deleted; a file from before has none. A recurring cost or fine names an asset of the company (`404 NOT_FOUND`) and the month of its own reporting day in the company's time zone (BR-TIME-004; `422 VALIDATION_FAILED`), which is not locked (`409 PERIOD_LOCKED`); it needs no second person. A statement names recorded payables of the company (`404 NOT_FOUND`), stays `OPEN` and records no payment (`422 VALIDATION_FAILED` for `SETTLE`): a payable is paid through its own commands.
+- **B-BR-EMP-585 — Standard-library PDF, scheduled & full ZIP reports (`EMP-RPT-003..005`).** Generates deterministic `%PDF-1.4` reports (`rpt.trip_logbook.pdf`, `rpt.fueling_statement.pdf`, `rpt.period_summary.pdf`) without unreviewed PDF packages (`CX-10`), manages recurring schedules (`org_report_schedules`), and produces SHA-256-manifested `org.full_export.zip` bundles enforcing ceiling limits (`422 EXPORT_TOO_LARGE`). The logbook lists the 200 most recent `COMPLETED` trips with an approval recorded at or before `as_of`; an amendment that is not approved keeps the trip (BR-AMD-002). Every page carries the BR-RPT-015 notice, and a report takes as many pages as its lines need. Each document states the company, the requester, the reference instant with its time zone, the number of records, its period and its review basis; the summary also states the version of its method. The complete package streams every audit event recorded at or before `as_of`, oldest first; tanks, work orders and findings keep no history, so they are the state at `generated_at`. An absent value is an empty cell, never 0. The manifest states the time zone of the company, the review basis ("inclui pendentes"), the `content_basis` of each table and, in `missing_categories`, the kinds of record that the package does not hold yet (BR-RPT-012), and a package above a ceiling is refused whole, never shortened. The logbook, the statement and the package take no filter: any parameter is `VALIDATION_FAILED`.
 - **B-BR-EMP-586 — Scoped audit trail viewer (`EMP-RPT-006`).** `/audit/events/list` filters organization audit events under `audit.event.read` (`OWNER`, `ADMIN`, `AUDITOR`) without exposing credentials, document contents, or location coordinates. Each entry says who acted (B-BR-EMP-868, 869).
 - **B-BR-EMP-587 — Voluntary fueling price publication (`EMP-PUB-002`).** Opt-in publication writes strictly an allowlisted station/product/unit/price/condition record into `org_voluntary_price_publications` with zero leakage of internal contracts or documents. The fueling it names belongs to the company (`404 NOT_FOUND`).
 - **B-BR-EMP-588 — Retention policies, legal holds, DSR & erasure tombstones (`EMP-PRIV-001/002/004`, `EMP-DOC-012`, `EMP-IDN-019`, `VAL-38`).** Active legal holds (`HOLD_OPEN` 409) block `DELETION_REPLAY`; DSR requests record responsible context (`ORGANIZATION` vs `PLATFORM`); erasure tombstones pseudonymize personal identity linkage without erasing company-owned financial history. `DRIVER_LICENCE_CONTROL` is not a retention category (`422 VALIDATION_FAILED`): only `COMPLIANCE_TOGGLE_LICENCE` changes that switch. A legal hold, its release and a data-subject request work in a suspended or archived company and with the capability off (BR-ORG-032); the other actions of the route do not.
@@ -9672,7 +9685,7 @@ operator path; it does not enable anything by itself.
 - **BUC-EMP-299 — Inspect fleet KPI dashboard with insufficient-data honesty (`VAL-10/11/20`).** Manager views all 20 indicators (`IND-001..020`) with exact rational strings (`160/39`, `4.10 km/L`), small-sample badges, pending separations, and explicit insufficiency reasons instead of `0`.
 - **BUC-EMP-300 — Compare fuel prices non-judgmentally (`VAL-15`).** Price comparisons compute exact centavo/milli-BRL differences when conditions match and return `INSUFFICIENT_DATA` (`CONDITION_MISMATCH`) otherwise without asserting fraud or loss.
 - **BUC-EMP-301 — Detect, review and supersede anomaly findings under SoD.** Detector raises deduplicated `FT-001..006` findings, author self-resolution is blocked (`409 SELF_APPROVAL`), finance confirms/explains with justification, and reprocessing supersedes only open/in-review findings.
-- **BUC-EMP-302 — Export competence/cash accounting CSVs, PDF reports and full ZIP (`EMP-FIN-006`, `EMP-RPT-003/005`).** Authorized requester enqueues background jobs, downloads `fin.accounting_competence.csv`, `%PDF-1.4` period summary, and SHA-256 `org.full_export.zip` via single-use capability without exposing storage secrets.
+- **BUC-EMP-302 — Export competence/cash accounting CSVs, PDF reports and full ZIP (`EMP-FIN-006`, `EMP-RPT-003/005`).** Authorized requester enqueues background jobs, downloads `fin.accounting_competence.csv` and its manifest, `%PDF-1.4` period summary, and SHA-256 `org.full_export.zip` via single-use capability without exposing storage secrets.
 - **BUC-EMP-303 — Audit organization actions without leaking content.** Authorized manager or `AUDITOR` queries `/audit/events/list` across maintenance, stock, findings, and governance events with redacted payloads.
 - **BUC-EMP-304 — Enforce legal holds against deletion replay (`VAL-38`).** Recording an active legal hold blocks `DELETION_REPLAY` (`409 HOLD_OPEN`) until released, preserving audit and replay provenance.
 - **BUC-EMP-305 — Capture driver compliance alerts and maintenance requests offline.** Driver inspects expiring vehicle/licence alerts and queues a maintenance request or internal dispense offline inside the encrypted vault partition without viewing org financial totals.
@@ -10127,6 +10140,8 @@ operator path; it does not enable anything by itself.
   covers the two versions compared, so a correction of either one raises the
   suspicion again. It approves nothing: each fueling keeps its own review.
   Returning, rejecting or cancelling one of them also ends the suspicion.
+  The day that two equal fuelings share is the reporting day of their unit,
+  stored with the cost (BR-TIME-004), and not the day of the company.
 - **BUC-EMP-357 — Approve two real fuelings of one day.** Ana fuels the same truck
   twice in one day with the same quantity and amount. The manager opens the first
   one, sees the second beside it, records why both are real and approves each.
@@ -10196,7 +10211,10 @@ operator path; it does not enable anything by itself.
   under its own scope, and one company's failure never stops the others.
 - **B-BR-EMP-662 — One question per difference.** The subject key names the
   records: the pair of fuelings, the reading, the fueling, or the fueling that
-  closes a consumption interval. An open or a decided finding of the same type,
+  closes a consumption interval. A pair is one question also when both reasons
+  hold, the same values inside the window and the same receipt (B-BR-EMP-843),
+  which makes it `HIGH`. No document keeps a fiscal access key, so only the file
+  is compared. An open or a decided finding of the same type,
   subject and method is not raised again, also with two runs at once. An open
   finding that its records no longer support becomes `SUPERSEDED` with the run
   that saw it; a decided one keeps its outcome. A run raises at most 500 of one
@@ -10209,11 +10227,16 @@ operator path; it does not enable anything by itself.
 - **B-BR-EMP-664 — A run asked by a person.** `REPROCESS` runs the same rules
   over the period asked (one month when absent, 400 days at most) and answers
   how many findings it raised and withdrew. Only this run withdraws findings
-  recorded by hand, which name no instant.
+  recorded by hand before this rule, which name no instant. `RAISE_OR_DETECT`
+  runs the rule of one type over the records that its subject names: it raises
+  what the rule finds, with the severity of the catalogue, and refuses the rest
+  (`422 VALIDATION_FAILED`). Each run stores its method version and limits.
 - **B-BR-EMP-665 — The panel shows and decides.** The list states the compared
-  values in plain words and leaves out what it does not recognise. A decision
-  needs a written justification; the server refuses it on the member's own
-  record (BR-FIND-007).
+  values and the limit in force in plain words and leaves out what it does not
+  recognise. A decision needs a written justification, and a confirmation also
+  what to do with the record; the server refuses it on the member's own record
+  (BR-FIND-007). A decided finding shows its follow-up and, when a later run no
+  longer finds the difference, says so.
 - **B-BR-EMP-666 — A reimbursement exists because an expense was approved.**
   Nobody creates it. An `APPROVED` direct expense or fueling whose current payer
   is `EMPLOYEE` and whose company share is positive is one `REIMBURSEMENT`
@@ -10243,7 +10266,8 @@ operator path; it does not enable anything by itself.
   one and the enabled types (BR-FIND-010); before any change they are the
   documented defaults at revision 0. Saving names the revision that was read,
   and a stale one conflicts. An unknown or repeated type is refused. The panel
-  offers only what a detector uses today (FT-001..FT-004) and keeps the other
+  offers only what a detector uses today (FT-001..FT-004, and the smallest
+  sample of BR-KPI-016) and keeps the other
   stored values as they are. Who also holds `find.finding.resolve` checks a
   period from the same screen (B-BR-EMP-664).
 - **B-BR-EMP-671 — The migration job leaves the login with the list of its
@@ -10330,8 +10354,17 @@ operator path; it does not enable anything by itself.
   travels with the command and a stale one is `CONFLICT`.
 - **B-BR-EMP-684 — What is held from others says from whom.** Every kind except
   owned names a supplier in use (B-BR-EMP-682) and may state a contract
-  reference of 80 characters and an expected end, a calendar day. Reaching that
-  day changes nothing. The history keeps an archived supplier.
+  reference of 80 characters and an expected end, a calendar day. The history
+  keeps an archived supplier. Reaching that day changes neither the asset nor
+  the period; it raises one alert (BR-FLEET-013). Once a day, with the switch of
+  B-BR-EMP-850, the worker marks per `ACTIVE` company the current periods of
+  assets still in the company whose day was reached in the company's time zone,
+  at most 500 in one run, oldest first. One run makes one audit event
+  (`fleet.tenure.end_notified`) and one `fleet.tenure.ended` notice, only with
+  their number, to every active member who holds `fleet.asset.manage` for the
+  whole company, by role or by delegation. A period is told once, also with two
+  runs at once; a period that another one replaced is not told. Without anyone
+  to tell nothing is marked.
 - **B-BR-EMP-685 — Who sees the asset sees how it is held.** The history needs
   `fleet.asset.read` over the asset and shows the supplier's name and the
   contract reference, never a document or a contact. The audit stores neither.
@@ -10467,7 +10500,8 @@ operator path; it does not enable anything by itself.
   handovers and the timeline: start, pause, resume, stop, arrival, departure,
   note, report, handover, finish, closure or cancellation, each with its declared
   instant and the instant the server received it. The timeline keeps the first 150 facts and says when there are
-  more. It computes no working time (EDR-028). A trip of another organization
+  more. `implement_ids` lists the equipment attached to the asset when the trip started (B-BR-EMP-327,
+  BR-FLEET-033); the panel reads each name with the reader's own `fleet.asset.read`. It computes no working time (EDR-028). A trip of another organization
   is `NOT_FOUND`; one outside the reach is `FORBIDDEN` with no data. An
   own-records grant opens neither read: the driver's own trips stay on the
   own-trips routes (B-BR-EMP-398).
@@ -10600,10 +10634,14 @@ operator path; it does not enable anything by itself.
   shows one reason and no number: a fueling waiting for review, fuel that
   entered without an approved record, a missing, doubtful or decreasing
   reading, a changed meter, mixed fuels, a fuel the vehicle does not accept, a
-  second tank or energy source, or a method that does not cover the fuel. The
+  second energy source, or a method that does not cover the fuel. The
   count of such intervals stands beside the figure. What was recorded after the
   last full tank is shown as waiting, with the reason that will stop the next
-  interval. A vehicle that was never filled completely says so.
+  interval. A vehicle that was never filled completely says so. Tanks that take
+  the same products are one group (BR-FUEL-036): a full fueling names its tank
+  (`tank_number`), and the group is full when each of its tanks has a full
+  fueling at the same reading. Until then the full ones count as partial, and a
+  vehicle without a start says `TANK_GROUP_NOT_ANCHORED`.
 - **B-BR-EMP-743 — Warn about a late fueling (BR-FUEL-022).** A fueling whose
   signed operation first reached the server more than the limit of days after
   it happened is stored with `LATE_ENTRY`. It keeps its real instant and its
@@ -11349,7 +11387,8 @@ operator path; it does not enable anything by itself.
   consumption and the months, João's fuelings stay as they were, and she imports the
   right sheet. Both batches stay in the list, one of them undone.
 - **B-BR-EMP-850 — One switch for unattended company work.** The escalation of
-  overdue findings and the run of report schedules start only with
+  overdue findings, the alert of a reached expected end (B-BR-EMP-684) and the
+  run of report schedules start only with
   `ANPFUEL_ENTERPRISE_SCHEDULED_WORK_ENABLED=true` beside the enterprise switch.
   It is off when absent. While it is off nothing is queued, nothing is marked and
   no new notice kind is offered in the preferences.

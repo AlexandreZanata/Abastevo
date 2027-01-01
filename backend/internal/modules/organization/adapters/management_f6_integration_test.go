@@ -331,18 +331,16 @@ func TestManagementF6EndToEndFlow(t *testing.T) {
 	}
 
 	// Raise finding authored by owner -> owner self-resolve blocked -> finance confirms
-	raised := matrixCall(t, fx, router, owner, base+"/intelligence/findings/decide", map[string]any{
-		"schema_version": 1, "operation_id": onboardingID(t), "action": "RAISE_OR_DETECT",
-		"synthetic_signal_kind": "FT-001", "subject_key": "fuel:f6-test", "asset_id": assetID, "author_membership_id": owner.member,
-	}, 200, "", "", nil)["result"].(map[string]any)
-	findID := raised["finding_id"].(string)
+	findID := onboardingID(t)
+	plantRow(t, fx.f, `INSERT INTO org_findings(org_id,id,finding_type,subject_key,asset_id,author_membership_id,severity,state,title,non_proof_note) VALUES($1,$2,'FT-001','fuel:f6-test',$3,$4,'MEDIUM','OPEN','Synthetic','Synthetic')`,
+		fx.scope.OrgID().String(), findID, assetID, owner.member)
 
 	matrixCall(t, fx, router, owner, base+"/intelligence/findings/decide", map[string]any{
-		"schema_version": 1, "operation_id": onboardingID(t), "action": "CONFIRM", "finding_id": findID, "revision": 1, "reason": "self attempt",
+		"schema_version": 1, "operation_id": onboardingID(t), "action": "CONFIRM", "finding_id": findID, "revision": 1, "reason": "self attempt", "followup_action": "NONE",
 	}, 409, "SELF_APPROVAL", "", nil)
 
 	matrixCall(t, fx, router, finance, base+"/intelligence/findings/decide", map[string]any{
-		"schema_version": 1, "operation_id": onboardingID(t), "action": "CONFIRM", "finding_id": findID, "revision": 1, "reason": "revisado por financeiro",
+		"schema_version": 1, "operation_id": onboardingID(t), "action": "CONFIRM", "finding_id": findID, "revision": 1, "reason": "revisado por financeiro", "followup_action": "NONE",
 	}, 200, "", "", nil)
 
 	// Audit list contains our actions

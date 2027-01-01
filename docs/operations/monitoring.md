@@ -501,7 +501,7 @@ kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- \
 - After a rollback, the older worker fails the kinds it does not know as
   `unknown kind`, so they can park as dead and page. Acknowledge
   `coins-sweep`, `account-erasure-survivors`, `alerts-evaluate`,
-  `alerts-dispatch`, `org-finding-escalation`, `org-report-schedule`,
+  `alerts-dispatch`, `org-finding-escalation`, `org-asset-tenure-end`, `org-report-schedule`,
   `source-health` and `account-export-build`: the scheduled kinds are queued again by the next
   release, and an export request left open reads as `FAILED` after one hour and
   no longer blocks a new one. Keep `coins-visit` and replay it once a worker

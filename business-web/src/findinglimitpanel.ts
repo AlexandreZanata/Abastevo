@@ -1,7 +1,7 @@
 import { type CompanyTransport } from './api.js';
 import { count } from './format.js';
 import { CHECKED, FindingLimits, LIMIT_NAMES, LIMITS, type LimitName } from './findinglimits.js';
-import { FINDING_TYPES } from './intelligencepanel.js';
+import { FINDING_TYPES } from './findings.js';
 import { controls } from './privatepanel.js';
 
 export function mountFindingLimits(doc: Document, browser: Window, api: CompanyTransport, lost: (message: string) => void) {

@@ -512,6 +512,8 @@ type kpiOverviewRequest struct {
 	PeriodStart    string `json:"period_start"`
 	PeriodEnd      string `json:"period_end"`
 	IncludePending bool   `json:"include_pending"`
+	// ComparePrevious is absent in the calls of earlier panels.
+	ComparePrevious bool `json:"compare_previous"`
 }
 
 func (kpiOverviewRequest) Credentials() orgapi.Session { return orgapi.Session{} }
@@ -551,6 +553,7 @@ type findingDecideRequest struct {
 	FindingID               string `json:"finding_id"`
 	Reason                  string `json:"reason"`
 	FollowupAction          string `json:"followup_action"`
+	FollowupSubject         string `json:"followup_subject"`
 	PeriodStart             string `json:"period_start"`
 	PeriodEnd               string `json:"period_end"`
 	SyntheticSignalKind     string `json:"synthetic_signal_kind"`
@@ -590,6 +593,7 @@ type findingSettingsSaveRequest struct {
 	ReferenceSource         string   `json:"reference_source"`
 	EnabledTypes            []string `json:"enabled_types"`
 	LateEntryDays           *int     `json:"late_entry_days"`
+	MinSampleIntervals      *int     `json:"min_sample_intervals"`
 }
 
 func (findingSettingsSaveRequest) Credentials() orgapi.Session { return orgapi.Session{} }
@@ -922,7 +926,7 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 			return nil, mappedError(err)
 		}
 		view, err := service.KPIOverview(ctx, p.Scope, actor, p.MembershipID, app.KPIOverviewQuery{
-			Dimension: in.Dimension, DimensionID: in.DimensionID, PeriodStart: in.PeriodStart, PeriodEnd: in.PeriodEnd, IncludePending: in.IncludePending,
+			Dimension: in.Dimension, DimensionID: in.DimensionID, PeriodStart: in.PeriodStart, PeriodEnd: in.PeriodEnd, IncludePending: in.IncludePending, ComparePrevious: in.ComparePrevious,
 		})
 		if err != nil {
 			return nil, mappedError(err)
@@ -980,7 +984,7 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 			return nil, mappedError(err)
 		}
 		res, replayed, err := service.DecideFinding(ctx, p.Scope, actor, p.MembershipID, app.DecideFindingInput{
-			OperationID: in.OperationID, Action: in.Action, FindingID: in.FindingID, Reason: in.Reason, FollowupAction: in.FollowupAction,
+			OperationID: in.OperationID, Action: in.Action, FindingID: in.FindingID, Reason: in.Reason, FollowupAction: in.FollowupAction, FollowupSubject: in.FollowupSubject,
 			Revision: in.Revision, PeriodStart: in.PeriodStart, PeriodEnd: in.PeriodEnd, SyntheticSignalKind: in.SyntheticSignalKind,
 			AssetID: in.AssetID, SubjectKey: in.SubjectKey, AuthorID: in.AuthorID, Severity: in.Severity, BenchmarkSyntheticCount: in.BenchmarkSyntheticCount,
 		})
@@ -1016,7 +1020,7 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 			TankTolerancePercent: in.TankTolerancePercent, OutlierThresholdPercent: in.OutlierThresholdPercent,
 			DocQtyTolerancePercent: in.DocQtyTolerancePercent, DocDateToleranceDays: in.DocDateToleranceDays,
 			PriceThresholdPercent: in.PriceThresholdPercent, PriceMinDiffCents: in.PriceMinDiffCents,
-			ReferenceSource: in.ReferenceSource, EnabledTypes: in.EnabledTypes, LateEntryDays: in.LateEntryDays,
+			ReferenceSource: in.ReferenceSource, EnabledTypes: in.EnabledTypes, LateEntryDays: in.LateEntryDays, MinSampleIntervals: in.MinSampleIntervals,
 		})
 		if err != nil {
 			return nil, mappedError(err)

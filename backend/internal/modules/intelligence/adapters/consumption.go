@@ -92,7 +92,7 @@ func (s *Store) Consumption(ctx context.Context, scope kernel.OrgScope, actor ap
 			events = append(events, intel.FuelMeasurement{ID: r.ID, AssetID: r.AssetID, Product: r.Product, Unit: r.Unit, Segment: r.SegmentID, HourMeter: r.HourMeter,
 				Approved: r.State == "APPROVED", Refused: r.State == "REJECTED" || r.State == "VOIDED", Valid: r.ValidReading, SingleTank: r.SingleTank, Compatible: r.Compatible,
 				Full: r.Fill == "FULL", Timed: true, Day: r.ReportingDay, InPeriod: w.contains(r.ReportingDay),
-				Reading: r.Reading, Quantity: r.Quantity, Cents: r.PaidCentavos})
+				Reading: r.Reading, Quantity: r.Quantity, Cents: r.PaidCentavos, Tank: int(r.TankNumber)})
 		}
 		imported, err := queries.ImportedFuelMeasurements(ctx, intelligence.ImportedFuelMeasurementsParams{OrgID: org, AssetIds: ids})
 		if err != nil {
@@ -118,6 +118,9 @@ func (s *Store) Consumption(ctx context.Context, scope kernel.OrgScope, actor ap
 				return cmp.Or(strings.Compare(a.AssetID, b.AssetID), x.at.Compare(y.at), cmp.Compare(x.submicrosec, y.submicrosec), strings.Compare(a.ID, b.ID))
 			})
 			intel.OrderImportedDays(events)
+		}
+		if err := tankGroups(ctx, queries, org, events); err != nil {
+			return out, err
 		}
 		distance, byDistance := intel.ConsumptionSpans(events, false)
 		hours, byHours := intel.ConsumptionSpans(events, true)

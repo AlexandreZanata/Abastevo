@@ -303,6 +303,9 @@ type File struct {
 	Bytes  []byte
 	Rows   int64
 	SHA256 string
+	// Manifest accompanies a file that cannot state its basis inside
+	// (BR-RPT-007). It is nil for every other format.
+	Manifest []byte
 }
 
 func (File) String() string       { return "orgexport: file redacted" }
@@ -316,6 +319,8 @@ type Sink struct {
 	rows   int64
 	buf    []byte
 	failed bool
+	// manifest is not part of the file, so it does not count in its size.
+	manifest []byte
 }
 
 func NewSink(limits Limits) (*Sink, error) {
@@ -373,6 +378,24 @@ func (s *Sink) Reserve(size int64) {
 	s.buf = buf
 }
 
+// Describe identifies the finished table under its file name.
+func (s *Sink) Describe(name string) ManifestFile {
+	sum := sha256.Sum256(s.buf)
+	return ManifestFile{Name: name, Rows: s.rows, Bytes: int64(len(s.buf)), SHA256: hex.EncodeToString(sum[:])}
+}
+
+// Accompany keeps the manifest of a file that is one bare table.
+func (s *Sink) Accompany(manifest []byte) error {
+	if s.failed {
+		return ErrTooLarge
+	}
+	if !ValidManifest(manifest) {
+		return ErrInvalid
+	}
+	s.manifest = bytes.Clone(manifest)
+	return nil
+}
+
 // Len is the current PDF byte offset. Failed indicates a poisoned stream.
 func (s *Sink) Len() int     { return len(s.buf) }
 func (s *Sink) Failed() bool { return s.failed }
@@ -388,8 +411,8 @@ func (s *Sink) Take() (File, error) {
 		return File{}, ErrInvalid
 	}
 	sum := sha256.Sum256(s.buf)
-	file := File{Bytes: s.buf[:len(s.buf):len(s.buf)], Rows: s.rows, SHA256: hex.EncodeToString(sum[:])}
-	s.buf, s.rows, s.failed = nil, 0, true
+	file := File{Bytes: s.buf[:len(s.buf):len(s.buf)], Rows: s.rows, SHA256: hex.EncodeToString(sum[:]), Manifest: s.manifest}
+	s.buf, s.rows, s.failed, s.manifest = nil, 0, true, nil
 	return file, nil
 }
 
@@ -403,7 +426,7 @@ func (s *Sink) Result() (File, error) {
 		return File{}, ErrInvalid
 	}
 	sum := sha256.Sum256(s.buf)
-	return File{Bytes: bytes.Clone(s.buf), Rows: s.rows, SHA256: hex.EncodeToString(sum[:])}, nil
+	return File{Bytes: bytes.Clone(s.buf), Rows: s.rows, SHA256: hex.EncodeToString(sum[:]), Manifest: bytes.Clone(s.manifest)}, nil
 }
 
 // Object is the identity of one private export file.

@@ -1,6 +1,9 @@
 package domain
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestConsumptionRequiresConsecutiveFullEvidence(t *testing.T) {
 	anchor := FuelMeasurement{AssetID: "asset-a", Product: "DIESEL_S10", Unit: "L", Segment: "seg-a", Approved: true, Valid: true, SingleTank: true, Compatible: true, Full: true, Reading: 100000, Quantity: 90000, Cents: 49000, InPeriod: true}
@@ -139,6 +142,48 @@ func TestConsumptionSpansNameTheMissingEvidence(t *testing.T) {
 		if tails["a"] != (ConsumptionTail{OpenedBy: "last"}) {
 			t.Fatalf("%q: tail %+v", want, tails["a"])
 		}
+	}
+}
+
+// BR-FUEL-036: several tanks for one product are one full tank only when every
+// one of them is full at the same reading.
+func TestTankGroupAnchorsWhenEveryTankIsFullAtOneReading(t *testing.T) {
+	fill := func(id string, tank int, reading int64, full bool) FuelMeasurement {
+		return FuelMeasurement{ID: id, AssetID: "a", Product: "DIESEL_S10", Unit: "L", Segment: "s", Approved: true, Valid: true, SingleTank: true,
+			TankGroup: 2, Tank: tank, Compatible: true, Full: full, InPeriod: true, Reading: reading, Quantity: 50_000, Cents: 30_000}
+	}
+	pending := fill("b", 2, 100_000, true)
+	pending.Approved = false
+	otherMeter := fill("b", 2, 100_000, true)
+	otherMeter.Segment = "other"
+	for name, c := range map[string]struct {
+		events []FuelMeasurement
+		spans  []ConsumptionSpan
+		tail   ConsumptionTail
+	}{
+		"both tanks at both ends": {[]FuelMeasurement{fill("a", 1, 100_000, true), fill("b", 2, 100_000, true), fill("c", 1, 300_000, false), fill("d", 2, 700_000, true), fill("e", 1, 700_000, true)},
+			[]ConsumptionSpan{{AssetID: "a", Product: "DIESEL_S10", OpenedBy: "b", ClosedBy: "e", InPeriod: true, OpeningReading: 100_000, ClosingReading: 700_000, Usage: 600_000, QuantityMilli: 150_000, CostCentavos: 90_000, Fuelings: 3}},
+			ConsumptionTail{OpenedBy: "e"}},
+		"one tank alone is partial": {[]FuelMeasurement{fill("a", 1, 100_000, true), fill("b", 2, 100_000, true), fill("c", 1, 300_000, true), fill("d", 2, 400_000, true)},
+			nil, ConsumptionTail{OpenedBy: "b", Fuelings: 2}},
+		"full at different readings":   {[]FuelMeasurement{fill("a", 1, 100_000, true), fill("b", 2, 100_001, true)}, nil, ConsumptionTail{Reason: ReasonTankGroupNotAnchored, Fuelings: 2}},
+		"the same tank twice":          {[]FuelMeasurement{fill("a", 1, 100_000, true), fill("b", 1, 100_000, true)}, nil, ConsumptionTail{Reason: ReasonTankGroupNotAnchored, Fuelings: 2}},
+		"a tank that nobody named":     {[]FuelMeasurement{fill("a", 1, 100_000, true), fill("b", 0, 100_000, true)}, nil, ConsumptionTail{Reason: ReasonTankGroupNotAnchored, Fuelings: 2}},
+		"another meter":                {[]FuelMeasurement{fill("a", 1, 100_000, true), otherMeter}, nil, ConsumptionTail{Reason: ReasonTankGroupNotAnchored, Fuelings: 2}},
+		"the second waits for review":  {[]FuelMeasurement{fill("a", 1, 100_000, true), pending}, nil, ConsumptionTail{Reason: ReasonPendingReview, Fuelings: 2}},
+		"no tank was filled":           {[]FuelMeasurement{fill("a", 1, 100_000, false)}, nil, ConsumptionTail{Reason: ReasonNoFullTank, Fuelings: 1}},
+		"more fuel at the same moment": {[]FuelMeasurement{fill("a", 1, 100_000, true), fill("b", 2, 100_000, true), fill("c", 1, 100_000, true)}, nil, ConsumptionTail{OpenedBy: "b", Fuelings: 1}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			before := slices.Clone(c.events)
+			spans, tails := ConsumptionSpans(c.events, false)
+			if len(spans) != len(c.spans) || len(spans) > 0 && !slices.Equal(spans, c.spans) || tails["a"] != c.tail {
+				t.Fatalf("%+v %+v", spans, tails["a"])
+			}
+			if !slices.Equal(before, c.events) {
+				t.Fatal("the facts were changed")
+			}
+		})
 	}
 }
 

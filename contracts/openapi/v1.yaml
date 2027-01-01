@@ -32854,8 +32854,8 @@ paths:
         the counterpart and may state a contract reference and an expected end, a calendar day not before the start;
         OWNED states none of them. starts_at omitted is the server instant; it is never in the future, before the
         recorded acquisition, or at or before the start of the current period. An asset with no recorded period is
-        owned. A stale expected_tenure_id or an asset in another state is CONFLICT; reaching the expected end changes
-        nothing. Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server rechecks current
+        owned. A stale expected_tenure_id or an asset in another state is CONFLICT; reaching the expected end raises
+        one alert and changes nothing else. Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server rechecks current
         fleet.asset.manage with fresh company proof over the unit the asset is in. Exactly one audit event commits with
         the effect, an identical retry returns the first result and any other reuse is OPERATION_ID_REUSED. Responses
         are private no-store.
@@ -33263,10 +33263,11 @@ paths:
       operationId: enterpriseMeterReadingHistory
       summary: List the reading history of a meter
       description: Dedicated current company cookie, exact Origin/CSRF and fleet.asset.read on the asset (SELF covers
-        an asset assigned to the member). Every reading of the open segment in series order (declared instant,
-        server receipt, identifier) with recorded and current state, flags, RETROACTIVE note, history revision,
-        supersession links in both directions and the reason of the latest person decision (EMP-METER-004,
-        B-BR-EMP-291). Optional current-state filter; cursors are bound to route, asset, meter, filter and limit.
+        an asset assigned to the member). Every reading of every segment in series order (declared instant, server
+        receipt, identifier), of a meter in service or removed, with its segment, recorded and current state, flags,
+        RETROACTIVE note, history revision, supersession links in both directions and the reason of the latest
+        person decision (EMP-METER-004, B-BR-EMP-291). meter describes a removed meter, which the latest route no
+        longer answers. Optional current-state filter; cursors are bound to route, asset, meter, filter and limit.
         Synthetic construction does not authorize production or real receipt retention.
       security:
       - CompanySessionCookie: []
@@ -33332,8 +33333,8 @@ paths:
       operationId: enterpriseMeterSuspectList
       summary: List the suspect readings of a meter
       description: Dedicated current company cookie, exact Origin/CSRF and meter.reading.correct covering the asset
-        (UNIT, COST_CENTRE and ASSET grants through its current allocation). The current SUSPECT readings of the
-        open segment in series order with their flags and their current valid neighbours, for a decision
+        (UNIT, COST_CENTRE and ASSET grants through its current allocation). The current SUSPECT readings of every
+        segment of a meter, in service or removed, in series order with their flags and their current valid neighbours, for a decision
         (EMP-METER-004, B-BR-EMP-291). Synthetic construction does not authorize production.
       security:
       - CompanySessionCookie: []
@@ -33399,15 +33400,17 @@ paths:
       operationId: enterpriseMeterReadingDecide
       summary: Supersede, void or confirm one meter reading
       description: Dedicated current company cookie, exact Origin/CSRF, fresh company proof, enabled capability and
-        meter.reading.correct covering the asset. One audited decision on one reading of the open segment at its
-        expected history revision (0 without history), with a reason. SUPERSEDE records a new reading (corrected
+        meter.reading.correct covering the asset. One audited decision on one reading of the open segment, or on
+        a SUSPECT reading of a closed one, at its expected history revision (0 without history), with a reason. SUPERSEDE records a new reading (corrected
         value of the stated kind, optional corrected declaration) and voids the original with a link; VOID makes it
         VOIDED; CONFIRM makes a SUSPECT reading with only IMPLAUSIBLE_RATE/FUTURE_INSTANT VALID; CONFIRM_ROLLOVER
         makes a POSSIBLE_ROLLOVER reading VALID in a new ROLLOVER segment opened at it and returns the boundary
         (EMP-METER-005; no modulus or no flag → VALIDATION_FAILED; segment anchors are not decided). Suspect neighbours
         are re-evaluated in the same transaction. VOIDED → READING_ALREADY_SUPERSEDED, installation opening or
         monotonicity confirmation → VALIDATION_FAILED, approved parent record → AMENDMENT_REQUIRED, stale revision
-        → CONFLICT. Same operation and digest returns the first result (EMP-METER-004, B-BR-EMP-286..290).
+        → CONFLICT. The value recorded at a closure bounds the readings of its segment, and a correction stays in
+        the segment of the reading it corrects. Same operation and digest returns the first result (EMP-METER-004,
+        B-BR-EMP-286..290).
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -41439,6 +41442,12 @@ paths:
             string, unit, method_version, approved_count, pending_count and excluded_count.
             Cost indicators include pending_centavos as a separate integer string.
             Unavailable indicators carry insufficiency_reason instead of display_value.
+            basis has the optional period_start and period_end, time_zone, computed_at and, for a
+            comparison, previous_start and previous_end. Optional parts of a value are products,
+            one line per product and unit with excluded_by reason; groups, the parts of a count
+            with kind, severity, returned, count and oldest_seconds; oldest_seconds; left_out and
+            left_out_count, the assets that a cost per km or hour does not cover with their reason;
+            and changes, the change of each indicator against the previous period.
           headers:
             Cache-Control:
               $ref: '#/components/headers/EnterpriseNoStore'
@@ -41529,7 +41538,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseIntelligenceFindingsList
       summary: List operational intelligence findings
-      description: Lists operational anomaly findings with non-proof notice under find.finding.read. The ones that wait for a decision come first, from HIGH to LOW and each from the newest; the decided ones follow.
+      description: Lists operational anomaly findings with non-proof notice under find.finding.read. The ones that wait for a decision come first, from HIGH to LOW and each from the newest; the decided ones follow. A decided one may name its follow-up (followup_action, followup_subject) and the run that no longer found its difference (unsupported_by_run_id).
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -41635,7 +41644,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseIntelligenceFindingsDecide
       summary: Claim, resolve, raise, reprocess, or benchmark findings
-      description: Executes finding detection runs and lifecycle resolution decisions under fresh find.finding.resolve. The author of the record and the employee it concerns get SELF_APPROVAL when they take or decide its finding.
+      description: Executes finding detection runs and lifecycle resolution decisions under fresh find.finding.resolve. The author of the record and the employee it concerns get SELF_APPROVAL when they take or decide its finding. CONFIRM names a follow-up, and no decision changes a record.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -46555,6 +46564,11 @@ components:
           maxItems: 150
           items:
             $ref: '#/components/schemas/EnterpriseTripTimelineFact'
+        implement_ids:
+          type: array
+          description: The equipment attached to the vehicle when the trip started, in identifier order. A later attachment or detachment does not change it.
+          items:
+            $ref: '#/components/schemas/EnterpriseUUID'
         timeline_truncated:
           type: boolean
         data_mode:
@@ -52606,6 +52620,8 @@ components:
         expired_at:
           type: [string, 'null']
           format: date-time
+        manifest:
+          $ref: '#/components/schemas/EnterpriseExportManifest'
         data_mode:
           type: string
           const: SYNTHETIC
@@ -52650,6 +52666,93 @@ components:
         failed_at: null
         expired_at: null
         data_mode: SYNTHETIC
+    EnterpriseExportManifest:
+      description: >-
+        The basis of a file that is one bare table. Present on a published accounting CSV until its file is
+        deleted; absent when the file states its basis inside and on a file from before the field existed.
+      type: object
+      additionalProperties: false
+      properties:
+        schema:
+          type: string
+          const: orgexport.accounting.v1
+        kind:
+          $ref: '#/components/schemas/EnterpriseExportKind'
+        export_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        organization_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        organization_name:
+          type: string
+        organization_time_zone:
+          type: string
+        requester_membership_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        read_permission:
+          type: string
+        as_of:
+          type: string
+          format: date-time
+        generated_at:
+          type: string
+          format: date-time
+        filters:
+          description: The accepted parameters, with the period when one was asked for.
+          type: object
+        review_basis:
+          type: string
+          enum: [APPROVED_ONLY, NOT_APPLICABLE]
+        review_basis_label:
+          type: string
+        content_basis:
+          type: string
+        ordering:
+          type: array
+          items: {type: string}
+        row_count:
+          type: integer
+          minimum: 0
+          maximum: 500000
+        files:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              name: {type: string}
+              rows: {type: integer, minimum: 0, maximum: 500000}
+              bytes: {type: integer, minimum: 1, maximum: 16777216}
+              sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+            required: [name, rows, bytes, sha256]
+        columns:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              name: {type: string}
+              type: {type: string, enum: [TEXT, INTEGER, INSTANT]}
+              unit: {type: string}
+              note: {type: string}
+            required: [name, type]
+        omitted_columns:
+          type: array
+          maxItems: 0
+        encoding:
+          type: object
+        indicator_methods:
+          description: The version of the indicator that adds these rows up. Absent when no indicator does.
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              indicator: {type: string, pattern: '^IND-[0-9]{3}$'}
+              method_version: {type: string}
+            required: [indicator, method_version]
+      required: [schema, kind, export_id, organization_id, organization_name, organization_time_zone, requester_membership_id, read_permission, as_of, generated_at, filters, review_basis, review_basis_label, content_basis, ordering, row_count, files, columns, omitted_columns, encoding]
     EnterpriseExportAcknowledgement:
       description: The stored job of a request; an exact replay returns it with replayed true.
       type: object
@@ -53553,12 +53656,51 @@ components:
       - id
       - value
       - occurred_at
+    EnterpriseMeterPeriod:
+      type: object
+      additionalProperties: false
+      description: One segment of a meter. closed_at, change and closing_value are null while it is open. closing_value
+        is the value recorded at the closure, the modulus for a rollover, and null for a replacement whose final
+        reading is unknown.
+      properties:
+        id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        opened_at:
+          type: string
+          format: date-time
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        change:
+          type:
+          - string
+          - 'null'
+          enum:
+          - RESET
+          - REPLACE
+          - ROLLOVER
+          - null
+        closing_value:
+          type:
+          - string
+          - 'null'
+          pattern: ^(0|[1-9][0-9]*)$
+          maxLength: 19
+      required:
+      - id
+      - opened_at
+      - closed_at
+      - change
+      - closing_value
     EnterpriseMeterHistoryItem:
       type: object
       additionalProperties: false
-      description: One reading of the open segment. state is the current state (latest history revision, else the
-        recorded classification); recorded_state is the immutable intake classification. previous_valid and next_valid
-        are the closest valid readings before and after it; the suspect list also repeats their ids.
+      description: One reading of a meter. state is the current state (latest history revision, else the recorded
+        classification); recorded_state is the immutable intake classification. previous_valid and next_valid are
+        the closest valid readings before and after it in the same segment; the suspect list also repeats their
+        ids. segment is the period of the meter in which the reading counts.
       properties:
         id:
           $ref: '#/components/schemas/EnterpriseUUID'
@@ -53617,6 +53759,8 @@ components:
           oneOf:
           - $ref: '#/components/schemas/EnterpriseUUID'
           - type: 'null'
+        segment:
+          $ref: '#/components/schemas/EnterpriseMeterPeriod'
         occurred_at:
           type: string
           format: date-time
@@ -53699,6 +53843,8 @@ components:
           maxItems: 100
           items:
             $ref: '#/components/schemas/EnterpriseMeterHistoryItem'
+        meter:
+          $ref: '#/components/schemas/EnterpriseMeterView'
         next_cursor:
           type: string
         evaluated_at:
@@ -79735,6 +79881,10 @@ components:
         period_start: {type: string, format: date}
         period_end: {type: string, format: date}
         include_pending: {type: boolean, default: false}
+        compare_previous:
+          description: Compares with the same number of days right before the period. Needs both ends of the period.
+          type: boolean
+          default: false
       oneOf:
       - properties:
           dimension: {enum: [ORG]}
@@ -79754,7 +79904,7 @@ components:
     EnterpriseConsumptionReason:
       description: The first missing evidence.
       type: string
-      enum: [PENDING_REVIEW, DECLARED_GAP, READING_MISSING, READING_SUSPECT, READING_ORDER, METER_CHANGED, MIXED_PRODUCTS, PRODUCT_NOT_ACCEPTED, SHARED_USAGE, CNG_METHOD_UNSUPPORTED, METHOD_UNSUPPORTED, NO_FULL_TANK, IMPORTED_MIX, IMPORTED_ORDER]
+      enum: [PENDING_REVIEW, DECLARED_GAP, READING_MISSING, READING_SUSPECT, READING_ORDER, METER_CHANGED, MIXED_PRODUCTS, PRODUCT_NOT_ACCEPTED, SHARED_USAGE, CNG_METHOD_UNSUPPORTED, METHOD_UNSUPPORTED, NO_FULL_TANK, TANK_GROUP_NOT_ANCHORED, IMPORTED_MIX, IMPORTED_ORDER]
     EnterpriseConsumptionBasis:
       description: Usage is in metres for DISTANCE and in seconds for HOURS.
       type: string
@@ -79867,17 +80017,18 @@ components:
         schema_version: {type: integer, enum: [1]}
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         revision: {type: integer, minimum: 1}
-        action: {type: string}
+        action: {type: string, description: 'TAKE, RELEASE, CONFIRM, EXPLAIN, FALSE_POSITIVE, DISMISS, REPROCESS, RAISE_OR_DETECT or BENCHMARK.'}
         finding_id: {type: string}
-        reason: {type: string}
-        followup_action: {type: string}
+        reason: {type: string, description: 'Required by CONFIRM, EXPLAIN, FALSE_POSITIVE and DISMISS.'}
+        followup_action: {type: string, description: 'AMEND, VOID or NONE. Required by CONFIRM and ignored by the other actions. It changes no record by itself.'}
+        followup_subject: {type: string, maxLength: 64, description: 'The record of AMEND or VOID, as fueling:<id> or reading:<id>, out of the evidence of the finding. Absent names the only record it has.'}
         period_start: {type: string}
         period_end: {type: string}
         synthetic_signal_kind: {type: string}
         asset_id: {type: string}
-        subject_key: {type: string}
+        subject_key: {type: string, description: 'For RAISE_OR_DETECT, the records to check: fueling:<id>:<id> (FT-001), reading:<id> (FT-002), fueling:<id> (FT-003) or interval:<id> (FT-004). Nothing is raised when the rule finds no difference (422).'}
         author_membership_id: {type: string}
-        severity: {type: string}
+        severity: {type: string, description: 'Accepted and ignored. The severity comes from the rule of the type.'}
         benchmark_synthetic_count: {type: integer}
     EnterpriseFindingLimit:
       type: object
@@ -79903,6 +80054,7 @@ components:
         price_threshold_percent: {type: integer, minimum: 1, maximum: 30}
         price_min_diff_cents: {type: integer, minimum: 0, maximum: 50000}
         late_entry_days: {type: integer, minimum: 0, maximum: 90, description: Days after which a received fueling is stored with LATE_ENTRY.}
+        min_sample_intervals: {type: integer, minimum: 2, maximum: 10, description: Closed consumption intervals below which a ratio is labelled small and is no baseline.}
         limits:
           type: object
           additionalProperties: false
@@ -79917,6 +80069,7 @@ components:
             price_threshold_percent: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
             price_min_diff_cents: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
             late_entry_days: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
+            min_sample_intervals: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
     EnterpriseF6FindingSettingsSaveRequest:
       type: object
       additionalProperties: false
@@ -79934,6 +80087,7 @@ components:
         price_threshold_percent: {type: integer, minimum: 1, maximum: 30}
         price_min_diff_cents: {type: integer, minimum: 0, maximum: 50000}
         late_entry_days: {type: integer, minimum: 0, maximum: 90, description: Absent keeps the stored value.}
+        min_sample_intervals: {type: integer, minimum: 2, maximum: 10, description: Absent keeps the stored value.}
         reference_source: {type: string, enum: [OFFICIAL, COMMUNITY, ANNOUNCED, NEGOTIATED]}
         enabled_types: {type: array, uniqueItems: true, maxItems: 6, items: {type: string, enum: [FT-001, FT-002, FT-003, FT-004, FT-005, FT-006]}}
     EnterpriseF6AuditEventsListRequest:

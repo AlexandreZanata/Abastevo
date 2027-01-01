@@ -164,6 +164,17 @@ function canonical(params: Json): string {
   check(text.length <= 4096 && !/[<>&\u0080-\uffff]/.test(text));
   return text;
 }
+// BR-RPT-007: a file that is one bare table states its basis beside it. The
+// manifest must describe this very file. An earlier server sends none.
+function manifest(v: Json, org: string, params: string) {
+  if (v.manifest === undefined) return null;
+  const m = record(v.manifest), about = record(Array.isArray(m.files) ? m.files[0] : null);
+  check(v.media_type === 'text/csv' && m.schema === 'orgexport.accounting.v1' && m.kind === v.kind && m.export_id === v.export_id && m.organization_id === org &&
+    about.sha256 === v.sha256 && about.bytes === v.byte_count && m.row_count === v.row_count && canonical(record(m.filters)) === params &&
+    instant(m.generated_at) && instant(m.as_of) && Date.parse(m.as_of) === Date.parse(String(v.as_of)) &&
+    [m.review_basis_label, m.organization_time_zone].every(t => typeof t === 'string' && t.length > 0 && t.length <= 200));
+  return { basis: String(m.review_basis_label), zone: String(m.organization_time_zone), generated: m.generated_at, text: JSON.stringify(m, null, 2) + '\n' };
+}
 async function job(raw: unknown, org: string) {
   const v = record(raw);
   check(isUuid(v.export_id) && known(FORMATS, v.kind) && known(JOBS, v.state) && isDataMode(v.data_mode) &&
@@ -184,12 +195,12 @@ async function job(raw: unknown, org: string) {
       (v.row_count === 0 || positive(v.row_count)) && v.row_count <= 500000);
     file = { media: FORMATS[v.kind][2], sha: v.sha256, size: v.byte_count, rows: v.row_count, ready: v.ready_at, expires: v.expires_at };
   } else {
-    check(['sha256','row_count','byte_count','media_type','ready_at','expires_at'].every(key => v[key] === null));
+    check(v.manifest === undefined && ['sha256','row_count','byte_count','media_type','ready_at','expires_at'].every(key => v[key] === null));
   }
   const serial = v.report_serial;
   check(serial === undefined || hasFile && v.media_type === pdf && typeof serial === 'string' && /^[0-9a-f]{32}$/.test(serial));
   return { id: v.export_id, serial: serial ?? '', kind: v.kind, state: v.state, requested: v.requested_at, attempts: v.attempts, max: v.max_attempts,
-    failure: failure(v.kind, v.failure_code), params, file };
+    failure: failure(v.kind, v.failure_code), params, file, manifest: manifest(v, org, params) };
 }
 type Job = Awaited<ReturnType<typeof job>>;
 async function verifyFile(job: Job, raw: Json): Promise<Blob> {
@@ -346,6 +357,13 @@ export class Reports {
       return { message: 'Arquivo verificado e enviado para download.' };
     });
     this.downloading = false;
+  }
+  /** The manifest came with the job, so saving it asks the server nothing. */
+  saveManifest(): void {
+    const { job } = this.state;
+    if (!job?.manifest || !this.downloadable) return;
+    this.save(new Blob([job.manifest.text], { type: 'application/json' }),
+      'abastevo-' + job.requested.slice(0, 10) + '-' + FORMATS[job.kind][3].replace(/\.csv$/, '-manifesto.json'));
   }
   async audit(input: Fields): Promise<void> {
     const fields = { ...input };

@@ -53,7 +53,7 @@ func validMeterView(v MeterView, scope kernel.OrgScope, assetID, meterID string)
 	}
 	if v.Latest != nil {
 		in := v.Latest.Snapshot()
-		if _, e := meter.NewReading(scope, in); e != nil || in.Reference.Segment() != v.Segment || in.State != meter.Valid || in.Declared.OccurredAt.Before(v.InstalledAt) || v.RemovedAt != nil && !in.Declared.OccurredAt.Before(*v.RemovedAt) {
+		if _, e := meter.NewReading(scope, in); e != nil || in.Reference.Segment() != v.Segment || in.State != meter.Valid || in.Declared.OccurredAt.Before(v.InstalledAt) || v.RemovedAt != nil && !in.Declared.OccurredAt.Before(*v.RemovedAt) && (in.Origin != meter.Removal || !in.Declared.OccurredAt.Equal(*v.RemovedAt)) {
 			return false
 		}
 	}

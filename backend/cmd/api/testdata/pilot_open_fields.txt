@@ -151,6 +151,7 @@ finding_id
 flags
 fleet_number
 followup_action
+followup_subject
 freight_centavos
 fuel
 fuel_entered_tank
@@ -206,6 +207,7 @@ media_type
 membership_id
 meter_value
 method
+min_sample_intervals
 missing_reading_reason
 mode
 model

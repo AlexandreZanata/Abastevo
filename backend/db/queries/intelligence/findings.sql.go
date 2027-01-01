@@ -11,6 +11,36 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const FindingBySubject = `-- name: FindingBySubject :one
+SELECT id::text AS id,state,severity FROM org_findings WHERE org_id=$1::text::uuid AND finding_type=$2
+ AND subject_key=$3 AND method_version=$4 AND state<>'SUPERSEDED' ORDER BY created_at DESC LIMIT 1
+`
+
+type FindingBySubjectParams struct {
+	OrgID         string `json:"org_id"`
+	FindingType   string `json:"finding_type"`
+	SubjectKey    string `json:"subject_key"`
+	MethodVersion string `json:"method_version"`
+}
+
+type FindingBySubjectRow struct {
+	ID       string `json:"id"`
+	State    string `json:"state"`
+	Severity string `json:"severity"`
+}
+
+func (q *Queries) FindingBySubject(ctx context.Context, arg FindingBySubjectParams) (FindingBySubjectRow, error) {
+	row := q.db.QueryRow(ctx, FindingBySubject,
+		arg.OrgID,
+		arg.FindingType,
+		arg.SubjectKey,
+		arg.MethodVersion,
+	)
+	var i FindingBySubjectRow
+	err := row.Scan(&i.ID, &i.State, &i.Severity)
+	return i, err
+}
+
 const FindingEmployees = `-- name: FindingEmployees :many
 SELECT DISTINCT u.responsible_employee_id::text AS employee_id
 FROM org_findings f JOIN org_fuelings u ON u.org_id=f.org_id
@@ -43,6 +73,47 @@ func (q *Queries) FindingEmployees(ctx context.Context, arg FindingEmployeesPara
 		return nil, err
 	}
 	return items, nil
+}
+
+const FindingRecordInstant = `-- name: FindingRecordInstant :one
+SELECT occurred_at FROM org_fuelings WHERE org_id=$1::text::uuid AND id=$2::text::uuid AND NOT $3::boolean
+UNION ALL
+SELECT occurred_at FROM org_meter_readings WHERE org_id=$1::text::uuid AND id=$2::text::uuid AND $3::boolean
+`
+
+type FindingRecordInstantParams struct {
+	OrgID    string `json:"org_id"`
+	RecordID string `json:"record_id"`
+	Reading  bool   `json:"reading"`
+}
+
+// The instant of the record that a question names, for a run over it alone.
+func (q *Queries) FindingRecordInstant(ctx context.Context, arg FindingRecordInstantParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, FindingRecordInstant, arg.OrgID, arg.RecordID, arg.Reading)
+	var occurred_at pgtype.Timestamptz
+	err := row.Scan(&occurred_at)
+	return occurred_at, err
+}
+
+const FindingRecords = `-- name: FindingRecords :one
+SELECT ARRAY(
+ SELECT 'reading:'||(f.evidence_json->>'reading_id') WHERE f.evidence_json ? 'reading_id'
+ UNION ALL SELECT 'fueling:'||u.id FROM jsonb_array_elements_text(f.evidence_json->'fueling_ids') u(id)
+)::text[] AS records FROM org_findings f WHERE f.org_id=$1::text::uuid AND f.id=$2::text::uuid
+`
+
+type FindingRecordsParams struct {
+	OrgID     string `json:"org_id"`
+	FindingID string `json:"finding_id"`
+}
+
+// The records that the evidence of a finding compares: the reading of an
+// incoherent one, and the fuelings.
+func (q *Queries) FindingRecords(ctx context.Context, arg FindingRecordsParams) ([]string, error) {
+	row := q.db.QueryRow(ctx, FindingRecords, arg.OrgID, arg.FindingID)
+	var records []string
+	err := row.Scan(&records)
+	return records, err
 }
 
 const FindingResponsibles = `-- name: FindingResponsibles :many
@@ -98,7 +169,7 @@ func (q *Queries) FindingResponsibles(ctx context.Context, arg FindingResponsibl
 }
 
 const FindingRules = `-- name: FindingRules :one
-SELECT duplicate_window_minutes,max_speed_kmh,tank_tolerance_percent,outlier_threshold_percent,
+SELECT duplicate_window_minutes,max_speed_kmh,tank_tolerance_percent,outlier_threshold_percent,min_sample_intervals,
  ARRAY(SELECT jsonb_array_elements_text(enabled_types_json))::text[] AS enabled
 FROM org_finding_settings WHERE org_id=$1::text::uuid
 `
@@ -108,6 +179,7 @@ type FindingRulesRow struct {
 	MaxSpeedKmh             int32    `json:"max_speed_kmh"`
 	TankTolerancePercent    int32    `json:"tank_tolerance_percent"`
 	OutlierThresholdPercent int32    `json:"outlier_threshold_percent"`
+	MinSampleIntervals      int32    `json:"min_sample_intervals"`
 	Enabled                 []string `json:"enabled"`
 }
 
@@ -119,6 +191,7 @@ func (q *Queries) FindingRules(ctx context.Context, orgID string) (FindingRulesR
 		&i.MaxSpeedKmh,
 		&i.TankTolerancePercent,
 		&i.OutlierThresholdPercent,
+		&i.MinSampleIntervals,
 		&i.Enabled,
 	)
 	return i, err
@@ -126,7 +199,7 @@ func (q *Queries) FindingRules(ctx context.Context, orgID string) (FindingRulesR
 
 const FindingSettings = `-- name: FindingSettings :one
 SELECT duplicate_window_minutes,max_speed_kmh,tank_tolerance_percent,outlier_threshold_percent,doc_quantity_tolerance_percent,
- doc_date_tolerance_days,price_threshold_percent,price_min_diff_cents,late_entry_days,reference_source,revision,
+ doc_date_tolerance_days,price_threshold_percent,price_min_diff_cents,late_entry_days,min_sample_intervals,reference_source,revision,
  ARRAY(SELECT jsonb_array_elements_text(enabled_types_json))::text[] AS enabled
 FROM org_finding_settings WHERE org_id=$1::text::uuid
 `
@@ -141,6 +214,7 @@ type FindingSettingsRow struct {
 	PriceThresholdPercent       int32    `json:"price_threshold_percent"`
 	PriceMinDiffCents           int64    `json:"price_min_diff_cents"`
 	LateEntryDays               int32    `json:"late_entry_days"`
+	MinSampleIntervals          int32    `json:"min_sample_intervals"`
 	ReferenceSource             string   `json:"reference_source"`
 	Revision                    int64    `json:"revision"`
 	Enabled                     []string `json:"enabled"`
@@ -159,6 +233,7 @@ func (q *Queries) FindingSettings(ctx context.Context, orgID string) (FindingSet
 		&i.PriceThresholdPercent,
 		&i.PriceMinDiffCents,
 		&i.LateEntryDays,
+		&i.MinSampleIntervals,
 		&i.ReferenceSource,
 		&i.Revision,
 		&i.Enabled,
@@ -170,6 +245,7 @@ const FindingSourcesChanged = `-- name: FindingSourcesChanged :one
 SELECT (EXISTS(SELECT 1 FROM org_fueling_review_entries e WHERE e.org_id=$1::text::uuid AND e.recorded_at>=$2)
  OR EXISTS(SELECT 1 FROM org_meter_readings r WHERE r.org_id=$1::text::uuid AND r.received_at>=$2)
  OR EXISTS(SELECT 1 FROM org_meter_reading_states s WHERE s.org_id=$1::text::uuid AND s.recorded_at>=$2)
+ OR EXISTS(SELECT 1 FROM org_document_links l WHERE l.org_id=$1::text::uuid AND l.target_kind='FUELING' AND l.created_at>=$2)
  OR EXISTS(SELECT 1 FROM org_finding_settings c WHERE c.org_id=$1::text::uuid AND c.updated_at>=$2))::boolean AS changed
 `
 
@@ -190,6 +266,8 @@ const FindingWindowStart = `-- name: FindingWindowStart :one
 SELECT GREATEST($1::timestamptz,LEAST($2::timestamptz,
  (SELECT min(f.occurred_at) FROM org_fueling_review_entries e JOIN org_fuelings f ON (f.org_id,f.id)=(e.org_id,e.fueling_id)
   WHERE e.org_id=$3::text::uuid AND e.recorded_at>=$4),
+ (SELECT min(f.occurred_at) FROM org_document_links l JOIN org_fuelings f ON (f.org_id,f.id)=(l.org_id,l.fueling_id)
+  WHERE l.org_id=$3::text::uuid AND l.target_kind='FUELING' AND l.created_at>=$4),
  (SELECT min((d.evidence_json->>'occurred_at')::timestamptz) FROM org_findings d
   WHERE d.org_id=$3::text::uuid AND d.state IN('OPEN','IN_REVIEW'))))::timestamptz AS starts_at
 `
@@ -201,8 +279,8 @@ type FindingWindowStartParams struct {
 	Since  pgtype.Timestamptz `json:"since"`
 }
 
-// The recent window grows to reach a record that was accepted late and the
-// oldest difference that still waits for a decision.
+// The recent window grows to reach a record that was accepted late, one that
+// got a receipt late and the oldest difference that still waits for a decision.
 func (q *Queries) FindingWindowStart(ctx context.Context, arg FindingWindowStartParams) (pgtype.Timestamptz, error) {
 	row := q.db.QueryRow(ctx, FindingWindowStart,
 		arg.Floor,
@@ -423,6 +501,52 @@ func (q *Queries) MemberIsOneOf(ctx context.Context, arg MemberIsOneOfParams) (b
 	return party, err
 }
 
+const MinimumSample = `-- name: MinimumSample :one
+SELECT COALESCE((SELECT min_sample_intervals FROM org_finding_settings WHERE org_id=$1::text::uuid),3)::int AS intervals
+`
+
+// BR-KPI-016. The closed intervals that a rate needs to be a full sample.
+func (q *Queries) MinimumSample(ctx context.Context, orgID string) (int32, error) {
+	row := q.db.QueryRow(ctx, MinimumSample, orgID)
+	var intervals int32
+	err := row.Scan(&intervals)
+	return intervals, err
+}
+
+const NoteUnsupportedFindings = `-- name: NoteUnsupportedFindings :execrows
+UPDATE org_findings SET unsupported_by_run_id=$1::text::uuid
+WHERE org_id=$2::text::uuid AND state IN('CONFIRMED','EXPLAINED','FALSE_POSITIVE','DISMISSED') AND unsupported_by_run_id IS NULL
+ AND NOT (finding_type||' '||subject_key)=ANY($3::text[]) AND finding_type=ANY($4::text[])
+ AND evidence_json ? 'occurred_at' AND (evidence_json->>'occurred_at')::timestamptz>=$5::timestamptz
+ AND (evidence_json->>'occurred_at')::timestamptz<$6::timestamptz
+`
+
+type NoteUnsupportedFindingsParams struct {
+	RunID     string             `json:"run_id"`
+	OrgID     string             `json:"org_id"`
+	Supported []string           `json:"supported"`
+	Evaluated []string           `json:"evaluated"`
+	StartsAt  pgtype.Timestamptz `json:"starts_at"`
+	EndsAt    pgtype.Timestamptz `json:"ends_at"`
+}
+
+// BR-FIND-011. A decided finding keeps its outcome; the first run that no
+// longer finds its difference is noted beside it and moves no revision.
+func (q *Queries) NoteUnsupportedFindings(ctx context.Context, arg NoteUnsupportedFindingsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, NoteUnsupportedFindings,
+		arg.RunID,
+		arg.OrgID,
+		arg.Supported,
+		arg.Evaluated,
+		arg.StartsAt,
+		arg.EndsAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const RepeatedFuelings = `-- name: RepeatedFuelings :many
 WITH accepted AS (
  SELECT f.org_id,f.id,f.asset_id,f.product,f.unit,f.occurred_at,f.author_membership_id,f.unit_id,f.cost_centre_id,h.revision,
@@ -507,18 +631,113 @@ func (q *Queries) RepeatedFuelings(ctx context.Context, arg RepeatedFuelingsPara
 	return items, nil
 }
 
+const SharedReceipts = `-- name: SharedReceipts :many
+SELECT a.id::text AS first_id,b.id::text AS second_id,b.asset_id::text AS asset_id,b.author_membership_id::text AS author_id,
+ COALESCE(b.unit_id::text,'')::text AS unit_id,COALESCE(b.cost_centre_id::text,'')::text AS cost_centre_id,
+ a.occurred_at AS first_at,b.occurred_at AS second_at,b.product,COALESCE(h.corrected_quantity,b.quantity)::bigint AS quantity,
+ COALESCE(h.corrected_paid_centavos,b.paid_centavos)::bigint AS paid,
+ COALESCE(g.corrected_quantity,a.quantity)::bigint AS first_quantity,COALESCE(g.corrected_paid_centavos,a.paid_centavos)::bigint AS first_paid,
+ ARRAY(SELECT DISTINCT d.id::text FROM org_document_links l JOIN org_documents d ON (d.org_id,d.id)=(l.org_id,l.document_id)
+  JOIN org_document_links o ON (o.org_id,o.target_kind,o.target_id)=(l.org_id,'FUELING',CASE WHEN l.target_id=a.id THEN b.id ELSE a.id END)
+  JOIN org_documents p ON (p.org_id,p.id)=(o.org_id,o.document_id)
+  WHERE l.org_id=b.org_id AND l.target_kind='FUELING' AND l.target_id IN(a.id,b.id)
+   AND (p.id=d.id OR (p.original_sha256,p.storage_state,d.storage_state)=(d.original_sha256,'STORED','STORED')) ORDER BY 1)::text[] AS document_ids
+FROM org_fuelings b JOIN LATERAL (
+ SELECT r.state,r.revision,r.corrected_quantity,r.corrected_paid_centavos FROM org_fueling_review_entries r
+ WHERE (r.org_id,r.fueling_id)=(b.org_id,b.id) ORDER BY r.sequence DESC LIMIT 1
+) h ON h.state NOT IN('REJECTED','CANCELLED','VOIDED')
+CROSS JOIN LATERAL org_receipt_matches(b.org_id,'FUELING',b.id) m
+JOIN org_fuelings a ON (a.org_id,a.id)=(b.org_id,m.cost_id) AND (a.occurred_at,a.id)<(b.occurred_at,b.id)
+JOIN LATERAL (SELECT r.revision,r.corrected_quantity,r.corrected_paid_centavos FROM org_fueling_review_entries r WHERE (r.org_id,r.fueling_id)=(a.org_id,a.id) ORDER BY r.sequence DESC LIMIT 1) g ON true
+WHERE b.org_id=$1::text::uuid AND b.occurred_at>=$2::timestamptz AND b.occurred_at<$3 AND m.kind='FUELING'
+ AND EXISTS(SELECT 1 FROM org_document_links l WHERE (l.org_id,l.target_kind,l.target_id)=(b.org_id,'FUELING',b.id))
+ AND NOT EXISTS (
+ SELECT 1 FROM org_fueling_duplicate_decisions d WHERE d.org_id=a.org_id AND (d.fueling_id,d.other_id)=(LEAST(a.id,b.id),GREATEST(a.id,b.id))
+  AND (d.revision,d.other_revision)=(CASE WHEN a.id<b.id THEN g.revision ELSE h.revision END,CASE WHEN a.id<b.id THEN h.revision ELSE g.revision END))
+ORDER BY b.occurred_at DESC,b.id,a.occurred_at DESC,a.id LIMIT $4
+`
+
+type SharedReceiptsParams struct {
+	OrgID    string             `json:"org_id"`
+	StartsAt pgtype.Timestamptz `json:"starts_at"`
+	EndsAt   pgtype.Timestamptz `json:"ends_at"`
+	RowLimit int32              `json:"row_limit"`
+}
+
+type SharedReceiptsRow struct {
+	FirstID       string             `json:"first_id"`
+	SecondID      string             `json:"second_id"`
+	AssetID       string             `json:"asset_id"`
+	AuthorID      string             `json:"author_id"`
+	UnitID        string             `json:"unit_id"`
+	CostCentreID  string             `json:"cost_centre_id"`
+	FirstAt       pgtype.Timestamptz `json:"first_at"`
+	SecondAt      pgtype.Timestamptz `json:"second_at"`
+	Product       string             `json:"product"`
+	Quantity      int64              `json:"quantity"`
+	Paid          int64              `json:"paid"`
+	FirstQuantity int64              `json:"first_quantity"`
+	FirstPaid     int64              `json:"first_paid"`
+	DocumentIds   []string           `json:"document_ids"`
+}
+
+// FT-001. Two accepted fuelings that carry the same receipt: one document, or
+// two stored files with the same bytes (B-BR-EMP-843), at any distance in time.
+func (q *Queries) SharedReceipts(ctx context.Context, arg SharedReceiptsParams) ([]SharedReceiptsRow, error) {
+	rows, err := q.db.Query(ctx, SharedReceipts,
+		arg.OrgID,
+		arg.StartsAt,
+		arg.EndsAt,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SharedReceiptsRow
+	for rows.Next() {
+		var i SharedReceiptsRow
+		if err := rows.Scan(
+			&i.FirstID,
+			&i.SecondID,
+			&i.AssetID,
+			&i.AuthorID,
+			&i.UnitID,
+			&i.CostCentreID,
+			&i.FirstAt,
+			&i.SecondAt,
+			&i.Product,
+			&i.Quantity,
+			&i.Paid,
+			&i.FirstQuantity,
+			&i.FirstPaid,
+			&i.DocumentIds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const StartFindingRun = `-- name: StartFindingRun :exec
-INSERT INTO org_finding_runs(org_id,id,operation_id,period_start,period_end,state,requested_by_membership_id)
-VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,$4,$5,'RUNNING',NULLIF($6::text,'')::uuid)
+INSERT INTO org_finding_runs(org_id,id,operation_id,method_version,period_start,period_end,state,requested_by_membership_id,parameters_json)
+VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,$4,$5,$6,'RUNNING',
+ NULLIF($7::text,'')::uuid,$8)
 `
 
 type StartFindingRunParams struct {
-	OrgID       string      `json:"org_id"`
-	ID          string      `json:"id"`
-	OperationID string      `json:"operation_id"`
-	PeriodStart pgtype.Date `json:"period_start"`
-	PeriodEnd   pgtype.Date `json:"period_end"`
-	MemberID    string      `json:"member_id"`
+	OrgID         string      `json:"org_id"`
+	ID            string      `json:"id"`
+	OperationID   string      `json:"operation_id"`
+	MethodVersion string      `json:"method_version"`
+	PeriodStart   pgtype.Date `json:"period_start"`
+	PeriodEnd     pgtype.Date `json:"period_end"`
+	MemberID      string      `json:"member_id"`
+	Parameters    []byte      `json:"parameters"`
 }
 
 func (q *Queries) StartFindingRun(ctx context.Context, arg StartFindingRunParams) error {
@@ -526,9 +745,11 @@ func (q *Queries) StartFindingRun(ctx context.Context, arg StartFindingRunParams
 		arg.OrgID,
 		arg.ID,
 		arg.OperationID,
+		arg.MethodVersion,
 		arg.PeriodStart,
 		arg.PeriodEnd,
 		arg.MemberID,
+		arg.Parameters,
 	)
 	return err
 }
@@ -572,8 +793,15 @@ func (q *Queries) SupersedeFindings(ctx context.Context, arg SupersedeFindingsPa
 }
 
 const SuspectReadings = `-- name: SuspectReadings :many
-SELECT r.id::text AS id,m.asset_id::text AS asset_id,m.kind,r.value,r.occurred_at,r.author_membership_id::text AS author_id,s.flags,
- COALESCE(p.id::text,'')::text AS previous_id,COALESCE(p.value,0)::bigint AS previous_value,p.occurred_at AS previous_at
+SELECT r.id::text AS id,m.asset_id::text AS asset_id,m.kind,r.value,r.occurred_at,r.author_membership_id::text AS author_id,r.origin,s.flags,
+ COALESCE(p.id::text,'')::text AS previous_id,COALESCE(p.value,0)::bigint AS previous_value,p.occurred_at AS previous_at,
+ COALESCE(n.id::text,'')::text AS next_id,COALESCE(n.value,0)::bigint AS next_value,n.occurred_at AS next_at,
+ ARRAY(SELECT f.id::text FROM org_fuelings f WHERE (f.org_id,f.meter_id,f.reading_id)=(r.org_id,r.meter_id,r.id) ORDER BY f.id)::text[] AS fueling_ids,
+ ARRAY(SELECT t.id::text FROM org_trips t LEFT JOIN org_trip_finishes e ON (e.org_id,e.trip_id)=(t.org_id,t.id)
+  WHERE (t.org_id,t.asset_id)=(r.org_id,m.asset_id) AND r.id IN(t.reading_id,e.reading_id) ORDER BY t.id)::text[] AS trip_ids,
+ EXISTS(SELECT 1 FROM org_trips t LEFT JOIN org_trip_finishes e ON (e.org_id,e.trip_id)=(t.org_id,t.id)
+  CROSS JOIN LATERAL (SELECT h.state FROM org_trip_review_entries h WHERE (h.org_id,h.trip_id)=(t.org_id,t.id) ORDER BY h.sequence DESC LIMIT 1) v
+  WHERE (t.org_id,t.asset_id)=(r.org_id,m.asset_id) AND r.id IN(t.reading_id,e.reading_id) AND v.state='APPROVED') AS approved_trip
 FROM org_meter_readings r
 JOIN org_meters m ON (m.org_id,m.id)=(r.org_id,r.meter_id)
 JOIN LATERAL (
@@ -585,6 +813,12 @@ LEFT JOIN LATERAL (
   AND org_meter_reading_state(q.org_id,q.meter_id,q.id)='VALID'
  ORDER BY q.occurred_at DESC,q.occurred_submicro DESC,q.id DESC LIMIT 1
 ) p ON true
+LEFT JOIN LATERAL (
+ SELECT q.id,q.value,q.occurred_at FROM org_meter_readings q
+ WHERE (q.org_id,q.meter_id)=(r.org_id,r.meter_id) AND (q.occurred_at,q.occurred_submicro,q.id)>(r.occurred_at,r.occurred_submicro,r.id)
+  AND org_meter_reading_state(q.org_id,q.meter_id,q.id)='VALID'
+ ORDER BY q.occurred_at,q.occurred_submicro,q.id LIMIT 1
+) n ON true
 WHERE r.org_id=$1::text::uuid AND r.occurred_at>=$2 AND r.occurred_at<$3
 ORDER BY r.occurred_at DESC,r.id LIMIT $4
 `
@@ -603,13 +837,22 @@ type SuspectReadingsRow struct {
 	Value         int64              `json:"value"`
 	OccurredAt    pgtype.Timestamptz `json:"occurred_at"`
 	AuthorID      string             `json:"author_id"`
+	Origin        string             `json:"origin"`
 	Flags         []string           `json:"flags"`
 	PreviousID    string             `json:"previous_id"`
 	PreviousValue int64              `json:"previous_value"`
 	PreviousAt    pgtype.Timestamptz `json:"previous_at"`
+	NextID        string             `json:"next_id"`
+	NextValue     int64              `json:"next_value"`
+	NextAt        pgtype.Timestamptz `json:"next_at"`
+	FuelingIds    []string           `json:"fueling_ids"`
+	TripIds       []string           `json:"trip_ids"`
+	ApprovedTrip  bool               `json:"approved_trip"`
 }
 
-// FT-002. The meter rules marked the reading and nobody decided it yet.
+// FT-002. The meter rules marked the reading and nobody decided it yet. The
+// valid readings around it, the fuelings and the trips that use it, and
+// whether one of those trips was approved.
 func (q *Queries) SuspectReadings(ctx context.Context, arg SuspectReadingsParams) ([]SuspectReadingsRow, error) {
 	rows, err := q.db.Query(ctx, SuspectReadings,
 		arg.OrgID,
@@ -631,10 +874,17 @@ func (q *Queries) SuspectReadings(ctx context.Context, arg SuspectReadingsParams
 			&i.Value,
 			&i.OccurredAt,
 			&i.AuthorID,
+			&i.Origin,
 			&i.Flags,
 			&i.PreviousID,
 			&i.PreviousValue,
 			&i.PreviousAt,
+			&i.NextID,
+			&i.NextValue,
+			&i.NextAt,
+			&i.FuelingIds,
+			&i.TripIds,
+			&i.ApprovedTrip,
 		); err != nil {
 			return nil, err
 		}
@@ -651,6 +901,7 @@ SELECT f.id::text AS id,f.asset_id::text AS asset_id,f.author_membership_id::tex
  COALESCE(f.cost_centre_id::text,'')::text AS cost_centre_id,f.occurred_at,f.product,COALESCE(h.corrected_quantity,f.quantity)::bigint AS quantity,
  COALESCE((SELECT sum(t.capacity) FROM org_asset_tanks t WHERE (t.org_id,t.asset_id,t.unit)=(f.org_id,f.asset_id,f.unit)
   AND EXISTS(SELECT 1 FROM org_asset_tank_products p WHERE (p.org_id,p.asset_id,p.tank_position,p.product)=(t.org_id,t.asset_id,t.position,f.product))),0)::bigint AS capacity,
+ COALESCE(f.tank_limit,0)::bigint AS tank_limit,
  ('PRODUCT_NOT_ACCEPTED'=ANY(w.codes))::boolean AS incompatible
 FROM org_fuelings f
 JOIN LATERAL (
@@ -679,6 +930,7 @@ type TankMismatchesRow struct {
 	Product      string             `json:"product"`
 	Quantity     int64              `json:"quantity"`
 	Capacity     int64              `json:"capacity"`
+	TankLimit    int64              `json:"tank_limit"`
 	Incompatible bool               `json:"incompatible"`
 }
 
@@ -708,6 +960,7 @@ func (q *Queries) TankMismatches(ctx context.Context, arg TankMismatchesParams) 
 			&i.Product,
 			&i.Quantity,
 			&i.Capacity,
+			&i.TankLimit,
 			&i.Incompatible,
 		); err != nil {
 			return nil, err

@@ -221,9 +221,34 @@ type MeterView struct {
 	// Segments is the change revision on company list and latest views.
 	Segments int64
 	Latest   *meter.Reading
+	Period   MeterPeriod
+}
+
+// MeterPeriod is the interval of a segment. A closed one names the change
+// that closed it and the value recorded then, which a replacement without a
+// final reading does not have.
+type MeterPeriod struct {
+	private
+	OpenedAt     time.Time
+	ClosedAt     *time.Time
+	Change       MeterChange
+	ClosingValue *int64
+}
+
+func (v MeterPeriod) Clone() MeterPeriod {
+	if v.ClosedAt != nil {
+		n := *v.ClosedAt
+		v.ClosedAt = &n
+	}
+	if v.ClosingValue != nil {
+		n := *v.ClosingValue
+		v.ClosingValue = &n
+	}
+	return v
 }
 
 func (v MeterView) Clone() MeterView {
+	v.Period = v.Period.Clone()
 	if v.RemovedAt != nil {
 		n := *v.RemovedAt
 		v.RemovedAt = &n

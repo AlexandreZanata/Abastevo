@@ -14,6 +14,7 @@ var (
 	ErrFindingConflict      = errors.New("intelligence: finding revision conflict")
 	ErrFindingSelfApproval  = errors.New("intelligence: author cannot decide own finding")
 	ErrJustificationMissing = errors.New("intelligence: justification required")
+	ErrFollowupMissing      = errors.New("intelligence: confirmation without a valid follow-up")
 	ErrThresholdOutOfRange  = errors.New("intelligence: threshold out of allowed range")
 )
 
@@ -44,7 +45,9 @@ const (
 	FindingConfirmed     FindingState = "CONFIRMED"
 	FindingExplained     FindingState = "EXPLAINED"
 	FindingFalsePositive FindingState = "FALSE_POSITIVE"
-	FindingSuperseded    FindingState = "SUPERSEDED"
+	// FindingDismissed is closed with a reason and without an analysis.
+	FindingDismissed  FindingState = "DISMISSED"
+	FindingSuperseded FindingState = "SUPERSEDED"
 )
 
 type FindingSignal struct {
@@ -101,6 +104,17 @@ func (s FindingSettings) Limits() []FindingLimit {
 		{"price_min_diff_cents", s.PriceMinDiffCents, 0, 50000},
 		{"late_entry_days", int64(s.LateEntryDays), 0, 90},
 	}
+}
+
+// SampleLimit is the number of closed intervals that make a rate a full sample
+// and a baseline, with the range of BR-KPI-016. It is no threshold of a
+// difference, so it stands beside them.
+func SampleLimit(value int) (FindingLimit, error) {
+	limit := FindingLimit{"min_sample_intervals", int64(value), 2, 10}
+	if limit.Value < limit.Min || limit.Value > limit.Max {
+		return limit, ErrThresholdOutOfRange
+	}
+	return limit, nil
 }
 
 func (s FindingSettings) Validate() error {
@@ -170,6 +184,15 @@ func EvaluateFT002IncoherentMeter(decreased bool, deltaM, deltaS int64, maxSpeed
 		Title:    "Leitura inconsistente com a sequência do medidor",
 		NonProof: "Não comprova adulteração; erros de digitação, foto ilegível ou troca de medidor podem ocorrer.",
 	}
+}
+
+// InvalidatingFigure is HIGH for an incoherent reading that leaves a closed
+// consumption interval or an approved trip without its figure (FT-002).
+func (s FindingSignal) InvalidatingFigure(invalidates bool) FindingSignal {
+	if s.Raised && s.Type == FindingIncoherentReading && invalidates {
+		s.Severity = SeverityHigh
+	}
+	return s
 }
 
 func EvaluateFT003TankCapacity(qtyMilli, capacityMilli int64, tolerancePct int, incompatibleProduct bool) FindingSignal {
@@ -275,7 +298,7 @@ func EvaluateFT006PriceAboveRef(unitMilli, refMilli, diffCents int64, thresholdP
 }
 
 func ValidateFindingDecision(currentState FindingState, authorID, actorID, reason string) error {
-	if currentState == FindingConfirmed || currentState == FindingExplained || currentState == FindingFalsePositive || currentState == FindingSuperseded {
+	if currentState != FindingOpen && currentState != FindingInReview {
 		return ErrFindingClosed
 	}
 	if authorID != "" && authorID == actorID {
@@ -285,4 +308,33 @@ func ValidateFindingDecision(currentState FindingState, authorID, actorID, reaso
 		return ErrJustificationMissing
 	}
 	return nil
+}
+
+// FindingFollowup is what the person who confirms a difference chose to do with
+// the record. Nothing is done by the choice itself (BR-FIND-006, 008).
+type FindingFollowup string
+
+const (
+	FollowupAmend FindingFollowup = "AMEND"
+	FollowupVoid  FindingFollowup = "VOID"
+	FollowupNone  FindingFollowup = "NONE"
+)
+
+// ChooseFollowup accepts the choice of a confirmation and answers the record it
+// points at, one of those in the evidence. A single record needs no name.
+func ChooseFollowup(choice FindingFollowup, record string, records []string) (string, error) {
+	switch {
+	case choice == FollowupNone && record == "":
+		return "", nil
+	case choice != FollowupAmend && choice != FollowupVoid:
+		return "", ErrFollowupMissing
+	case record == "" && len(records) == 1:
+		return records[0], nil
+	case record == "" && len(records) == 0:
+		// A finding from before the evidence named its records.
+		return "", nil
+	case !slices.Contains(records, record):
+		return "", ErrFollowupMissing
+	}
+	return record, nil
 }

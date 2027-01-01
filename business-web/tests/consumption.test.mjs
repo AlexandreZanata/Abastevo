@@ -29,7 +29,7 @@ test('consumption needs the organization indicator permission and sends only the
  assert.equal(calls.length,2);
 });
 test('a vehicle opens its spans and keeps the list',async()=>{
- const {c,calls}=fixture(b=>b.asset_id?answer([vehicle()],[span,{...span,...empty,reason:'PENDING_REVIEW'}]):answer([vehicle(),vehicle(truck,[],{fuelings:1,reason:'NO_FULL_TANK'})]));
+ const {c,calls}=fixture(b=>b.asset_id?answer([vehicle()],[span,{...span,...empty,reason:'PENDING_REVIEW'}]):answer([vehicle(),vehicle(truck,[],{fuelings:1,reason:'TANK_GROUP_NOT_ANCHORED'})]));
  await c.list();await c.open(truck+'x');assert.equal(calls.length,1);
  await c.open(car);assert.deepEqual(calls[1][1],{asset_id:car});
  assert.equal(c.state.opened,car);assert.equal(c.state.vehicles.length,2);assert.deepEqual(c.state.spans.map(s=>s.reason),['','PENDING_REVIEW']);

@@ -14,11 +14,12 @@ const advanced = 'exp.advance.changed';
 const delegated = 'auth.delegation.changed';
 const decided = 'appr.record.decided';
 const overdue = 'find.finding.overdue';
+const held = 'fleet.tenure.ended';
 const ready = 'rpt.report.ready';
 const paused = 'rpt.schedule.paused';
 const skipped = 'rpt.schedule.skipped';
 const complete = 'rpt.full_export.requested';
-const KINDS = { [closure]: 'Encerramento da empresa', [suspension]: 'Suspensão da empresa', [locked]: 'Convites cancelados por códigos errados', [market]: 'Variações de preços da ANP', [findings]: 'Achados para conferir', [reimbursed]: 'Reembolsos de despesas que você pagou', [advanced]: 'Adiantamentos que você recebeu', [delegated]: 'Substituições temporárias', [decided]: 'Registros devolvidos ou recusados', [overdue]: 'Achados sem responsável', [ready]: 'Relatórios agendados prontos', [paused]: 'Agendamentos de relatório pausados', [skipped]: 'Relatórios agendados não entregues', [complete]: 'Exportação completa da empresa' };
+const KINDS = { [closure]: 'Encerramento da empresa', [suspension]: 'Suspensão da empresa', [locked]: 'Convites cancelados por códigos errados', [market]: 'Variações de preços da ANP', [findings]: 'Achados para conferir', [reimbursed]: 'Reembolsos de despesas que você pagou', [advanced]: 'Adiantamentos que você recebeu', [delegated]: 'Substituições temporárias', [decided]: 'Registros devolvidos ou recusados', [overdue]: 'Achados sem responsável', [held]: 'Término previsto de veículos de terceiros', [ready]: 'Relatórios agendados prontos', [paused]: 'Agendamentos de relatório pausados', [skipped]: 'Relatórios agendados não entregues', [complete]: 'Exportação completa da empresa' };
 const MANDATORY: string[] = [closure, suspension, locked, delegated, complete];
 const REPORTS = { PERIOD_SUMMARY: 'Resumo do período', TRIP_LOGBOOK: 'Diário de viagens', FUELING_STATEMENT: 'Extrato de abastecimentos' };
 const ADVANCE = {
@@ -60,6 +61,11 @@ function notice(raw: unknown) {
     const waiting = params.count;
     check(Object.keys(params).length === 1 && typeof waiting === 'string' && /^[1-9]\d{0,8}$/.test(waiting));
     text = waiting + (waiting === '1' ? ' achado está' : ' achados estão') + ' há 15 dias ou mais sem responsável. Confira em Achados operacionais.';
+  } else if (v.kind === held) {
+    const reached = params.count;
+    check(Object.keys(params).length === 1 && typeof reached === 'string' && /^[1-9]\d{0,8}$/.test(reached));
+    text = reached + (reached === '1' ? ' veículo ou equipamento de terceiros chegou' : ' veículos ou equipamentos de terceiros chegaram') +
+      ' ao término previsto. Confira a posse em Veículos.';
   } else if (v.kind === ready || v.kind === paused) {
     check(Object.keys(params).length === 1 && known(REPORTS, params.report));
     text = v.kind === ready ? 'O relatório agendado ' + REPORTS[params.report] + ' está pronto. Baixe em Exportações em até 24 horas.' :

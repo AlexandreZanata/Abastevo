@@ -4,6 +4,7 @@ package adapters_test
 
 import (
 	"bytes"
+	"slices"
 	"testing"
 	"time"
 
@@ -97,7 +98,7 @@ func TestKPITracksMeterReplacementsAndGaps(t *testing.T) {
 	if k := panel.read(query)["IND-017"]; k["status"] != "INSUFFICIENT_DATA" || k["insufficiency_reason"] != "METER_GAP" || k["display_value"] != nil {
 		t.Fatal("invented usage across a missing closing value", k)
 	}
-	if k := panel.read(query)["IND-009"]; k["insufficiency_reason"] != "METER_GAP" || k["display_value"] != nil {
+	if k := panel.read(query)["IND-009"]; k["insufficiency_reason"] != "METER_GAP" || k["display_value"] != nil || !slices.Equal(lines(k, "left_out", "asset_id", "reason"), []string{installed.AssetID + " METER_GAP"}) {
 		t.Fatal("cost rate based on a missing closing value", k)
 	}
 	query["period_start"] = base.Add(216 * time.Hour).Format(time.DateOnly)
@@ -145,6 +146,11 @@ func TestKPIKeepsHoursSeparateByUnitAndApproval(t *testing.T) {
 	for id, want := range map[string][2]string{"IND-010": {"17307", "centavos/h"}, "IND-005": {"10.00", "L/h"}, "IND-007": {"6490", "centavos/h"}, "IND-018": {"10800", "s"}} {
 		if k := values[id]; k["status"] != "COMPUTED" || k["display_value"] != want[0] || k["unit"] != want[1] {
 			t.Fatal("hour basis", id, k)
+		}
+	}
+	for id, want := range map[string]bool{"IND-009": true, "IND-010": false} {
+		if got := slices.ContainsFunc(lines(values[id], "left_out", "asset_id"), func(l string) bool { return l == x.vehicle.AssetID }); got != want {
+			t.Fatal("the vehicle with hours and without kilometres", id, values[id])
 		}
 	}
 	if values["IND-003"]["display_value"] != nil || values["IND-017"]["display_value"] != nil {
@@ -285,5 +291,67 @@ func TestConsumptionShowsEachVehicleAndWhatIsMissing(t *testing.T) {
 		{map[string]any{"period_start": "2026-13-01"}, 422, "VALIDATION_FAILED"},
 	} {
 		panel.refused(c.body, c.status, c.code)
+	}
+}
+
+// BR-FUEL-036: two tanks for the same fuels give a figure only between two
+// moments with both full at one reading. Tanks for different fuels never do.
+func TestConsumptionOfATankGroupNeedsEveryTankFull(t *testing.T) {
+	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
+	x := expenseFixture(t)
+	panel := meterUsagePanel(t, x.deviceFixtureState)
+	org := x.scope.OrgID().String()
+	plantRow(t, x.f, `INSERT INTO org_asset_tanks(org_id,asset_id,position,role,capacity,unit)
+		SELECT org_id,asset_id,max(position)+1,'AUXILIARY',200000,'L' FROM org_asset_tanks WHERE org_id=$1 AND asset_id=$2 GROUP BY org_id,asset_id`, org, x.vehicle.AssetID)
+	plantRow(t, x.f, `INSERT INTO org_asset_tank_products(org_id,asset_id,tank_position,product,unit)
+		SELECT p.org_id,p.asset_id,p.tank_position+1,p.product,p.unit FROM org_asset_tank_products p WHERE p.org_id=$1 AND p.asset_id=$2 AND p.tank_position=0`, org, x.vehicle.AssetID)
+	fill := func(tank int, reading, quantity, paid, level string) string {
+		t.Helper()
+		op := x.op(t, x.syncFixtureState, x.declaredNow(t), func(_, p map[string]any) {
+			p["reading"].(map[string]any)["value"], p["quantity"], p["paid_total"], p["fill"] = reading, quantity, paid, level
+			if tank > 0 {
+				p["tank_number"], p["tank_reason"] = tank, ""
+			}
+		})
+		ack, err := x.process(t, x.syncFixtureState, op)
+		x.accepted(t, op, ack, err, 0, 1)
+		panel.approve(op.Snapshot().Entity.ID)
+		return op.Snapshot().Entity.ID
+	}
+	read := func() (map[string]any, []any) {
+		t.Helper()
+		view := panel.consumption(map[string]any{"asset_id": x.vehicle.AssetID})
+		return view["vehicles"].([]any)[0].(map[string]any)["waiting"].(map[string]any), view["spans"].([]any)
+	}
+	fill(1, "184190000", "80000", "51920", "FULL")
+	if waiting, spans := read(); len(spans) != 0 || waiting["reason"] != "TANK_GROUP_NOT_ANCHORED" || waiting["since"] != nil {
+		t.Fatal("one full tank of two", waiting, spans)
+	}
+	fill(2, "184190000", "70000", "45430", "FULL")
+	if waiting, spans := read(); len(spans) != 0 || waiting["since"] == nil || waiting["reason"] != nil {
+		t.Fatal("both tanks are full", waiting, spans)
+	}
+	// A full tank that names no tank, as the older application sends, is partial.
+	fill(0, "184490000", "20000", "12980", "FULL")
+	fill(1, "184790000", "25000", "16225", "FULL")
+	if _, spans := read(); len(spans) != 0 {
+		t.Fatal("one full tank closed the group", spans)
+	}
+	closing := fill(2, "184790000", "15000", "9735", "FULL")
+	_, spans := read()
+	if len(spans) != 1 {
+		t.Fatal("spans", spans)
+	}
+	span := spans[0].(map[string]any)
+	if span["reason"] != nil || span["usage"] != 600000.0 || span["quantity_milli"] != 60000.0 || span["cost_centavos"] != 38940.0 || span["fuelings"] != 3.0 || span["closed_by_fueling_id"] != closing {
+		t.Fatal("figure of the group", span)
+	}
+	if k := panel.read(map[string]any{"dimension": "ASSET", "dimension_id": x.vehicle.AssetID})["IND-003"]; k["display_value"] != "10.00" {
+		t.Fatal("the indicator and the vehicle disagree", k)
+	}
+	plantRow(t, x.f, `DELETE FROM org_asset_tank_products WHERE org_id=$1 AND asset_id=$2 AND tank_position=1 AND product=(SELECT min(product) FROM org_asset_tank_products WHERE org_id=$1 AND asset_id=$2)`, org, x.vehicle.AssetID)
+	plantRow(t, x.f, `INSERT INTO org_asset_tank_products(org_id,asset_id,tank_position,product,unit) VALUES($1,$2,1,'ETHANOL','L') ON CONFLICT DO NOTHING`, org, x.vehicle.AssetID)
+	if waiting, spans := read(); len(spans) != 0 || waiting["reason"] != "SHARED_USAGE" {
+		t.Fatal("two tanks for different fuels gave a figure", waiting, spans)
 	}
 }

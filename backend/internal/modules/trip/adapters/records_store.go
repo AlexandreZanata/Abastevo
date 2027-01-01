@@ -7,6 +7,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
+	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trip/application"
 	trip "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trip/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
@@ -21,18 +22,25 @@ type ReadAuthority interface {
 	TripReadReachTx(context.Context, pgx.Tx, kernel.OrgScope, app.ReviewActor, string) (permissions.Reach, error)
 }
 
+// TripImplements answers the implements attached to a trip's asset when the
+// trip started (BR-FLEET-033).
+type TripImplements interface {
+	ImplementsAtStartDBTX(context.Context, syncapp.DBTX, kernel.OrgScope, string) ([]string, error)
+}
+
 // RecordsStore reads every stored trip for the company (EMP-TRIP-006,
 // B-BR-EMP-703..706). It writes nothing.
 type RecordsStore struct {
-	Pool      *pgxpool.Pool
-	Authority ReadAuthority
-	Reports   app.TimelineReports
+	Pool       *pgxpool.Pool
+	Authority  ReadAuthority
+	Reports    app.TimelineReports
+	Implements TripImplements
 }
 
 var _ app.RecordsRepository = (*RecordsStore)(nil)
 
 func (s *RecordsStore) ready(scope kernel.OrgScope, actor app.ReviewActor, member string) error {
-	if s == nil || s.Pool == nil || absent(s.Authority) || absent(s.Reports) {
+	if s == nil || s.Pool == nil || absent(s.Authority) || absent(s.Reports) || absent(s.Implements) {
 		return app.ErrUnavailable
 	}
 	if scope.Validate() != nil || actor.Validate() != nil || !canonicalID(member) {
@@ -171,6 +179,9 @@ func (s *RecordsStore) ReadTrip(ctx context.Context, scope kernel.OrgScope, acto
 			names[row.MembershipID] = row.DisplayName
 		}
 		if view, err = app.NewTripView(scope, app.TripItem{AssetLabel: label, HeldRecords: held[tripID]}, record, entries, amendments, timeline, names); err != nil {
+			return err
+		}
+		if view.ImplementIDs, err = s.Implements.ImplementsAtStartDBTX(ctx, tx, scope, tripID); err != nil {
 			return err
 		}
 		again, err := s.Authority.CheckTripReadTx(ctx, tx, scope, actor, member, tripID)

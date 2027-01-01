@@ -638,7 +638,7 @@ func Register(router chi.Router, o Options) error {
 	}
 	// EMP-TRIP-006 (EDR-419): the list of every trip and one trip's timeline
 	// under trip.trip.read through the same trip structure.
-	tripRecords := &trippg.RecordsStore{Pool: o.Pool, Authority: tripReviewAuthority, Reports: incidents}
+	tripRecords := &trippg.RecordsStore{Pool: o.Pool, Authority: tripReviewAuthority, Reports: incidents, Implements: trippg.StartImplements{Trips: &trippg.Store{}, Attachments: assets}}
 	tripRecordsAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: tripweb.TripRecords{}, Structure: tripStructure, Now: time.Now}
 	if err := tripweb.RegisterRecords(router, tripapp.RecordsService{Enabled: true, Repository: tripRecords}, cookies, gateway, tripRecordsAuthorization); err != nil {
 		return err
@@ -867,7 +867,7 @@ func Register(router chi.Router, o Options) error {
 func registerNotices(router chi.Router, o Options, cookies companyweb.Handler, gateway orgapi.Gateway, roles *accesspg.Store, allowance identity.OperationQuota) (*notifypg.Store, error) {
 	definitions := append(slices.Clone(o.NoticeKinds), orgpg.ClosureNoticeKind(), orgpg.SuspensionNoticeKind(), member.InvitationLockedNoticeKind(), orgpg.CompleteExportNoticeKind(), intelpg.FindingNoticeKind(), expensepg.ReimbursementNoticeKind(), expensepg.AdvanceNoticeKind(), accesspg.DelegationNoticeKind(), reviewpg.DecisionNoticeKind())
 	if o.ScheduledWork {
-		definitions = append(definitions, intelpg.FindingOverdueNoticeKind())
+		definitions = append(definitions, intelpg.FindingOverdueNoticeKind(), intelpg.TenureEndNoticeKind())
 		definitions = append(definitions, intelpg.ReportNoticeKinds()...)
 	}
 	if o.BillingEnabled {

@@ -27,6 +27,8 @@ const (
 	ListManifestName = "manifest.json"
 	// ListManifestSchema versions the manifest content.
 	ListManifestSchema = "orgexport.list.v1"
+	// MaxManifest is the size of a manifest that accompanies a bare table.
+	MaxManifest = 8192
 	// InertPrefix is prepended to a text cell that could start a formula.
 	InertPrefix = "'"
 	// ByteOrderMark starts every CSV table (§10.10).
@@ -248,6 +250,18 @@ var listEncoding = Encoding{
 	AbsentValueRule: "An absent value is an empty cell, never 0.",
 }
 
+// IndicatorMethod names the version of an indicator whose records a table has.
+type IndicatorMethod struct {
+	Indicator     string `json:"indicator"`
+	MethodVersion string `json:"method_version"`
+}
+
+// ValidManifest reports whether raw is one bounded JSON object.
+func ValidManifest(raw []byte) bool {
+	var v map[string]any
+	return len(raw) >= 2 && len(raw) <= MaxManifest && json.Unmarshal(raw, &v) == nil && v != nil
+}
+
 // ListManifest is the content of manifest.json (B-BR-EMP-257).
 type ListManifest struct {
 	Schema                string         `json:"schema"`
@@ -270,6 +284,8 @@ type ListManifest struct {
 	Columns               []Column       `json:"columns"`
 	OmittedColumns        []Omission     `json:"omitted_columns"`
 	Encoding              Encoding       `json:"encoding"`
+	// IndicatorMethods is stated when a table shows what an indicator adds up.
+	IndicatorMethods []IndicatorMethod `json:"indicator_methods,omitempty"`
 }
 
 // sinkWriter adapts the sink to io.Writer for the ZIP stream.
@@ -409,22 +425,29 @@ func (w *ListWriter) Close() error {
 }
 
 func (w *ListWriter) manifest() ([]byte, error) {
+	return TableManifest(ListManifestSchema, w.spec, w.basis, ManifestFile{Name: w.spec.File, Rows: w.rows, Bytes: w.table.bytes, SHA256: hex.EncodeToString(w.table.hash.Sum(nil))}, nil)
+}
+
+// TableManifest states the basis of one finished table (BR-RPT-007).
+func TableManifest(schema string, spec ListSpec, basis ListBasis, file ManifestFile, methods []IndicatorMethod) ([]byte, error) {
+	if spec.Validate() != nil || basis.Validate() != nil {
+		return nil, ErrInvalid
+	}
 	var filters map[string]any
-	decoder := json.NewDecoder(bytes.NewReader(w.basis.Filters))
+	decoder := json.NewDecoder(bytes.NewReader(basis.Filters))
 	decoder.UseNumber()
 	if err := decoder.Decode(&filters); err != nil {
 		return nil, ErrInvalid
 	}
-	omitted := slices.Clone(w.spec.Omitted)
+	omitted := slices.Clone(spec.Omitted)
 	if omitted == nil {
 		omitted = []Omission{}
 	}
-	m := ListManifest{Schema: ListManifestSchema, Kind: w.spec.Kind, ExportID: w.basis.ExportID, OrganizationID: w.basis.OrganizationID, OrganizationName: w.basis.OrganizationName,
-		OrganizationTimeZone: w.basis.OrganizationTimeZone, RequesterMembershipID: w.basis.RequesterMembershipID, ReadPermission: w.spec.ReadPermission,
-		AsOf: w.basis.AsOf.UTC().Format(time.RFC3339Nano), GeneratedAt: w.basis.GeneratedAt.UTC().Format(time.RFC3339Nano), Filters: filters,
-		ReviewBasis: w.spec.Review, ReviewBasisLabel: w.spec.ReviewLabel, ContentBasis: w.spec.ContentBasis, Ordering: slices.Clone(w.spec.Ordering), RowCount: w.rows,
-		Files:   []ManifestFile{{Name: w.spec.File, Rows: w.rows, Bytes: w.table.bytes, SHA256: hex.EncodeToString(w.table.hash.Sum(nil))}},
-		Columns: slices.Clone(w.spec.Columns), OmittedColumns: omitted, Encoding: listEncoding}
+	m := ListManifest{Schema: schema, Kind: spec.Kind, ExportID: basis.ExportID, OrganizationID: basis.OrganizationID, OrganizationName: basis.OrganizationName,
+		OrganizationTimeZone: basis.OrganizationTimeZone, RequesterMembershipID: basis.RequesterMembershipID, ReadPermission: spec.ReadPermission,
+		AsOf: basis.AsOf.UTC().Format(time.RFC3339Nano), GeneratedAt: basis.GeneratedAt.UTC().Format(time.RFC3339Nano), Filters: filters,
+		ReviewBasis: spec.Review, ReviewBasisLabel: spec.ReviewLabel, ContentBasis: spec.ContentBasis, Ordering: slices.Clone(spec.Ordering), RowCount: file.Rows,
+		Files: []ManifestFile{file}, Columns: slices.Clone(spec.Columns), OmittedColumns: omitted, Encoding: listEncoding, IndicatorMethods: methods}
 	var out bytes.Buffer
 	encoder := json.NewEncoder(&out)
 	encoder.SetEscapeHTML(false)

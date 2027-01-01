@@ -72,7 +72,7 @@ What the asset record holds, and why (BR-PRIV-005):
 | Expected consumption (optional) | A comparison reference for findings, never a measured value |
 | Tenure and counterpart | Know who owns or leases the asset and when it must be returned |
 | Unit and cost centre | Scope of access and attribution of cost |
-| Acquisition and disposal date and kind (amounts optional, informational) | Bound the period in which the asset can have operations; amounts create no expense here ([expenses-finance](expenses-finance.md)) |
+| Acquisition and disposal date, disposal kind and reason (amounts optional, informational) | Bound the period in which the asset can have operations; amounts create no expense here ([expenses-finance](expenses-finance.md)) |
 
 Registration numbers of official documents, insurance policy numbers and similar data stay on the linked document, not on the asset record. For a third-party asset the record holds the holder's name and the contract reference, nothing else about the holder.
 
@@ -315,7 +315,7 @@ Produced: `fleet.asset.created`, `fleet.asset.activated`, `fleet.asset.deactivat
 
 Consumed: `trip.trip.started`, `trip.trip.completed` and `trip.trip.cancelled` (availability and reservation outcomes); `idn.membership.ended` and the employee termination event of [identity](identity.md) (BR-FLEET-023); unit and cost-centre archive events of [organizations](organizations.md) (an archived unit cannot receive a transfer); maintenance hold events of [maintenance](maintenance.md) (availability).
 
-Notifications: the assignee when an assignment starts, changes or ends; the requester when a reservation is confirmed, cancelled, expired or missed; holders of `meter.reading.correct` receive a digest of new suspect readings in scope; managers when a tenure reaches its expected end. Channels follow [imports-notifications-integrations](imports-notifications-integrations.md).
+Notifications: the assignee when an assignment starts, changes or ends; the requester when a reservation is confirmed, cancelled, expired or missed; holders of `meter.reading.correct` receive a digest of new suspect readings in scope; managers once, when a tenure reaches its expected end (B-BR-EMP-684). Channels follow [imports-notifications-integrations](imports-notifications-integrations.md).
 
 Integrations: assets and opening readings can be imported from files through the import pipeline of [imports-notifications-integrations](imports-notifications-integrations.md) with method `IMPORTED`; a telematics source, when it exists, records readings with method `INTEGRATION` through the same intake and the same checks. Events carry identifiers only, never plates or names (BR-PRIV-008).
 

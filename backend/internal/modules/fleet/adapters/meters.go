@@ -314,8 +314,11 @@ func (s *MeterStore) ListAssetMeters(ctx context.Context, scope kernel.OrgScope,
 			ids = ids[:filter.Limit]
 		}
 		for _, id := range ids {
-			view, err := loadMeter(ctx, tx, scope, asset, id, true)
+			view, err := loadMeterRecord(ctx, tx, scope, asset, id, "")
 			if err != nil {
+				return err
+			}
+			if view, err = withLatest(ctx, q.New(tx), scope, view); err != nil {
 				return err
 			}
 			page.Meters = append(page.Meters, view)

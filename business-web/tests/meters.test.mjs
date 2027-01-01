@@ -113,6 +113,36 @@ test('A revision of zero is valid. Approval locks and conflicts never replay a s
   assert.equal(calls.filter(x => x.body.operation_id).length, 1);
 });
 
+test('A suspect reading of a closed period is still decided, inside the limits of that period', async () => {
+  const closed = { id: uuid(60), opened_at: at, closed_at: '2026-11-28T09:15:00Z', change: 'RESET', closing_value: '60000000' };
+  const waiting = { ...suspect, value: '61000000', flags: ['IMPLAUSIBLE_RATE'], segment: closed };
+  const row = parseReading(waiting, meter.kind), view = { ...latest, kind: meter.kind };
+  assert.deepEqual(row.period, { id: closed.id, from: at, closed: { at: closed.closed_at, change: 'RESET', value: '60000000' } });
+  assert.deepEqual(choices(row, view), ['SUPERSEDE', 'VOID']);
+  assert.match(effect(row, view, 'SUPERSEDE', '60000,001'), /encerramento do período e continuará suspeito/);
+  assert.match(effect(row, view, 'SUPERSEDE', '59000'), /6\.000 km desde a anterior · 1\.000 km até o encerramento\.$/);
+  assert.ok(choices(parseReading({ ...waiting, value: '59000000' }, meter.kind), view).includes('CONFIRM'));
+  assert.deepEqual(choices(parseReading({ ...valid, segment: closed }, meter.kind), view), []);
+  assert.ok(!choices(parseReading({ ...waiting, flags: ['POSSIBLE_ROLLOVER'] }, meter.kind), { ...view, modulus: '100000000' }).includes('CONFIRM_ROLLOVER'));
+  assert.equal(parseReading({ ...suspect, segment: { ...closed, closed_at: null, change: null, closing_value: null } }, meter.kind).period.closed, null);
+  for (const patch of [{ change: 'UNKNOWN' }, { closed_at: null }, { closing_value: '-1' }, { id: '' }])
+    assert.throws(() => parseReading({ ...suspect, segment: { ...closed, ...patch } }, meter.kind));
+});
+
+test('The history of a removed meter describes the meter itself and keeps its suspect readings', async () => {
+  const removed = { ...latest, removed_at: '2026-11-28T09:15:00Z' };
+  const period = { id: latest.segment_id, opened_at: at, closed_at: removed.removed_at, change: 'REPLACE', closing_value: null };
+  const { c, calls } = client(tail => tail === 'latest' ? assert.fail('a removed meter has no current value')
+    : tail.endsWith('/decide') ? undefined : { ...page([{ ...suspect, segment: period }]), meter: removed });
+  c.open(authority(), asset, [{ ...meter, removed_at: removed.removed_at }]);
+  await c.list(meter.id, 'QUEUE');
+  assert.equal(c.state.phase, 'ready'); assert.equal(c.state.latest.removed, removed.removed_at);
+  await c.decide(suspect.id, 'VOID', reason);
+  assert.deepEqual(calls.map(x => x.tail), ['readings/suspect/list', 'readings/' + suspect.id + '/decide', 'readings/suspect/list']);
+  await c.change({ change: 'RESET', at: '2026-11-29T09:15', before: '1', after: '0' });
+  assert.equal(calls.length, 3);
+});
+
 test('Changing vehicles cancels pending reads and proof loss clears private readings', async () => {
   const answer = deferred();
   const { c, calls } = client(() => answer.promise);
