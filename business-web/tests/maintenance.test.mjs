@@ -69,6 +69,16 @@ test('a missing meter refuses the plan; recompute sends the reading window only 
  assert.equal(calls[3][1].revision,4);assert.equal(calls[3][1].occurrence_id,occ);
  assert.ok(!('service_meter_id' in calls[3][1]));
 });
+// BR-MAINT-008, BR-MAINT-009: what the server could not measure and an order
+// whose service was recalculated reach the screen; another word does not.
+test('a plan without readings and a recalculated order are shown as the server says',async()=>{
+ const v={id,asset_id:asset,name:'Óleo',state:'ACTIVE',occurrence_id:uuid(31),occurrence_revision:4,occurrence_state:'DUE',due_odometer_m:20000000,blocking:true,revision:1};
+ const plans=async extra=>{const {c}=fixture(()=>({...mode,plans:[{...v,...extra}],compliance_items:[]}));await c.list('plans');return c.state.plans;};
+ assert.deepEqual((await plans({})).map(p=>[p.unknown,p.silent]),[[[],false]]);
+ assert.deepEqual((await plans({insufficient_triggers:['DISTANCE'],missing_reading:true})).map(p=>[p.unknown,p.silent]),[[['DISTANCE'],true]]);
+ for(const bad of [{insufficient_triggers:['FUEL']},{insufficient_triggers:'DISTANCE'},{missing_reading:'yes'}])assert.equal((await plans(bad)).length,0);
+ const {c}=fixture(()=>order({...row,occurrence_recalculated:true}));await c.list('orders');assert.equal(c.state.orders[0].recalculated,true);
+});
 test('automatic forecasts bind the exact meter, readings and active service occurrence',async()=>{
  const v={id,asset_id:asset,name:'Óleo',state:'ACTIVE',occurrence_id:uuid(31),occurrence_revision:4,occurrence_state:'DUE',due_odometer_m:20000000,blocking:true,revision:1,rebase_rule:'ACTUAL'};
  const {c,calls}=fixture((p,b)=>b.action?{...mode,replayed:false,result:{occurrence_id:v.occurrence_id,state:'DUE'}}:{...mode,plans:[v]});

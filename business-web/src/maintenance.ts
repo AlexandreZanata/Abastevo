@@ -15,6 +15,8 @@ export const STATES = { DRAFT: 'Rascunho', REQUESTED: 'Solicitada', QUOTED: 'Or�
 export const ACTIONS = { QUOTE: 'Registrar orçamento', SCHEDULE: 'Confirmar agendamento', START: 'Iniciar serviço', COMPLETE: 'Concluir serviço',
   RELEASE_HOLD: 'Liberar veículo', CLOSE: 'Fechar e lançar despesa', CANCEL: 'Cancelar ordem', APPROVE: 'Aprovar', RETURN: 'Devolver orçamento', REJECT: 'Recusar' };
 export const OCCURRENCES = { RECOMPUTE: 'Recalcular', COMPLETE_OCCURRENCE: 'Registrar manutenção realizada', SKIP_OCCURRENCE: 'Dispensar esta ocorrência' };
+// A usage trigger without a reading after the last service decides nothing.
+export const USES = { DISTANCE: 'a quilometragem', HOURS: 'as horas de uso' };
 type Tab = keyof typeof TABS;
 type Action = keyof typeof ACTIONS;
 type Row = Record<string, unknown>;
@@ -79,9 +81,12 @@ function parsePlan(raw: unknown) {
     (v.state === 'ACTIVE' || v.state === 'ARCHIVED') && isUuid(v.occurrence_id) && known(DUE, v.occurrence_state) && positive(v.revision) &&
     (v.occurrence_revision === undefined || positive(v.occurrence_revision)) &&
     (v.due_day === undefined || day(v.due_day)) && (v.projected_due_day === undefined || day(v.projected_due_day)) &&
-    (v.due_odometer_m === undefined || amount(v.due_odometer_m)) && (v.due_hour_s === undefined || amount(v.due_hour_s)));
+    (v.due_odometer_m === undefined || amount(v.due_odometer_m)) && (v.due_hour_s === undefined || amount(v.due_hour_s)) &&
+    (v.missing_reading === undefined || typeof v.missing_reading === 'boolean') &&
+    (v.insufficient_triggers === undefined || Array.isArray(v.insufficient_triggers) && v.insufficient_triggers.every(t => known(USES, t))));
   return { id: v.id, asset: v.asset_id, name: v.name, active: v.state === 'ACTIVE', occurrence: v.occurrence_id, occurrenceRevision:v.occurrence_revision, state: v.occurrence_state,
-    blocking: v.blocking, due: v.due_day, projected: v.projected_due_day, metres: v.due_odometer_m, seconds: v.due_hour_s };
+    blocking: v.blocking, due: v.due_day, projected: v.projected_due_day, metres: v.due_odometer_m, seconds: v.due_hour_s,
+    unknown: (v.insufficient_triggers as (keyof typeof USES)[] | undefined) ?? [], silent: v.missing_reading === true };
 }
 export function workshopOffer(v: Fields) {
   const parts = v.parts?.trim() ?? '', service = v.service?.trim() ?? '';
@@ -119,12 +124,14 @@ function parseOrder(raw: unknown) {
     (v.supplier_id === undefined || isUuid(v.supplier_id)) &&
     (v.reason === undefined || typeof v.reason === 'string') && (v.invoice_document_id === undefined || isUuid(v.invoice_document_id)) &&
     (v.invoice_required === undefined || typeof v.invoice_required === 'boolean') &&
+    (v.occurrence_recalculated === undefined || typeof v.occurrence_recalculated === 'boolean') &&
     (v.state !== 'CLOSED' || isUuid(v.expense_id) && !v.hold_open));
   check(v.created_at === undefined || instant(v.created_at));
   return { comparison:comparison(v.comparison), id: v.id, created: v.created_at, number: v.number, revision: v.revision, asset: v.asset_id, state: v.state, kind: v.kind, description: v.description,
     requester: v.requester_membership_id, selector: v.selector_membership_id, quoteRequired: v.quote_required, hold: v.hold_open, quote: v.selected_quote_cents, until: v.quote_valid_until, approved: v.approved_cents,
     tolerance: v.tolerance_percent, paid: v.paid_cents, parts: v.parts_cents, service: v.service_cents, discount: v.discount_cents,
-    mismatch: v.arithmetic_mismatch, supplier: v.supplier_id, invoice: v.invoice_document_id, required: v.invoice_required, reason: v.reason };
+    mismatch: v.arithmetic_mismatch, supplier: v.supplier_id, invoice: v.invoice_document_id, required: v.invoice_required, reason: v.reason,
+    recalculated: v.occurrence_recalculated === true };
 }
 type Order = ReturnType<typeof parseOrder>;
 type Plan = ReturnType<typeof parsePlan>;

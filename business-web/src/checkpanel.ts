@@ -6,7 +6,7 @@ import { CONDITION, type CheckSource, type CheckState, type ReportAction, type R
 // EMP-CHECK-004 DOM for SCR-CHECK-04/05 (EDR-330). Every label is fixed pt-BR
 // copy over the server's own vocabulary; unknown values are never echoed as
 // status. The asset block shown is the availability read, never inferred.
-const CAUSES: Record<string, string> = { LIFECYCLE: 'Situação do cadastro do ativo', ACTIVE_USE: 'Viagem em andamento', MAINTENANCE_HOLD: 'Manutenção', BLOCK: 'Bloqueio manual', RESERVATION: 'Reserva', CHECKLIST_RUN: 'Checklist bloqueante' };
+const CAUSES: Record<string, string> = { LIFECYCLE: 'Situação do cadastro do ativo', ACTIVE_USE: 'Viagem em andamento', MAINTENANCE_HOLD: 'Manutenção', BLOCK: 'Bloqueio manual', RESERVATION: 'Reserva', CHECKLIST_RUN: 'Checklist bloqueante', MAINTENANCE_OVERDUE: 'Manutenção preventiva vencida' };
 const MISSING: Record<string, string> = { ACTIVE_USE: 'viagens em andamento', MAINTENANCE_HOLD: 'manutenções', CHECKLIST_RUN: 'checklists bloqueantes' };
 const BLOCKS: Record<string, string> = { ADMINISTRATIVE: 'Administrativo', SAFETY: 'Segurança', DOCUMENT: 'Documentação', INVESTIGATION: 'Apuração', LENT_OUT: 'Emprestado' };
 const CONTEXTS: Record<string, string> = { DEPARTURE: 'Saída', RETURN: 'Retorno', AD_HOC: 'Avulso' };

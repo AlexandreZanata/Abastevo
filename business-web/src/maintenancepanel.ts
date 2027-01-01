@@ -1,7 +1,7 @@
 import { type CompanyTransport } from './api.js';
 import { dateTime, money } from './format.js';
 import { controls } from './privatepanel.js';
-import { Maintenance, serviceCalendar, workshopOffer, TYRE_EVENTS, TYRE_STATES, ACTIONS, DUE, KINDS, LINES, OCCURRENCES, STATES, TABS, type Fields, type OrderFields } from './maintenance.js';
+import { Maintenance, serviceCalendar, workshopOffer, TYRE_EVENTS, TYRE_STATES, ACTIONS, DUE, KINDS, LINES, OCCURRENCES, USES, STATES, TABS, type Fields, type OrderFields } from './maintenance.js';
 import { KIND, supplierLabel } from './suppliers.js';
 
 type State = Maintenance['state'];
@@ -253,7 +253,9 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     if (v.due) make(detail, 'p', '', 'Prazo por data em ' + date(v.due));
     if (v.metres !== undefined) make(detail, 'p', '', 'Odômetro previsto em ' + (v.metres / 1000).toLocaleString('pt-BR') + ' km');
     if (v.seconds !== undefined) make(detail, 'p', '', 'Horímetro previsto em ' + (v.seconds / 3600).toLocaleString('pt-BR') + ' h');
-    if (v.projected) make(detail, 'p', '', 'Projeção de vencimento em ' + date(v.projected) + ' · última previsão salva');
+    if (v.projected) make(detail, 'p', '', 'Estimativa de vencimento pelo uso em ' + date(v.projected));
+    for (const use of v.unknown) make(detail, 'p', '', 'Faltam dados sobre ' + USES[use] + ': nenhuma leitura válida depois do último serviço. Os outros critérios decidem.');
+    if (v.silent) make(detail, 'p', '', 'O veículo está há 30 dias ou mais sem leitura do medidor.');
     if (!c.active || !v.active) return;
     const actions = form(detail, 'occurrence'), grid = area(actions, 'field-grid');
     const action = select(grid, 'step', 'Ação no plano', OCCURRENCES);
@@ -413,6 +415,7 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
       make(history,'p','','Critério da escolha · '+v.comparison.reason);
     }
     if (v.hold) make(detail, 'strong', '', 'Veículo indisponível para uso.');
+    if (v.recalculated) make(detail, 'p', '', 'Ocorrência recalculada: depois desta ordem, uma leitura mudou o vencimento da manutenção preventiva.');
     if (v.reason) make(detail, 'p', '', 'Motivo registrado · ' + v.reason);
     if (v.quote !== undefined) make(detail, 'p', '', 'Orçamento de ' + money(v.quote) + (v.until ? ' · Válido até ' + date(v.until) : ''));
     if (v.state === 'QUOTED' && (!v.selector || v.quoteRequired)) make(detail, 'p', '', 'Registre uma nova cotação para permitir a aprovação.');

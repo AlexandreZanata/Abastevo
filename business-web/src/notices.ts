@@ -15,7 +15,9 @@ const ready = 'rpt.report.ready';
 const paused = 'rpt.schedule.paused';
 const skipped = 'rpt.schedule.skipped';
 const complete = 'rpt.full_export.requested';
-const KINDS = { [closure]: 'Encerramento da empresa', [market]: 'Variações de preços da ANP', [findings]: 'Achados para conferir', [reimbursed]: 'Reembolsos de despesas que você pagou', [advanced]: 'Adiantamentos que você recebeu', [delegated]: 'Substituições temporárias', [decided]: 'Registros devolvidos ou recusados', [overdue]: 'Achados sem responsável', [ready]: 'Relatórios agendados prontos', [paused]: 'Agendamentos de relatório pausados', [skipped]: 'Relatórios agendados não entregues', [complete]: 'Exportação completa da empresa' };
+const serviceOverdue = 'maint.service.overdue';
+const readingMissing = 'maint.reading.missing';
+const KINDS = { [closure]: 'Encerramento da empresa', [market]: 'Variações de preços da ANP', [findings]: 'Achados para conferir', [reimbursed]: 'Reembolsos de despesas que você pagou', [advanced]: 'Adiantamentos que você recebeu', [delegated]: 'Substituições temporárias', [decided]: 'Registros devolvidos ou recusados', [overdue]: 'Achados sem responsável', [ready]: 'Relatórios agendados prontos', [paused]: 'Agendamentos de relatório pausados', [skipped]: 'Relatórios agendados não entregues', [complete]: 'Exportação completa da empresa', [serviceOverdue]: 'Manutenções preventivas vencidas', [readingMissing]: 'Veículos sem leitura do medidor' };
 const MANDATORY: string[] = [closure, delegated, complete];
 const REPORTS = { PERIOD_SUMMARY: 'Resumo do período', TRIP_LOGBOOK: 'Diário de viagens', FUELING_STATEMENT: 'Extrato de abastecimentos' };
 const ADVANCE = {
@@ -50,6 +52,11 @@ function notice(raw: unknown) {
     const waiting = params.count;
     check(Object.keys(params).length === 1 && typeof waiting === 'string' && /^[1-9]\d{0,8}$/.test(waiting));
     text = waiting + (waiting === '1' ? ' achado está' : ' achados estão') + ' há 15 dias ou mais sem responsável. Confira em Achados operacionais.';
+  } else if (v.kind === serviceOverdue || v.kind === readingMissing) {
+    const services = params.count;
+    check(Object.keys(params).length === 1 && typeof services === 'string' && /^[1-9]\d{0,8}$/.test(services));
+    text = v.kind === serviceOverdue ? (services === '1' ? '1 manutenção preventiva venceu.' : services + ' manutenções preventivas venceram.') + ' Confira em Manutenção.' :
+      (services === '1' ? '1 plano de manutenção depende' : services + ' planos de manutenção dependem') + ' de um veículo sem leitura do medidor há 30 dias ou mais. Confira em Manutenção.';
   } else if (v.kind === ready || v.kind === paused) {
     check(Object.keys(params).length === 1 && known(REPORTS, params.report));
     text = v.kind === ready ? 'O relatório agendado ' + REPORTS[params.report] + ' está pronto. Baixe em Exportações em até 24 horas.' :

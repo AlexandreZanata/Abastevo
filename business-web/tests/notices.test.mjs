@@ -144,6 +144,14 @@ test('overdue findings say how many wait without a responsible person',async()=>
  }
  for(const bad of [{},{count:'0'},{count:'1',record:'x'}]){const {box}=fixture(()=>page([overdue(bad)]));await box.list();assert.equal(box.state.items.length,0);}
 });
+// BR-MAINT-013, BR-MAINT-009: how many services began to need attention.
+test('overdue services and silent meters say how many and where to look',async()=>{
+ for(const [kind,count,text] of [['maint.service.overdue','1',/^1 manutenção preventiva venceu\. Confira em Manutenção/],['maint.service.overdue','7',/^7 manutenções preventivas venceram/],
+  ['maint.reading.missing','1',/^1 plano de manutenção depende .*30 dias/],['maint.reading.missing','3',/^3 planos de manutenção dependem/]]){
+  const {box}=fixture(()=>page([{...first,kind,template:kind,params:{count}}]));await box.list();assert.match(box.state.items[0].text,text);
+ }
+ for(const bad of [{},{count:'0'},{count:'1',record:'x'}]){const kind='maint.service.overdue';const {box}=fixture(()=>page([{...first,kind,template:kind,params:bad}]));await box.list();assert.equal(box.state.items.length,0);}
+});
 // B-BR-EMP-856.
 test('a kind this panel does not know keeps the rest of the inbox, is never a link and has no preference',async()=>{
  const newer={...first,id:uuid(9),kind:'rpt.schedule.ready',template:'rpt.schedule.ready',params:{secret:'private'},link_path:'https://invalid.invalid/'};
