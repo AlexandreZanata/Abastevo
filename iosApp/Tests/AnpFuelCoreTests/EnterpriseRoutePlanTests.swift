@@ -169,10 +169,18 @@ final class EnterpriseRoutePlanTests: XCTestCase {
         XCTAssertNil(try JSONDecoder().decode(EnterprisePartitionSnapshot.self, from: old).trips.first?.routePlan)
 
         XCTAssertNil(held.routeHandover(tripId: missionId, incoming: first), "another trip never takes this plan")
-        held.trips[0].finishOperationId = device
-        XCTAssertNil(held.routeHandover(tripId: tripId, incoming: first))
-        held.keepRoutePlan(first, tripId: tripId)
-        XCTAssertNil(held.trips[0].routePlan)
+        var cancelled = held
+        try cancelled.trips[0].recordTransition(.pause, operationId: device, declaredAtMillis: 2)
+        XCTAssertEqual(cancelled.trips[0].routePlan, first, "a pause keeps the plan")
+        try cancelled.trips[0].recordTransition(.cancel, operationId: account, declaredAtMillis: 3)
+        XCTAssertNil(cancelled.trips[0].routePlan, "the plan leaves with a cancelled trip")
+        held.trips[0].recordFinish(operationId: device, declaredAtMillis: 2)
+        XCTAssertNil(held.trips[0].routePlan, "the plan leaves with a finished trip")
+        for var closed in [cancelled, held] {
+            XCTAssertNil(closed.routeHandover(tripId: tripId, incoming: first))
+            closed.keepRoutePlan(first, tripId: tripId)
+            XCTAssertNil(closed.trips[0].routePlan)
+        }
     }
 
     func testAPlanOfTheTripWaitsBehindTheOneOfItsOwnMission() throws {

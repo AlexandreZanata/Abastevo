@@ -40,6 +40,12 @@ final class EnterpriseCompanyNoticeTests: XCTestCase {
             ("appr.record.decided", ["record": "TRIP", "outcome": "REJECTED"], .decision(.trip, rejected: true)),
             ("find.finding.raised", ["count": "9999999999"], .findings(9_999_999_999)),
             ("data.watch.changed", ["change": "DECREASE", "source": "ANP", "survey_end": "2026-12-12"], .prices(rose: false, day: "2026-12-12")),
+            ("org.lifecycle.suspension_changed", ["change": "SUSPENDED", "reason": "BILLING"], .suspension(.billing, ended: false)),
+            ("org.lifecycle.suspension_changed", ["change": "REACTIVATED", "reason": "OWNER_REQUEST"], .suspension(.ownerRequest, ended: true)),
+            ("idn.invitation.locked", [:], .invitationLocked),
+            ("fleet.tenure.ended", ["count": "1"], .fleet(.tenureEnded, 1)),
+            ("maint.service.overdue", ["count": "7"], .fleet(.serviceOverdue, 7)),
+            ("maint.reading.missing", ["count": "3"], .fleet(.readingMissing, 3)),
             ("report.export.ready", ["format": "CSV"], .other),
         ]
         let rows = cases.enumerated().map { index, value in row(40 + index, kind: value.0, params: value.1) }
@@ -51,7 +57,7 @@ final class EnterpriseCompanyNoticeTests: XCTestCase {
     }
 
     func testAnAnswerThatContradictsItselfIsNoAnswer() {
-        let decided = "appr.record.decided"
+        let decided = "appr.record.decided", suspended = "org.lifecycle.suspension_changed"
         var listless = answer([])
         listless["notices"] = nil
         let bad: [(String, [String: Any])] = [
@@ -60,6 +66,11 @@ final class EnterpriseCompanyNoticeTests: XCTestCase {
             ("owner role", answer([row(kind: "auth.delegation.changed", params: ["change": "GIVEN", "role": "OWNER"])])),
             ("approved record", answer([row(kind: decided, params: ["record": "TRIP", "outcome": "APPROVED"])])),
             ("reason in the notice", answer([row(kind: decided, params: ["record": "TRIP", "outcome": "RETURNED", "reason": "text"])])),
+            ("unknown suspension", answer([row(kind: suspended, params: ["change": "CLOSED", "reason": "BILLING"])])),
+            ("unknown suspension reason", answer([row(kind: suspended, params: ["change": "SUSPENDED", "reason": "OTHER"])])),
+            ("person of an invitation", answer([row(kind: "idn.invitation.locked", params: ["person": "x"])])),
+            ("no service", answer([row(kind: "maint.service.overdue", params: ["count": "0"])])),
+            ("supplier of a tenure", answer([row(kind: "fleet.tenure.ended", params: ["count": "1", "supplier": "x"])])),
             ("zero findings", answer([row(kind: "find.finding.raised", params: ["count": "0"])])),
             ("other source", answer([row(kind: "data.watch.changed", params: ["change": "INCREASE", "source": "OTHER", "survey_end": "2026-12-12"])])),
             ("impossible day", answer([row(kind: "org.lifecycle.closure_requested", params: ["closes_on": "2026-02-30"])])),

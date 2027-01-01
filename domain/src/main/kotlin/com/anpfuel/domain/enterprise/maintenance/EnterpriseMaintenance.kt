@@ -73,6 +73,8 @@ data class WorkOrderLine(
     val kind: WorkOrderLineKind,
     val quantityMilli: Long,
     val unitPriceMilli: Long,
+    /** The line total that the invoice states. It is the total of the line (BR-MAINT-020). */
+    val invoicedCents: Long? = null,
 )
 
 data class WorkOrderReconciliation(
@@ -191,6 +193,10 @@ object EnterpriseMaintenanceCalculator {
         return bNum.add(bDen.shiftRight(1)).divide(bDen).longValueExact()
     }
 
+    /** The tolerance of BR-MONEY-005: one centavo is rounding. */
+    private fun mismatched(a: Long, b: Long): Boolean = a - b !in -1L..1L
+
+    /** Reconciles the lines, the discount and the paid total (BR-MAINT-020, BR-MAINT-027). */
     fun evaluateWorkOrder(
         lines: List<WorkOrderLine>,
         approvedCents: Long,
@@ -201,13 +207,15 @@ object EnterpriseMaintenanceCalculator {
         require(approvedCents >= 0L && tolerancePct in 0..100 && discountCents >= 0L && paidCents >= 0L)
         var partsCents = 0L
         var serviceCents = 0L
+        var lineMismatch = false
         for (line in lines) {
             require(line.quantityMilli > 0L && line.unitPriceMilli >= 0L)
-            when (line.kind) {
-                WorkOrderLineKind.PART -> partsCents += roundHalfUp(line.quantityMilli * line.unitPriceMilli, 10_000L)
-                WorkOrderLineKind.SERVICE -> serviceCents += roundHalfUp(line.quantityMilli * line.unitPriceMilli, 10_000L)
-                WorkOrderLineKind.LABOR -> serviceCents += roundHalfUp(line.quantityMilli * line.unitPriceMilli, 36_000L)
-            }
+            require(line.invoicedCents == null || line.invoicedCents >= 0L)
+            val den = if (line.kind == WorkOrderLineKind.LABOR) 36_000L else 10_000L
+            val expected = roundHalfUp(line.quantityMilli * line.unitPriceMilli, den)
+            val total = line.invoicedCents ?: expected
+            lineMismatch = lineMismatch || mismatched(total, expected)
+            if (line.kind == WorkOrderLineKind.PART) partsCents += total else serviceCents += total
         }
         val sumCents = partsCents + serviceCents
         val ceiling = approvedCents + (approvedCents * tolerancePct.toLong()) / 100L
@@ -216,7 +224,7 @@ object EnterpriseMaintenanceCalculator {
             serviceCentavos = serviceCents,
             sumCentavos = sumCents,
             overrunCeiling = ceiling,
-            arithmeticMismatch = paidCents + discountCents != sumCents,
+            arithmeticMismatch = lineMismatch || mismatched(paidCents + discountCents, sumCents),
             overrunExceeded = paidCents > ceiling,
         )
     }

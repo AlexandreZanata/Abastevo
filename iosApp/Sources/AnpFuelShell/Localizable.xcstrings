@@ -190851,6 +190851,112 @@
         }
       }
     },
+    "android.enterprise_notices_invitation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An invitation you sent was cancelled after five wrong codes. If the person still needs access, send another one from the company panel."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um convite que você enviou foi cancelado depois de cinco códigos errados. Se a pessoa ainda precisa de acesso, envie outro pelo painel da empresa."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una invitación que enviaste se canceló después de cinco códigos incorrectos. Si la persona todavía necesita acceso, envía otra desde el panel de la empresa."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine von dir gesendete Einladung wurde nach fünf falschen Codes aufgehoben. Wenn die Person noch Zugang braucht, sende im Firmenportal eine neue."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une invitation que vous avez envoyée a été annulée après cinq codes erronés. Si la personne a encore besoin d’un accès, envoyez-en une autre depuis le panneau de l’entreprise."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたが送った招待は、コードが5回間違って入力されたため取り消されました。相手にまだアクセスが必要な場合は、会社のパネルから新しい招待を送ってください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправленное вами приглашение отменено после пяти неверных кодов. Если человеку всё ещё нужен доступ, отправьте новое в панели компании."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你发出的一份邀请因五次输入错误代码而被取消。如果对方仍需要访问权限，请在公司面板中重新发送邀请。"
+          }
+        }
+      }
+    },
+    "android.enterprise_notices_invitation_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitation cancelled"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convite cancelado"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitación cancelada"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einladung aufgehoben"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitation annulée"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "招待の取り消し"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приглашение отменено"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邀请已取消"
+          }
+        }
+      }
+    },
     "android.enterprise_notices_more": {
       "extractionState": "manual",
       "localizations": {
@@ -191328,6 +191434,59 @@
         }
       }
     },
+    "android.enterprise_notices_reactivated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The suspension of the company ended."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A suspensão da empresa terminou."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La suspensión de la empresa terminó."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Sperrung der Firma ist beendet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La suspension de l’entreprise est terminée."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会社の利用停止が終了しました。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приостановка работы компании закончилась."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公司的暂停已结束。"
+          }
+        }
+      }
+    },
     "android.enterprise_notices_read": {
       "extractionState": "manual",
       "localizations": {
@@ -191430,6 +191589,112 @@
           "stringUnit": {
             "state": "translated",
             "value": "再次确认已读"
+          }
+        }
+      }
+    },
+    "android.enterprise_notices_reading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintenance plans that depend on a vehicle without a meter reading beyond the limit of the company: %1$@. Check them in the company panel."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planos de manutenção que dependem de um veículo sem leitura do medidor além do prazo da empresa: %1$@. Confira no painel da empresa."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planes de mantenimiento que dependen de un vehículo sin lectura del medidor más allá del plazo de la empresa: %1$@. Revísalos en el panel de la empresa."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wartungspläne mit einem Fahrzeug, dessen Zählerstand länger als die Frist der Firma fehlt: %1$@. Prüfe sie im Firmenportal."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plans d’entretien qui dépendent d’un véhicule sans relevé du compteur au-delà du délai de l’entreprise : %1$@. Vérifiez-les dans le panneau de l’entreprise."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会社の期限を過ぎても計器の値がない車両の整備計画：%1$@件。会社のパネルで確認してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Планы обслуживания транспорта без показаний счётчика дольше срока компании: %1$@. Проверьте в панели компании."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "依赖车辆计量表、但超过公司期限仍没有读数的保养计划：%1$@。请在公司面板中查看。"
+          }
+        }
+      }
+    },
+    "android.enterprise_notices_reading_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vehicle without a reading"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veículo sem leitura"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vehículo sin lectura"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fahrzeug ohne Zählerstand"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Véhicule sans relevé"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "計器の値がない車両"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет показаний счётчика"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "车辆缺少读数"
           }
         }
       }
@@ -192070,6 +192335,112 @@
         }
       }
     },
+    "android.enterprise_notices_service": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preventive services that became overdue: %1$@. Check them in the company panel."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manutenções preventivas que venceram: %1$@. Confira no painel da empresa."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantenimientos preventivos que vencieron: %1$@. Revísalos en el panel de la empresa."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überfällig gewordene vorbeugende Wartungen: %1$@. Prüfe sie im Firmenportal."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entretiens préventifs échus : %1$@. Vérifiez-les dans le panneau de l’entreprise."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "期限が切れた予防整備：%1$@件。会社のパネルで確認してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Просроченные плановые работы по обслуживанию: %1$@. Проверьте в панели компании."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已逾期的预防性保养：%1$@。请在公司面板中查看。"
+          }
+        }
+      }
+    },
+    "android.enterprise_notices_service_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overdue maintenance"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manutenção vencida"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantenimiento vencido"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überfällige Wartung"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entretien en retard"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整備の期限切れ"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Просроченное обслуживание"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保养逾期"
+          }
+        }
+      }
+    },
     "android.enterprise_notices_state_new": {
       "extractionState": "manual",
       "localizations": {
@@ -192172,6 +192543,218 @@
           "stringUnit": {
             "state": "translated",
             "value": "已读"
+          }
+        }
+      }
+    },
+    "android.enterprise_notices_suspended": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo suspended the company. %1$@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Abastevo suspendeu a empresa. %1$@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo suspendió la empresa. %1$@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo hat die Firma gesperrt. %1$@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo a suspendu l’entreprise. %1$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevoが会社の利用を停止しました。%1$@。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo приостановил работу компании. %1$@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo 已暂停该公司。%1$@。"
+          }
+        }
+      }
+    },
+    "android.enterprise_notices_suspension_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Company suspension"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suspensão da empresa"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suspensión de la empresa"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sperrung der Firma"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suspension de l’entreprise"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会社の利用停止"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приостановка компании"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公司暂停"
+          }
+        }
+      }
+    },
+    "android.enterprise_notices_tenure": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vehicles or equipment held from others that reached the expected end: %1$@. Check them in the company panel."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veículos ou equipamentos de terceiros que chegaram ao término previsto: %1$@. Confira no painel da empresa."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vehículos o equipos de terceros que llegaron al término previsto: %1$@. Revísalos en el panel de la empresa."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fahrzeuge oder Geräte von Dritten, die das geplante Ende erreicht haben: %1$@. Prüfe sie im Firmenportal."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Véhicules ou équipements de tiers arrivés au terme prévu : %1$@. Vérifiez-les dans le panneau de l’entreprise."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "予定の終了日に達した第三者の車両または機器：%1$@件。会社のパネルで確認してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Транспорт или оборудование третьих лиц, у которых наступил плановый срок окончания: %1$@. Проверьте в панели компании."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已到预计结束日期的第三方车辆或设备：%1$@。请在公司面板中查看。"
+          }
+        }
+      }
+    },
+    "android.enterprise_notices_tenure_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vehicles held from others"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veículos de terceiros"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vehículos de terceros"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fahrzeuge von Dritten"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Véhicules de tiers"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第三者の車両"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Транспорт третьих лиц"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第三方车辆"
           }
         }
       }

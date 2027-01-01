@@ -16,16 +16,28 @@ public enum EnterpriseNoticeSubject: Equatable, Sendable {
         case trip = "TRIP"
     }
 
+    /// How many vehicles or services began to need attention (B-BR-EMP-684, BR-MAINT-013, BR-MAINT-009).
+    public enum FleetNeed: String, Sendable {
+        case tenureEnded = "fleet.tenure.ended"
+        case serviceOverdue = "maint.service.overdue"
+        case readingMissing = "maint.reading.missing"
+    }
+
     /// Roles a person may pass to another for a limited time.
     static let delegated: Set<String> = ["FLEET_MANAGER", "SUPERVISOR", "FINANCE", "APPROVER"]
 
     case closure(day: String)
+    /// Abastevo suspended the company or ended the suspension (BR-ORG-029).
+    case suspension(EnterpriseSuspensionReason, ended: Bool)
+    /// Wrong codes ended an invitation that the member sent (BR-IDN-011).
+    case invitationLocked
     case reimbursement(reversed: Bool)
     case advance(AdvanceChange)
     case delegation(role: String, ended: Bool)
     /// A record of the member that a reviewer sent back or refused. The reason stays in the record (B-BR-EMP-845).
     case decision(Record, rejected: Bool)
     case findings(Int64)
+    case fleet(FleetNeed, Int64)
     case prices(rose: Bool, day: String)
     case other
 }
@@ -215,10 +227,23 @@ public enum EnterpriseNoticeWire {
             guard word == no || word == yes else { throw EnterpriseAccessError.unavailable }
             return word == yes
         }
+        func count() throws -> Int64 {
+            try only(["count"])
+            let raw = try EnterpriseOwnWire.text(params, "count")
+            guard raw.utf8.count <= 10, let count = Int64(raw), count > 0, String(count) == raw else { throw EnterpriseAccessError.unavailable }
+            return count
+        }
         switch kind {
         case "org.lifecycle.closure_requested":
             try only(["closes_on"])
             return .closure(day: try EnterpriseOwnWire.day(params, "closes_on"))
+        case "org.lifecycle.suspension_changed":
+            try only(["change", "reason"])
+            guard let reason = EnterpriseSuspensionReason(rawValue: try EnterpriseOwnWire.text(params, "reason")) else { break }
+            return .suspension(reason, ended: try flag("change", "SUSPENDED", "REACTIVATED"))
+        case "idn.invitation.locked":
+            try only([])
+            return .invitationLocked
         case "exp.reimbursement.changed":
             try only(["change"])
             return .reimbursement(reversed: try flag("change", "PAYMENT", "REVERSAL"))
@@ -236,15 +261,13 @@ public enum EnterpriseNoticeWire {
             guard let record = EnterpriseNoticeSubject.Record(rawValue: try EnterpriseOwnWire.text(params, "record")) else { break }
             return .decision(record, rejected: try flag("outcome", "RETURNED", "REJECTED"))
         case "find.finding.raised":
-            try only(["count"])
-            let raw = try EnterpriseOwnWire.text(params, "count")
-            guard raw.utf8.count <= 10, let count = Int64(raw), count > 0, String(count) == raw else { break }
-            return .findings(count)
+            return .findings(try count())
         case "data.watch.changed":
             try only(["change", "source", "survey_end"])
             guard params["source"] as? String == "ANP" else { break }
             return .prices(rose: try flag("change", "DECREASE", "INCREASE"), day: try EnterpriseOwnWire.day(params, "survey_end"))
         default:
+            if let need = EnterpriseNoticeSubject.FleetNeed(rawValue: kind) { return .fleet(need, try count()) }
             guard isKind(kind) else { break }
             return .other
         }

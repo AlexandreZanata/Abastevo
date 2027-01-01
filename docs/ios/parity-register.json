@@ -2180,7 +2180,12 @@
         "EnterpriseChecklistRun",
         "EnterpriseFieldRecord",
         "EnterpriseReturnChecklist"
-      ]
+      ],
+      "reviewed": {
+        "change": "08bcab5a572d",
+        "as": "not for iOS",
+        "why": "No screen of either phone totals a work order. Only Android has a copy of the server's rule, kept equal by the cases of fuelings/work-order-total."
+      }
     },
     "rules-company-sync": {
       "android": [
