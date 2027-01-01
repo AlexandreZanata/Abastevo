@@ -14704,3 +14704,54 @@ AV-014434	add	landing	css	.mf-short	landing/static/assets/market-feature.css
 AV-014435	add	landing	css	.mf-total [data-direction=up] svg	landing/static/assets/market-feature.css
 AV-014436	add	landing	css	.mf-wide	landing/static/assets/market-feature.css
 AV-014437	add	landing	css	.mf-pin	landing/static/assets/market-feature.css
+AV-007826	move	landing	css	.landing-home .app-channels	landing/static/assets/styles.css
+AV-007851	retire	landing	css	.landing-home .channel-actions .store-btn-text	landing/static/assets/styles.css
+AV-007853	move	landing	css	.channel-actions .store-btn strong	landing/static/assets/styles.css
+AV-007855	retire	landing	css	.landing-home .channel-actions a.store-btn	landing/static/assets/styles.css
+AV-007856	retire	landing	css	.landing-home .channel-actions a.store-btn small	landing/static/assets/styles.css
+AV-007857	move	landing	css	.channel-actions a.store-btn > svg:last-child	landing/static/assets/styles.css
+AV-007860	retire	landing	css	.landing-home .channel-actions span.store-pill .store-btn-icon	landing/static/assets/styles.css
+AV-007861	retire	landing	css	.landing-home .channel-actions span.store-pill .store-btn-icon svg	landing/static/assets/styles.css
+AV-007862	retire	landing	css	.landing-home .channel-actions span.store-pill small	landing/static/assets/styles.css
+AV-007867	move	landing	css	.channel-icon img	landing/static/assets/styles.css
+AV-014438	add	landing	asset	channel-android-512w.b65b0d55	landing/static/assets/art/channel-android-512w.b65b0d55.webp
+AV-014439	add	landing	asset	channel-apple-512w.b7d8950e	landing/static/assets/art/channel-apple-512w.b7d8950e.webp
+AV-014440	add	landing	asset	channel-github-512w.45a99780	landing/static/assets/art/channel-github-512w.45a99780.webp
+AV-014441	add	landing	css	.app-channels [data-channel=android] .channel-icon::after	landing/static/assets/styles.css
+AV-014442	add	landing	css	.app-channels [data-channel=github]	landing/static/assets/styles.css
+AV-014443	add	landing	css	.app-channels [data-channel=github] .channel-actions	landing/static/assets/styles.css
+AV-014444	add	landing	css	.app-channels [data-channel=github] .channel-icon	landing/static/assets/styles.css
+AV-014445	add	landing	css	.app-channels [data-channel=github] .channel-text	landing/static/assets/styles.css
+AV-014446	add	landing	css	.app-channels [data-channel=github] img	landing/static/assets/styles.css
+AV-014447	add	landing	css	.app-channels [data-channel=iphone]	landing/static/assets/styles.css
+AV-014448	add	landing	css	.channel-actions .btn-copy:is(:hover,:focus-visible):not([data-copied]) .copy-tip	landing/static/assets/styles.css
+AV-014449	add	landing	css	.channel-actions .btn-copy:not([data-copied]) svg:last-of-type	landing/static/assets/styles.css
+AV-014450	add	landing	css	.channel-actions .btn-copy[data-copied] svg	landing/static/assets/styles.css
+AV-014451	add	landing	css	.channel-actions .btn-copy[data-copied] svg:first-of-type	landing/static/assets/styles.css
+AV-014452	add	landing	css	.channel-actions .copy-tip	landing/static/assets/styles.css
+AV-014453	add	landing	css	.channel-actions .store-btn > svg	landing/static/assets/styles.css
+AV-014454	add	landing	css	.channel-actions .store-btn svg	landing/static/assets/styles.css
+AV-014455	add	landing	css	.channel-actions [data-copy-manual]	landing/static/assets/styles.css
+AV-014456	add	landing	css	.channel-actions [hidden]	landing/static/assets/styles.css
+AV-014457	add	landing	css	.channel-card:hover .channel-icon img	landing/static/assets/styles.css
+AV-014458	add	landing	css	.channel-card:hover .channel-icon::before	landing/static/assets/styles.css
+AV-014459	add	landing	css	.channel-icon::after	landing/static/assets/styles.css
+AV-014460	add	landing	css	.channel-icon::before	landing/static/assets/styles.css
+AV-014461	add	landing	css	.channel-ready	landing/static/assets/styles.css
+AV-014462	add	landing	css	.channel-ready::before	landing/static/assets/styles.css
+AV-014463	add	landing	css	.channel-soon	landing/static/assets/styles.css
+AV-014464	add	landing	css	.channel-soon svg	landing/static/assets/styles.css
+AV-014465	add	landing	css	.landing-home .app-channels [data-channel=github]	landing/static/assets/styles.css
+AV-014466	add	landing	css	.landing-home .channel-actions .channel-web	landing/static/assets/styles.css
+AV-014467	add	landing	css	.landing-home .channel-actions .channel-web:hover	landing/static/assets/styles.css
+AV-014468	add	landing	css	.landing-home .channel-actions :focus-visible	landing/static/assets/styles.css
+AV-014469	add	landing	css	.landing-home .channel-actions :is(a,button):active	landing/static/assets/styles.css
+AV-014470	add	landing	css	.landing-home .channel-card:hover	landing/static/assets/styles.css
+AV-014471	add	landing	element	article.channel-card	landing/static/index.html
+AV-014472	add	landing	renderer	externalArrow	landing/scripts/build.mjs
+AV-014473	add	landing	renderer	playIcon	landing/scripts/build.mjs
+AV-014474	add	landing	renderer	renderHomeMain.main	landing/scripts/content/layouts.mjs
+AV-014475	add	landing	token	--light	landing/static/assets/styles.css
+AV-014476	add	landing	token	--shade	landing/static/assets/styles.css
+AV-014477	add	landing	token	--symbol	landing/static/assets/styles.css
+AV-014478	add	landing	token	--tint	landing/static/assets/styles.css

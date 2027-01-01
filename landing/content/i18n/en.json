@@ -141,22 +141,24 @@
       "tutorial": "See the step-by-step app guide",
       "android": {
         "prelaunch": "Follow the Android test releases on GitHub. The app is not yet available on Google Play.",
-        "published": "Add your first vehicle for free and estimate the cost of a full tank. Premium lets you track fuel costs for up to 3 vehicles on this device. Explore Premium in Profile."
+        "published": "Add your first vehicle for free and estimate the cost of a full tank. With Premium, track expenses for up to 3 vehicles on this device."
       },
       "play": {
         "prelaunchTitle": "Coming soon to Google Play",
         "prelaunchDetail": "In development",
         "publishedTitle": "View on Google Play",
-        "publishedDetail": "Download for Android"
+        "publishedDetail": "Download for Android",
+        "available": "Available",
+        "download": "Get it on Google Play"
       },
       "code": {
-        "title": "Public source code",
-        "body": "The Abastevo license requires visible credit to the project and its creator. This site does not ask for an account or email address.",
+        "title": "Source code",
+        "body": "View the code on GitHub. The Abastevo License requires visible credit to the project and its creator.",
         "github": "View on GitHub",
-        "attribution": "Code with visible attribution",
         "copyLabel": "Copy link to the repository",
         "copy": "Copy link",
-        "copied": "Copied!"
+        "copied": "Copied!",
+        "manual": "Copy the selected link manually."
       },
       "features": {
         "weekly": {
@@ -183,6 +185,11 @@
           "title": "Community forum.",
           "body": "Posts and discussions by category, separate from official data."
         }
+      },
+      "iphone": {
+        "status": "Coming soon",
+        "body": "Abastevo for iOS is coming to the App Store. Until then, check fuel prices on the website.",
+        "search": "Check prices online"
       }
     },
     "faq": {

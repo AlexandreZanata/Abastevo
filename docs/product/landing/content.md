@@ -94,6 +94,17 @@ This contract does not cover a blog, dashboards, forms or a newsletter. Guides, 
 - The app has paid features. A page says so in the present and repeats that no
   payment changes the trust of a price.
 
+### Application cards
+
+- **B-BR-WEB-04.** Only published homes mark Android available and use the
+  verified `home_app` campaign. Keep the first vehicle free and the Premium
+  limit of three on the same device. The iPhone card offers the local price
+  search until the App Store release. It has no install URL or offer.
+- **BUC-WEB-04.** After the gallery, readers can open Google Play, check
+  prices online or view the repository and copy its address. Show success
+  for two seconds only after a confirmed write. Otherwise offer manual copy.
+  Retain visible credit to the project and its creator.
+
 ### Calculator download card
 
 - **B-BR-WEB-03.** Only published calculators and their hub offer the map
@@ -193,8 +204,8 @@ Phone layouts keep both actions and search ahead of the decorative artwork.
   availability notice on the Android card. It omits store links, installation
   metadata and Google sign-in instructions from the home.
 - Published homes invite readers to create a free account **inside the
-  Android app** for forum participation. The Android card gives the exact
-  Profile steps. “Continue with Google” depends on the app configuration,
+  Android app** for forum participation. The Android card explains the local
+  vehicle limits. “Continue with Google” depends on the app configuration,
   so show it as an option when available and retain “Create account” as the
   alternative. The site collects no credentials or payment information.
 - All three languages follow this flow without JavaScript. A shared template

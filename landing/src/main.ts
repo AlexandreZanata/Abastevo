@@ -43,6 +43,12 @@ function setupNavigationHighlight(): void {
 function setupCopyHelper(): void {
   const copyButtons = document.querySelectorAll<HTMLButtonElement>('[data-copy-target]');
   for (const btn of copyButtons) {
+    const status = btn.parentElement?.querySelector<HTMLElement>('[data-copy-status]');
+    const manual = btn.parentElement?.querySelector<HTMLInputElement>('[data-copy-manual]');
+    const original = btn.textContent;
+    let timer: number | undefined;
+    let attempt = 0;
+    if (status) btn.hidden = false;
     btn.addEventListener('click', async () => {
       const targetSelector = btn.getAttribute('data-copy-target');
       if (!targetSelector) return;
@@ -50,17 +56,40 @@ function setupCopyHelper(): void {
       const textToCopy = targetEl instanceof HTMLAnchorElement ? targetEl.href : targetEl?.textContent?.trim();
       if (!textToCopy) return;
 
+      const current = ++attempt;
+      clearTimeout(timer);
+      if (manual) manual.hidden = true;
+      if (status) {
+        status.textContent = '';
+        btn.removeAttribute('data-copied');
+      }
       try {
         await navigator.clipboard.writeText(textToCopy);
-        const originalText = btn.textContent;
-        btn.textContent = btn.dataset['copySuccess'] || 'Copiado!';
-        btn.setAttribute('aria-live', 'polite');
-        setTimeout(() => {
-          btn.textContent = originalText;
-        }, 2000);
       } catch {
-        // Fallback: clipboard permission denied or not supported; silent no-op.
+        if (current === attempt && manual) {
+          manual.value = textToCopy;
+          manual.hidden = false;
+          manual.focus({ preventScroll: true });
+          manual.select();
+          if (status) status.textContent = manual.getAttribute('aria-label');
+        }
+        return;
       }
+      if (current !== attempt) return;
+      const message = btn.dataset['copySuccess'] || 'Copiado!';
+      if (status) {
+        status.textContent = message;
+        btn.setAttribute('data-copied', '');
+      } else {
+        btn.setAttribute('aria-live', 'polite');
+        btn.textContent = message;
+      }
+      timer = window.setTimeout(() => {
+        if (status) {
+          status.textContent = '';
+          btn.removeAttribute('data-copied');
+        } else btn.textContent = original;
+      }, 2000);
     });
   }
 }

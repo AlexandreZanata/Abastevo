@@ -42,6 +42,8 @@ test('localized homes retain the Portuguese modules and usable controls without 
       assert.ok(html.includes(`placeholder="${type}"`));
       assert.doesNotMatch(html, /Search results are in Portuguese|resultados de la búsqueda están en portugués/);
       assert.match(html, /data-copy-target="#btn-github" data-copy-success="[^"]+"/);
+      assert.ok(html.includes('class="store-btn channel-web" href="' + route + '"'));
+      assert.doesNotMatch(html, /class="channel-ready"/);
       assert.equal([...html.matchAll(/class="app-shot"/g)].length, [...pt.matchAll(/class="app-shot"/g)].length);
       assert.doesNotMatch(html, /<img[^>]*\/assets\/app\//, 'no screenshots of the app in Portuguese on a translated page');
       assert.match(html, /href="\/#aplicativo" hreflang="pt-BR"/);
@@ -77,6 +79,12 @@ test('the locale homes respect the verified Play Store publication switch', () =
       assert.ok(html.match(/<section id="aplicativo"[\s\S]*?<\/section>/)[0].includes(play('home_app')), path + ' retains the gallery link');
       assert.ok(hero.includes(guest), path + ' explains guest search');
       assert.ok(hero.includes(signUp), path + ' explains Google sign-up in the Android app');
+      const cards = html.split('class="app-channels"')[1].split('</section>')[0];
+      assert.deepEqual([...cards.matchAll(/data-channel="(\w+)"/g)].map(m => m[1]), ['android', 'iphone', 'github']);
+      assert.equal([...cards.matchAll(/<img [^>]+\.webp" width="512" height="512" loading="lazy" decoding="async" alt=""/g)].length, 3);
+      assert.match(cards, /class="channel-ready"/);
+      assert.match(cards, /class="channel-soon"/);
+      assert.doesNotMatch(cards, /\.png|apps\.apple\.com|itunes\.apple\.com/);
       const android = html.match(/<section id="aplicativo"[\s\S]*?<p class="channel-text">([^<]+)<\/p>/)[1];
       const [free, limit] = {
         'index.html': ['primeiro veículo grátis', 'até 3 veículos neste aparelho'],

@@ -19,6 +19,8 @@ test('store state: prelaunch displays honest notice and no fake store links', ()
 
     assert.match(indexHtml, /Em breve no Google Play/);
     assert.match(indexHtml, /aria-disabled="true"/);
+    assert.doesNotMatch(indexHtml, /class="channel-ready"/);
+    assert.match(indexHtml, /class="channel-soon"/);
     assert.doesNotMatch(indexHtml, /play\.google\.com\/store/);
   } finally {
     fs.rmSync(tmpOut, { recursive: true, force: true });
@@ -67,6 +69,11 @@ test('store state: published with valid URL renders verified Play Store link', (
     }
     assert.match(indexHtml, /Ver na Google Play<\/strong>/);
     assert.doesNotMatch(indexHtml, /Em breve no Google Play/);
+    assert.match(indexHtml, /class="channel-ready">Disponível</);
+    assert.match(indexHtml, /<strong>Baixar na Google Play<\/strong>/);
+    assert.match(indexHtml, /Código-fonte/);
+    assert.match(indexHtml, /crédito visível ao projeto e ao criador/);
+    assert.doesNotMatch(indexHtml, /apps\.apple\.com|itunes\.apple\.com/);
     const hubHtml = fs.readFileSync(path.join(tmpOut, 'como-usar', 'index.html'), 'utf8');
     assert.match(hubHtml, /href="\/#aplicativo">Aplicativo<\/a>/);
     assert.doesNotMatch(hubHtml, /Em breve no Google Play/);

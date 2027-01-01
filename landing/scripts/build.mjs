@@ -102,7 +102,18 @@ function renderHubPlayLink(locale, storeUrl) {
   return `<a href="${escapeHtml(playUrl(storeUrl, 'tutorial'))}" class="hub-play" target="_blank" rel="noopener" referrerpolicy="no-referrer"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg><span>${escapeHtml(t(locale, 'appInvite.hubLink'))}</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></a>`;
 }
 
+const playIcon = `<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24">
+  <path fill="#4285f4" d="M2 1.1Q1 1.6 1 3v18q0 1.4 1 1.9L13 12Z"/>
+  <path fill="#34a853" d="M2 1.1Q3 .6 4 1.2L17.1 8.6 12.6 13Z"/>
+  <path fill="#ea4335" d="M2 22.9Q3 23.4 4 22.8L17.1 15.4 12.6 11Z"/>
+  <path fill="#fbbc04" d="M12 12 16.3 8.1 22 11.1Q23.6 12 22 12.9L16.3 15.9Z"/>
+</svg>`;
+const externalArrow = `<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg>`;
+
 function renderPlayButton(locale, storeUrl, campaign) {
+  if (campaign === 'home_app') {
+    return `<a href="${escapeHtml(playUrl(storeUrl, campaign))}" class="store-btn store-pill" target="_blank" rel="noopener" referrerpolicy="no-referrer">${playIcon}<strong>${escapeHtml(t(locale, 'home.app.play.download'))}</strong>${externalArrow}</a>`;
+  }
   return `<a href="${escapeHtml(playUrl(storeUrl, campaign))}" class="store-btn store-pill" target="_blank" rel="noopener" referrerpolicy="no-referrer"><span class="store-btn-icon" aria-hidden="true"><svg fill="currentColor" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M22.018 13.298l-3.919 2.218-3.515-3.493 3.543-3.521 3.891 2.202a1.49 1.49 0 0 1 0 2.594zM1.337.924a1.486 1.486 0 0 0-.112.568v21.017c0 .217.045.419.124.6l11.155-11.087L1.337.924zm12.207 10.065l3.258-3.238L3.45.195a1.466 1.466 0 0 0-.946-.179l11.04 10.973zm0 2.067l-11 10.933c.298.036.612-.016.906-.183l13.324-7.54-3.23-3.21z"/></svg></span><span class="store-btn-text"><strong>${escapeHtml(t(locale, 'home.app.play.publishedTitle'))}</strong><small>${escapeHtml(t(locale, 'home.app.play.publishedDetail'))}</small></span></a>`;
 }
 
@@ -185,14 +196,9 @@ function renderCalculatorInvite(locale, { url, qr }) {
             <img src="${qr}" width="114" height="114" loading="lazy" alt="" aria-hidden="true">
           </div>
           <a href="${escapeHtml(url)}" class="invite-play" target="_blank" rel="noopener" referrerpolicy="no-referrer">
-            <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24">
-              <path fill="#4285f4" d="M2 1.1Q1 1.6 1 3v18q0 1.4 1 1.9L13 12Z"/>
-              <path fill="#34a853" d="M2 1.1Q3 .6 4 1.2L17.1 8.6 12.6 13Z"/>
-              <path fill="#ea4335" d="M2 22.9Q3 23.4 4 22.8L17.1 15.4 12.6 11Z"/>
-              <path fill="#fbbc04" d="M12 12 16.3 8.1 22 11.1Q23.6 12 22 12.9L16.3 15.9Z"/>
-            </svg>
+            ${playIcon}
             ${label('download')}
-            <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg>
+            ${externalArrow}
           </a>
         </aside>`;
 }

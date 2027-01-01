@@ -113,6 +113,27 @@
       "sha256": "c6eb5213f89c07fbb007c80aa49fe3d348356648939e4d359be1d2b00daa5377",
       "nativeDimensions": "1254x1254",
       "method": "Generated with image_gen using the sample card reference and the Abastevo logo. The owner supplied the transparent PNG and WebP on 2027-01-01."
+    },
+    {
+      "name": "channel-android",
+      "master": "docs/assets/landing/app-channels/Android-3D.png",
+      "sha256": "4121a4a69bba6d9b7b4e177a2d910f7bc96530e1fc9d49528e2b704618122689",
+      "nativeDimensions": "1254x1254",
+      "method": "The owner supplied the transparent PNG and 512px WebP in Abastevo-Icones-3D.zip. Both files are unchanged."
+    },
+    {
+      "name": "channel-apple",
+      "master": "docs/assets/landing/app-channels/Apple-3D.png",
+      "sha256": "69ab29d0ed0c030fe5e019a0610b205f064919fad45efedb2c3384402fbdd926",
+      "nativeDimensions": "1254x1254",
+      "method": "The owner supplied the transparent PNG and 512px WebP in Abastevo-Icones-3D.zip. Both files are unchanged."
+    },
+    {
+      "name": "channel-github",
+      "master": "docs/assets/landing/app-channels/GitHub-3D.png",
+      "sha256": "80ed79ac2f899ca07c8e708f014d7b2f47000650e1f6d0f3bd9175da3323e63b",
+      "nativeDimensions": "1254x1254",
+      "method": "The owner supplied the transparent PNG and 512px WebP in Abastevo-Icones-3D.zip. Both files are unchanged."
     }
   ],
   "outputs": [
@@ -233,6 +254,27 @@
       "sha256": "5bfb52fc4ae4578ea84e0691da79233be428791431ac52006ec4f82d7c1dbb6f",
       "bytes": 16280,
       "width": 384
+    },
+    {
+      "role": "channel-android",
+      "file": "channel-android-512w.b65b0d55.webp",
+      "sha256": "b65b0d5575b8ac83b7a67530c9372dadd8503a43325e292d8e5d3f75be7b38b0",
+      "bytes": 17628,
+      "width": 512
+    },
+    {
+      "role": "channel-apple",
+      "file": "channel-apple-512w.b7d8950e.webp",
+      "sha256": "b7d8950e7b084f41ad708e6cb1ea5450d5e41876c3870ec8ef16a4d6340f2e2b",
+      "bytes": 25434,
+      "width": 512
+    },
+    {
+      "role": "channel-github",
+      "file": "channel-github-512w.45a99780.webp",
+      "sha256": "45a99780df439bf0d478b88f2a8d476533b4a4ecb3f11764b9f55cdb3d2cb95f",
+      "bytes": 15046,
+      "width": 512
     }
   ],
   "export4k": {

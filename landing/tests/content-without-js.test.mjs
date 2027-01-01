@@ -27,7 +27,7 @@ test('essential content and links are present in static HTML without JS', () => 
     ]) {
       const home = fs.readFileSync(path.join(tmpOut, locale, 'index.html'), 'utf8');
       assert.ok(home.includes('<h1 class="lp-title">' + slogan + '</h1>'));
-      const copy = home.match(/class="btn-copy"[^>]*aria-label="([^"]+)"[^>]*>([^<]+)</);
+      const copy = home.match(/class="btn-copy"[^>]*aria-label="([^"]+)"[^>]*><span class="copy-tip">([^<]+)</);
       assert.ok(copy[1].startsWith(copy[2]), 'The accessible name should start with the visible copy action');
       const description = home.match(/<meta name="description" content="([^"]+)"/)[1];
       assert.ok(description.includes(unit) && description.includes('ANP'));

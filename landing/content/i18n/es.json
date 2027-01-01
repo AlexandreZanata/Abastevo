@@ -141,22 +141,24 @@
       "tutorial": "Consulta la guía paso a paso de la aplicación",
       "android": {
         "prelaunch": "Sigue las versiones de prueba de Android en GitHub. La aplicación aún no está disponible en Google Play.",
-        "published": "Registra tu primer vehículo gratis y calcula cuánto cuesta llenar el tanque. Con Premium puedes seguir los gastos de combustible de hasta 3 vehículos en este dispositivo. Conoce Premium en Perfil."
+        "published": "Registra tu primer vehículo gratis y calcula el costo de llenar el tanque. Con Premium, controla los gastos de hasta 3 vehículos en este dispositivo."
       },
       "play": {
         "prelaunchTitle": "Próximamente en Google Play",
         "prelaunchDetail": "En desarrollo",
         "publishedTitle": "Ver en Google Play",
-        "publishedDetail": "Descargar para Android"
+        "publishedDetail": "Descargar para Android",
+        "available": "Disponible",
+        "download": "Descargar en Google Play"
       },
       "code": {
-        "title": "Código disponible",
-        "body": "La licencia de Abastevo exige atribución visible al proyecto y a su creador. Este sitio no pide registro ni correo electrónico.",
+        "title": "Código fuente",
+        "body": "Consulta el código en GitHub. La Licencia Abastevo exige dar crédito visible al proyecto y a su creador.",
         "github": "Ver en GitHub",
-        "attribution": "Código con atribución visible",
         "copyLabel": "Copiar enlace al repositorio",
         "copy": "Copiar enlace",
-        "copied": "¡Copiado!"
+        "copied": "¡Copiado!",
+        "manual": "Copia el enlace seleccionado manualmente."
       },
       "features": {
         "weekly": {
@@ -183,6 +185,11 @@
           "title": "Foro de la comunidad.",
           "body": "Publicaciones y conversaciones por categoría, separadas de los datos oficiales."
         }
+      },
+      "iphone": {
+        "status": "Próximamente",
+        "body": "Abastevo para iOS llegará a la App Store. Mientras tanto, consulta los precios de los combustibles en el sitio web.",
+        "search": "Ver precios en la web"
       }
     },
     "faq": {

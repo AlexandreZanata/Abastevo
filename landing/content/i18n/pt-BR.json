@@ -141,22 +141,24 @@
       "tutorial": "Ver o passo a passo de cada tela",
       "android": {
         "prelaunch": "Acompanhe as versões de teste do Android no GitHub. A publicação na Google Play ainda não está disponível.",
-        "published": "Cadastre o primeiro veículo grátis e estime quanto custa encher o tanque. Com o Premium, acompanhe os gastos com combustível de até 3 veículos neste aparelho. Conheça o Premium em Perfil."
+        "published": "Cadastre o primeiro veículo grátis e estime o custo do tanque. Com o Premium, acompanhe os gastos de até 3 veículos neste aparelho."
       },
       "play": {
         "prelaunchTitle": "Em breve no Google Play",
         "prelaunchDetail": "Em desenvolvimento",
         "publishedTitle": "Ver na Google Play",
-        "publishedDetail": "Baixar para Android"
+        "publishedDetail": "Baixar para Android",
+        "available": "Disponível",
+        "download": "Baixar na Google Play"
       },
       "code": {
-        "title": "Código disponível",
-        "body": "Licença Abastevo com crédito visível ao projeto e ao criador. Este site não pede cadastro nem e-mail.",
+        "title": "Código-fonte",
+        "body": "Consulte o código no GitHub. A Licença Abastevo exige crédito visível ao projeto e ao criador.",
         "github": "Ver no GitHub",
-        "attribution": "Código com atribuição visível",
         "copyLabel": "Copiar link do repositório",
         "copy": "Copiar link",
-        "copied": "Copiado!"
+        "copied": "Copiado!",
+        "manual": "Copie o link selecionado manualmente."
       },
       "features": {
         "weekly": {
@@ -183,6 +185,11 @@
           "title": "Fórum da comunidade.",
           "body": "Publicações e discussões por categoria, sempre separadas dos dados oficiais."
         }
+      },
+      "iphone": {
+        "status": "Em breve",
+        "body": "O Abastevo para iOS chegará à App Store. Enquanto isso, consulte os preços dos combustíveis pelo site.",
+        "search": "Consultar preços no site"
       }
     },
     "faq": {

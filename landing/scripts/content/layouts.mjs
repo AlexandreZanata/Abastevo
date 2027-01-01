@@ -1106,6 +1106,8 @@ export function renderHomeMain(template, site, locale, storeState) {
       if (!site.market || locale.prefix) return '';
       return marketFeature(site.market, CARD_ARROW, locale);
     })
+    .replace('<!-- HOME_ANDROID_STATUS -->', () => storeState === 'published'
+      ? `<span class="channel-ready">${copy('app.play.available')}</span>` : '')
     .replace('<!-- HOME_HERO -->', () => renderHomeHero(locale))
     .replace('<!-- HOME_STATES -->', () => renderHomeStates(locale))
     .replace('<!-- HOME_GUIDES -->', () => renderHomeGuides(site, locale))
