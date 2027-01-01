@@ -90,6 +90,13 @@
 - **BUC-CHAT-14.** A person opening a compatible client sees the same
   connector title, site and available icons under either protocol.
 
+- **B-BR-CHAT-16.** The public guide uses a fictional BRL 6.29 per litre.
+  Changing the volume updates only the local estimate and calculation, even
+  without JavaScript. It sends no data, saves no budget and leaves the URL intact.
+- **BUC-CHAT-16.** A reader starts at 80 L (BRL 503.20). Selecting 40 L or
+  120 L shows only the corresponding monthly total (BRL 251.60 or BRL 754.80)
+  and the multiplication by the same unit price.
+
 ## What a user can do
 
 The public guide at `/ia/` (also `/en/ai/` and `/es/ia/`) works without

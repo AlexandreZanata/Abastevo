@@ -2,7 +2,7 @@
   "_review": {
     "status": "reviewed",
     "reviewedBy": "AI review (Codex)",
-    "reviewedAt": "2026-12-30"
+    "reviewedAt": "2027-01-01"
   },
   "ai": {
     "status": "En prueba",
@@ -20,12 +20,11 @@
     "gemini": "Aplicación privada del titular",
     "claude": "Configuración por el propietario",
     "back": "Elegir otro chat",
-    "example": "Simulación con datos ficticios",
+    "example": "Datos ficticios",
     "question": "¿Cuánto gastaré en gasolina común en SP?",
     "litres": "Litros por mes",
     "estimate": "Estimación mensual",
-    "price": "Precio de ejemplo",
-    "pending": "Este ejemplo no envía nada al chat.",
+    "pending": "Esta simulación no envía datos al chat.",
     "disclosure": "Traducción y revisión con IA. Prevalece el original en portugués.",
     "search": "Esta página conecta tu cuenta a un chat. Para investigar y citar sin cuenta, usa la"
   },

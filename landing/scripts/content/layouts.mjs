@@ -1294,9 +1294,12 @@ function renderAI(site, page, locale, crumbs, updated, chatGuides) {
   const label = (key, vars) => esc(t(locale, 'ai.' + key, vars));
   const headings = page.headings.filter(h => h.level === 2);
   const volumes = [40, 80, 120];
+  const centsPerLitre = 629;
   const brl = cents => 'R$ ' + (cents / 100).toFixed(2).replace('.', locale.code === 'en' ? '.' : ',');
   const choices = volumes.map(n => `<label><input type="radio" name="litres" value="${n}"${n === 80 ? ' checked' : ''}><span>${n} L</span></label>`).join('');
-  const amounts = volumes.map(n => `<strong data-litres="${n}">${brl(n * 629)}</strong>`).join('');
+  const amounts = volumes.map(n =>
+    `<span data-litres="${n}"><strong>${brl(n * centsPerLitre)}</strong> ${n} L × ${brl(centsPerLitre)}/L</span>`
+  ).join('');
   return `${breadcrumbNav(crumbs, locale)}
     <div class="ai-intro">
       <div>
@@ -1306,15 +1309,23 @@ function renderAI(site, page, locale, crumbs, updated, chatGuides) {
         <a href="#ai-guide" class="btn-dark">${label('cta')}</a>
       </div>
       <figure class="ai-sample">
-        <figcaption>${label('example')}</figcaption>
+        <figcaption>
+          <span><img src="/assets/brand/abastevo-logo.svg" width="40" height="40" alt="">Abastevo</span>
+          <span>${label('example')}</span>
+        </figcaption>
         <p>${label('question')}</p>
         <fieldset>
           <legend>${label('litres')}</legend>
-          ${choices}
-          <output aria-live="polite">${label('estimate')}${amounts}</output>
+          <div class="ai-volumes">${choices}</div>
+          <output aria-live="polite" aria-atomic="true">
+            <span>${label('estimate')}${amounts}</span>
+            <img src="/assets/art/ai-pump-384w.5bfb52fc.webp" width="384" height="384" alt="" decoding="async">
+          </output>
         </fieldset>
-        <div>${label('price')} · ${brl(629)}/L</div>
-        <small>${label('pending')}</small>
+        <small>
+          <svg aria-hidden="true" width="18" height="18" viewBox="3 3 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14v3"/></svg>
+          ${label('pending')}
+        </small>
       </figure>
     </div>
     ${chatGuide(chatGuides, locale.code, label, headings)}

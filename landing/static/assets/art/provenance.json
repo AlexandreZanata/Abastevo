@@ -106,6 +106,13 @@
       "sha256": "19673198617d1203a91bcc42dd325351fce8efb449e22d4824f893b935ab8478",
       "nativeDimensions": "227x131",
       "method": "Grayscale crop of the street with a filling station thumbnail in the guides mockup the owner supplied on 2026-12-21. WebP quality 86, method 6."
+    },
+    {
+      "name": "ai-pump",
+      "master": "docs/assets/landing/ai-sample/ai-pump.png",
+      "sha256": "c6eb5213f89c07fbb007c80aa49fe3d348356648939e4d359be1d2b00daa5377",
+      "nativeDimensions": "1254x1254",
+      "method": "Generated with image_gen using the sample card reference and the Abastevo logo. The owner supplied the transparent PNG and WebP on 2027-01-01."
     }
   ],
   "outputs": [
@@ -219,6 +226,13 @@
       "sha256": "9544d7cce2435bf9a42410f2c286e4f23bbcb9bcfc19750f3702b3143fa7e74f",
       "bytes": 8184,
       "width": 227
+    },
+    {
+      "role": "ai-pump",
+      "file": "ai-pump-384w.5bfb52fc.webp",
+      "sha256": "5bfb52fc4ae4578ea84e0691da79233be428791431ac52006ec4f82d7c1dbb6f",
+      "bytes": 16280,
+      "width": 384
     }
   ],
   "export4k": {

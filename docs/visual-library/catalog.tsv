@@ -14603,3 +14603,11 @@ AV-014362	add	portal	template	nameBreak	backend/internal/modules/enterpriseexpor
 AV-014363	add	portal	template	navLinks	backend/internal/modules/enterpriseexport/portalgen/templates.go
 AV-014364	add	portal	template	priceSource	backend/internal/modules/enterpriseexport/portalgen/templates.go
 AV-014365	add	portal	template	updated	backend/internal/modules/enterpriseexport/portalgen/templates.go
+AV-014366	add	landing	asset	ai-pump-384w.5bfb52fc	landing/static/assets/art/ai-pump-384w.5bfb52fc.webp
+AV-014367	add	landing	css	.ai-sample .ai-volumes	landing/static/assets/styles.css
+AV-014368	add	landing	css	.ai-sample [data-litres]	landing/static/assets/styles.css
+AV-014369	add	landing	css	.ai-sample figcaption img	landing/static/assets/styles.css
+AV-014370	add	landing	css	.ai-sample figcaption span:first-child	landing/static/assets/styles.css
+AV-014371	add	landing	css	.ai-sample figcaption span:last-child	landing/static/assets/styles.css
+AV-014372	add	landing	css	.ai-sample output img	landing/static/assets/styles.css
+AV-014373	add	landing	css	.ai-sample small svg	landing/static/assets/styles.css
