@@ -334,9 +334,12 @@ export class Reports {
     await this.#run('exports', async (org, signal) => {
       const res = await this.api.privatePost(root(org) + 'request', body, signal);
       const detail = await job(res.export, org);
+      const inline = detail.state === 'READY' && detail.file?.media === 'text/csv' && detail.manifest !== null;
       check(detail.kind === body.kind && detail.params === canonical(body.parameters) && typeof res.replayed === 'boolean' &&
-        (res.replayed || detail.state === 'QUEUED'));
-      return { job: detail, jobs: [], cursor: '', message: res.replayed ? 'Pedido anterior confirmado.' : 'Pedido recebido. Atualize para acompanhar o preparo.' };
+        (res.replayed || detail.state === 'QUEUED' || inline));
+      const confirmation = res.replayed ? 'Pedido anterior confirmado.' : inline ?
+        'Arquivo pronto. Confira o resumo e baixe o CSV.' : 'Pedido recebido. Atualize para acompanhar o preparo.';
+      return { job: detail, jobs: [], cursor: '', message: confirmation };
     }, body);
   }
   /** The file is on its way: on a slow connection this takes up to two minutes. */

@@ -284,3 +284,39 @@ test('request an indexed period or one numbered volume, never combine the two',(
       assert.throws(()=>parameters(kind,fields));
   }
 });
+
+test('BR-RPT-001 a new inline CSV has a bound manifest and downloads without polling', async()=>{
+  const member={...authority,permissions:['rpt.export.run','exp.expense.read']};
+  const fields={period_start:'2026-11-01',period_end:'2026-11-30'};
+  for (const [kind,basis,name] of [['fin.accounting_competence.csv','COMPETENCE','competencia'],['fin.accounting_cash.csv','CASH','caixa']]) {
+    const params={basis,layout_version:1,period_end:fields.period_end,period_start:fields.period_start};
+    const parameters_digest=sha(JSON.stringify(['orgexport.parameters.v1',org,kind,JSON.stringify(params)]));
+    const data=Buffer.from('key,amount\r\n1,40\r\n');
+    const csv={export_id:id,media_type:'text/csv',sha256:sha(data),row_count:1,byte_count:data.length};
+    const manifest={schema:'orgexport.accounting.v1',kind,export_id:id,organization_id:org,organization_time_zone:'America/Cuiaba',
+      as_of:at,generated_at:at,filters:params,review_basis_label:'aprovados',row_count:1,
+      files:[{name:kind.slice(4),rows:1,bytes:data.length,sha256:sha(data)}]};
+    const job={...ready,...csv,kind,parameters:params,parameters_digest,manifest};
+    const fresh=async response=>{
+      const f=fixture(()=>({export:response,replayed:false}),async()=>({...csv,content_base64:data.toString('base64')}),member);
+      await f.r.request(kind,fields,op);
+      return f;
+    };
+    const {r,calls,saved}=await fresh(job);
+    assert.equal(r.downloadable,true);
+    assert.match(r.state.message,/pronto/i);
+    assert.equal(calls.length,1);
+    await r.download();
+    assert.equal(calls.length,2);
+    assert.equal(saved[0].name,'abastevo-2026-11-01-'+name+'.csv');
+    assert.equal(await saved[0].blob.text(),data.toString());
+    for (const patch of [{manifest:undefined},{manifest:{...manifest,organization_id:uuid(17)}}]) {
+      const f=await fresh({...job,...patch});
+      assert.equal(f.r.state.job,null);
+      assert.equal(f.r.downloadable,false);
+    }
+  }
+  const f=fixture(()=>({export:ready,replayed:false}));
+  await f.r.request(kind,{},op);
+  assert.equal(f.r.state.job,null);
+});

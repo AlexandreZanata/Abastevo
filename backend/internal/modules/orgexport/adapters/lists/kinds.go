@@ -93,17 +93,24 @@ func (assetList) filter(key, value string) bool {
 
 func (assetList) consistent(filters) bool { return true }
 
-const assetStatement = `SELECT a.id::text,a.kind,a.name,a.fleet_number,a.plate,a.serial_number,a.usage_basis,a.category_id::text,c.label,a.state,a.revision,
+// Use one statement snapshot for the manifest, current unit assignments
+// and every row. The outer join also returns a basis for an empty table.
+// Every inner projection starts with its non-null row key.
+const basisPrefix = `SELECT statement_timestamp(), COALESCE(o.display_name,''), COALESCE(o.time_zone,''), d.*
+FROM organizations o LEFT JOIN (`
+const basisSuffix = `) d ON true WHERE o.org_id=$1::uuid ORDER BY `
+
+const assetStatement = basisPrefix + `SELECT a.id::text AS snapshot_row_id,a.kind,a.name,a.fleet_number,a.plate,a.serial_number,a.usage_basis,a.category_id::text,c.label,a.state,a.revision,
  COALESCE(u.unit_id::text,''),COALESCE(cc.cost_centre_id::text,''),a.acquired_at,a.acquired_submicro,COALESCE(a.disposal_kind,''),a.disposed_at,a.disposed_submicro,COALESCE(a.disposal_reason,'')
 FROM org_assets a
 JOIN org_asset_categories c ON c.org_id=a.org_id AND c.id=a.category_id
-LEFT JOIN org_asset_unit_periods u ON u.org_id=a.org_id AND u.asset_id=a.id AND u.valid_from<=$2::timestamptz AND(u.valid_to IS NULL OR $2::timestamptz<u.valid_to)
-LEFT JOIN org_asset_cost_centre_periods cc ON cc.org_id=a.org_id AND cc.asset_id=a.id AND cc.valid_from<=$2::timestamptz AND(cc.valid_to IS NULL OR $2::timestamptz<cc.valid_to)
-WHERE a.org_id=$1::uuid AND(($3::text='' AND a.state<>'ARCHIVED') OR a.state=$3::text) AND($4::text='' OR a.kind=$4::text)
-ORDER BY a.id LIMIT $5::bigint`
+LEFT JOIN org_asset_unit_periods u ON u.org_id=a.org_id AND u.asset_id=a.id AND u.valid_from<=statement_timestamp() AND(u.valid_to IS NULL OR statement_timestamp()<u.valid_to)
+LEFT JOIN org_asset_cost_centre_periods cc ON cc.org_id=a.org_id AND cc.asset_id=a.id AND cc.valid_from<=statement_timestamp() AND(cc.valid_to IS NULL OR statement_timestamp()<cc.valid_to)
+WHERE a.org_id=$1::uuid AND(($2::text='' AND a.state<>'ARCHIVED') OR a.state=$2::text) AND($3::text='' OR a.kind=$3::text)
+ORDER BY a.id LIMIT $4::bigint` + basisSuffix + "d.snapshot_row_id"
 
-func (assetList) statement(org string, f filters, _, generated time.Time, limit int64) (string, []any) {
-	return assetStatement, []any{org, generated, f["state"], f["kind"], limit}
+func (assetList) statement(org string, f filters, _ time.Time, limit int64) (string, []any) {
+	return assetStatement, []any{org, f["state"], f["kind"], limit}
 }
 
 func (assetList) row(rows pgx.Rows) ([]domain.Cell, error) {
@@ -176,16 +183,16 @@ func (readingList) consistent(f filters) bool {
 // The state is the reading's classification as of as_of (EMP-METER-004):
 // the latest history revision recorded at or before as_of, else the
 // recorded classification.
-const readingStatement = `SELECT r.id::text,m.asset_id::text,r.meter_id::text,m.kind,r.value,r.occurred_at,r.occurred_submicro,r.entry_zone,r.device_offset_seconds,r.received_at,r.origin,r.method,c.state,r.author_membership_id::text,r.capture_kind
+const readingStatement = basisPrefix + `SELECT r.id::text AS snapshot_row_id,m.asset_id::text,r.meter_id::text,m.kind,r.value,r.occurred_at,r.occurred_submicro,r.entry_zone,r.device_offset_seconds,r.received_at,r.origin,r.method,c.state,r.author_membership_id::text,r.capture_kind
 FROM org_meter_readings r JOIN org_meters m ON m.org_id=r.org_id AND m.id=r.meter_id
 CROSS JOIN LATERAL(SELECT COALESCE((SELECT s.state FROM org_meter_reading_states s WHERE s.org_id=r.org_id AND s.meter_id=r.meter_id AND s.reading_id=r.id AND s.recorded_at<=$2::timestamptz ORDER BY s.revision DESC LIMIT 1),r.state) AS state) c
 WHERE r.org_id=$1::uuid AND r.received_at<=$2::timestamptz
  AND($3::text='' OR m.asset_id=CAST(NULLIF($3::text,'') AS uuid)) AND($4::text='' OR m.kind=$4::text) AND($5::text='' OR c.state=$5::text)
  AND($6::timestamptz IS NULL OR(r.occurred_at,r.occurred_submicro)>=($6::timestamptz,$7::smallint))
  AND($8::timestamptz IS NULL OR(r.occurred_at,r.occurred_submicro)<($8::timestamptz,$9::smallint))
-ORDER BY r.occurred_at,r.occurred_submicro,r.id LIMIT $10::bigint`
+ORDER BY r.occurred_at,r.occurred_submicro,r.id LIMIT $10::bigint` + basisSuffix + "d.occurred_at,d.occurred_submicro,d.snapshot_row_id"
 
-func (readingList) statement(org string, f filters, asOf, _ time.Time, limit int64) (string, []any) {
+func (readingList) statement(org string, f filters, asOf time.Time, limit int64) (string, []any) {
 	from, fromSub := bound(f["occurred_from"])
 	to, toSub := bound(f["occurred_to"])
 	return readingStatement, []any{org, asOf, f["asset_id"], f["meter_kind"], f["state"], from, fromSub, to, toSub, limit}
@@ -248,14 +255,14 @@ func (employeeList) filter(key, value string) bool {
 
 func (employeeList) consistent(filters) bool { return true }
 
-const employeeStatement = `SELECT e.id::text,e.state,COALESCE(e.merged_into::text,''),
+const employeeStatement = basisPrefix + `SELECT e.id::text AS snapshot_row_id,e.state,COALESCE(e.merged_into::text,''),
  COALESCE((SELECT m.state FROM org_memberships m WHERE m.org_id=e.org_id AND m.employee_id=e.id AND m.state<>'ENDED'),'NONE'),
  p.employee_id IS NOT NULL,COALESCE(p.display_name,''),COALESCE(p.registration_number,''),COALESCE(p.job_title,''),COALESCE(p.home_unit_id::text,''),e.revision,COALESCE(p.revision,0)
 FROM org_employee_identities e LEFT JOIN org_employee_profiles p ON p.org_id=e.org_id AND p.employee_id=e.id
 WHERE e.org_id=$1::uuid AND($2::text='' OR e.state=$2::text)
-ORDER BY e.id LIMIT $3::bigint`
+ORDER BY e.id LIMIT $3::bigint` + basisSuffix + "d.snapshot_row_id"
 
-func (employeeList) statement(org string, f filters, _, _ time.Time, limit int64) (string, []any) {
+func (employeeList) statement(org string, f filters, _ time.Time, limit int64) (string, []any) {
 	return employeeStatement, []any{org, f["state"], limit}
 }
 

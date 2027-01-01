@@ -57,9 +57,10 @@ func grantListReaders(t *testing.T, f *orgtest.Fixture) {
 // account, and a loss can be forced. The real authority is exercised through
 // the company HTTP entry in organization/adapters.
 type requesterCheck struct {
-	lost   atomic.Bool
-	checks atomic.Int32
-	kinds  atomic.Value
+	checkedAt atomic.Value
+	lost      atomic.Bool
+	checks    atomic.Int32
+	kinds     atomic.Value
 }
 
 func (c *requesterCheck) CheckRequesterTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, r app.Requester, kind string, read permissions.Permission) error {
@@ -71,10 +72,12 @@ func (c *requesterCheck) CheckRequesterTx(ctx context.Context, tx pgx.Tx, scope 
 	if c.lost.Load() {
 		return app.ErrRightsLost
 	}
+	var checked time.Time
 	var ok bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM org_memberships WHERE org_id=$1 AND id=$2 AND account_id=$3 AND state='ACTIVE')`, scope.OrgID().String(), r.MembershipID, r.AccountID).Scan(&ok); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM org_memberships WHERE org_id=$1 AND id=$2 AND account_id=$3 AND state='ACTIVE'),clock_timestamp()`, scope.OrgID().String(), r.MembershipID, r.AccountID).Scan(&ok, &checked); err != nil {
 		return app.ErrUnavailable
 	}
+	c.checkedAt.Store(checked)
 	if !ok {
 		return app.ErrRightsLost
 	}
@@ -397,6 +400,11 @@ func TestListExportsReadExactScopedInertRows(t *testing.T) {
 			generated, err := time.Parse(time.RFC3339Nano, m.GeneratedAt)
 			if err != nil || time.Since(generated) > time.Hour || time.Until(generated) > time.Minute {
 				t.Fatal("generation instant is not the database instant", m.GeneratedAt)
+			}
+			// BR-RPT-010. The generation instant must mark the statement
+			// that supplies the list after authority has been established.
+			if generated.Before(w.check.checkedAt.Load().(time.Time)) {
+				t.Fatal("list snapshot predates the permission check")
 			}
 			// Same data and job: byte-identical CSV, manifest equal but for
 			// the generation instant.

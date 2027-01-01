@@ -48,7 +48,7 @@ type list interface {
 	// consistent checks rules across filters (a period's order).
 	consistent(filters) bool
 	// statement is the scoped read of the organization, bound by limit.
-	statement(org string, f filters, asOf, generated time.Time, limit int64) (string, []any)
+	statement(org string, f filters, asOf time.Time, limit int64) (string, []any)
 	// row decodes one result row into the spec's cells.
 	row(pgx.Rows) ([]domain.Cell, error)
 }
@@ -166,9 +166,26 @@ func (f Format) Produce(ctx context.Context, in app.ProduceInput, sink *domain.S
 		if _, err := tx.Exec(ctx, `SET TRANSACTION READ ONLY`); err != nil {
 			return err
 		}
+		query, args := f.list.statement(org, values, in.AsOf.UTC(), f.Limits().Rows+1)
+		rows, err := tx.Query(ctx, query, args...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		if !rows.Next() {
+			if err := rows.Err(); err != nil {
+				return err
+			}
+			return app.ErrUnavailable
+		}
 		var generated time.Time
 		var name, zone string
-		if err := tx.QueryRow(ctx, `SELECT transaction_timestamp(),COALESCE(display_name,''),COALESCE(time_zone,'') FROM organizations WHERE org_id=$1::uuid`, org).Scan(&generated, &name, &zone); err != nil {
+		if len(rows.FieldDescriptions()) < 4 {
+			return app.ErrUnavailable
+		}
+		metadata := make([]any, len(rows.FieldDescriptions()))
+		metadata[0], metadata[1], metadata[2] = &generated, &name, &zone
+		if err := rows.Scan(metadata...); err != nil {
 			return err
 		}
 		writer, err := domain.NewListWriter(sink, spec, domain.ListBasis{ExportID: in.ExportID, OrganizationID: org, OrganizationName: name, OrganizationTimeZone: zone,
@@ -176,19 +193,17 @@ func (f Format) Produce(ctx context.Context, in app.ProduceInput, sink *domain.S
 		if err != nil {
 			return err
 		}
-		query, args := f.list.statement(org, values, in.AsOf.UTC(), generated, f.Limits().Rows+1)
-		rows, err := tx.Query(ctx, query, args...)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			cells, err := f.list.row(rows)
+		data := listRows{Rows: rows}
+		for rows.RawValues()[3] != nil {
+			cells, err := f.list.row(data)
 			if err != nil {
 				return err
 			}
 			if err := writer.Row(cells...); err != nil {
 				return err
+			}
+			if !rows.Next() {
+				break
 			}
 		}
 		if err := rows.Err(); err != nil {
@@ -197,6 +212,14 @@ func (f Format) Produce(ctx context.Context, in app.ProduceInput, sink *domain.S
 		rows.Close()
 		return writer.Close()
 	})
+}
+
+// Reuse each kind's typed decoder while skipping the three manifest
+// fields at the start of a row.
+type listRows struct{ pgx.Rows }
+
+func (r listRows) Scan(dest ...any) error {
+	return r.Rows.Scan(append([]any{nil, nil, nil}, dest...)...)
 }
 
 func oneOf(value string, allowed ...string) bool { return slices.Contains(allowed, value) }

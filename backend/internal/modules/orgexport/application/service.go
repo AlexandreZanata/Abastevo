@@ -276,6 +276,7 @@ type Repository interface {
 // request decision before and after the repository.
 type Service struct {
 	Enabled    bool
+	Inline     *InlineWorker
 	Repository Repository
 	Formats    Registry
 	Objects    Objects
@@ -344,6 +345,30 @@ func (s Service) Request(ctx context.Context, scope kernel.OrgScope, actor Actor
 	if v.Validate() != nil || v.Kind != command.Kind() || v.ParametersDigest != command.ParametersDigest() || !bytes.Equal(v.Parameters, command.parameters) ||
 		!replayed && (v.ExportID != exportID || v.State != domain.Queued) {
 		return View{}, false, ErrUnavailable
+	}
+	if !replayed && s.Inline != nil && command.MediaType() == "text/csv" {
+		format, _ := s.Formats.Lookup(command.Kind())
+		member := decision.Subject().MembershipID()
+		in := ProduceInput{Scope: scope, ExportID: exportID, Requester: Requester{AccountID: actor.AccountID, MembershipID: member}, AsOf: v.AsOf, Parameters: command.Parameters()}
+		if s.Inline.Try(ctx, format, in) {
+			currentView, readErr := s.Repository.Read(ctx, scope, actor, member, exportID)
+			if guard := current(ctx, scope, actor, decision, ActionRequest); guard != nil {
+				return View{}, false, guard
+			}
+			if readErr != nil {
+				return View{}, false, readErr
+			}
+			if currentView.Validate() != nil || currentView.ExportID != exportID || currentView.Kind != v.Kind || currentView.ParametersDigest != v.ParametersDigest || !bytes.Equal(currentView.Parameters, v.Parameters) || !currentView.AsOf.Equal(v.AsOf) {
+				return View{}, false, ErrUnavailable
+			}
+			// An accepted request returns its original QUEUED receipt unless
+			// there is a published CSV. A replay always returns the actual job.
+			if currentView.State == domain.Ready {
+				v = currentView
+			}
+		} else if guard := current(ctx, scope, actor, decision, ActionRequest); guard != nil {
+			return View{}, false, guard
+		}
 	}
 	return cloneView(v), replayed, nil
 }

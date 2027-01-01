@@ -97,6 +97,9 @@ func registerExports(router chi.Router, o Options, cookies companyweb.Handler, g
 	}
 	service := exportapp.Service{Enabled: true, Repository: store, Formats: formats, Objects: objects,
 		Tokens: tokens, Recorder: auditpg.AccessLog{Runner: audit}, NewID: jobs.NewUUIDv4, Now: time.Now}
+	if o.ExportStorage != nil {
+		service.Inline = exportapp.NewInlineWorker(exportapp.Worker{Store: store, Formats: formats, Objects: objects, NewID: jobs.NewUUIDv4})
+	}
 	authorization := access.Authorization{Source: roles, Capabilities: capabilities, Records: exportweb.ExportRecords{}, Now: time.Now}
 	return exportweb.RegisterExports(router, service, cookies, gateway, authorization)
 }

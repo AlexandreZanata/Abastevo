@@ -1,18 +1,12 @@
 package adapters
 
 import (
-	"archive/zip"
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/csv"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"io"
-	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	intelligence "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/intelligence"
@@ -193,23 +187,32 @@ func (f f6ExportFormat) Produce(ctx context.Context, in exportapp.ProduceInput, 
 			}
 			return err
 		}
+		if second := f.SecondPermission(); second != "" {
+			if err := f.requesters.CheckRequesterTx(ctx, tx, in.Scope, in.Requester, f.spec.kind, second); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.Exec(ctx, `SET TRANSACTION READ ONLY`); err != nil {
 			return err
 		}
-		var orgName, orgTZ string
-		var generatedAt time.Time
-		if err := tx.QueryRow(ctx, `SELECT transaction_timestamp(),COALESCE(display_name,''),COALESCE(time_zone,'America/Sao_Paulo') FROM organizations WHERE org_id=$1::uuid`, org).
-			Scan(&generatedAt, &orgName, &orgTZ); err != nil {
+		if _, err := tx.Exec(ctx, `SET LOCAL DateStyle='ISO,YMD'`); err != nil {
 			return err
 		}
 		switch f.spec.kind {
+		case FullOrganizationZIPKind:
+			return produceFullZIP(ctx, tx, sink, org, in.ExportID, in.Requester.MembershipID, in.AsOf)
 		case AccountingCompetenceCSVKind, AccountingCashCSVKind:
-			if err := produceAccountingCSV(ctx, tx, sink, org, orgTZ, accountingBasis(f.spec.kind), in.AsOf, params); err != nil {
+			basis := domain.ListBasis{ExportID: in.ExportID, OrganizationID: org, RequesterMembershipID: in.Requester.MembershipID, AsOf: in.AsOf, Filters: paramsRaw}
+			if err := produceAccountingCSV(ctx, tx, sink, &basis, accountingBasis(f.spec.kind), params); err != nil {
 				return err
 			}
-			return accompanyAccounting(sink, f.spec.kind, string(f.spec.permission), domain.ListBasis{ExportID: in.ExportID, OrganizationID: org, OrganizationName: orgName, OrganizationTimeZone: orgTZ,
-				RequesterMembershipID: in.Requester.MembershipID, AsOf: in.AsOf, GeneratedAt: generatedAt, Filters: paramsRaw})
+			return accompanyAccounting(sink, f.spec.kind, string(f.spec.permission), basis)
 		case TripLogbookPDFKind, FuelingStatementPDFKind, PeriodSummaryPDFKind:
+			var orgName, orgTZ string
+			if err := tx.QueryRow(ctx, `SELECT COALESCE(display_name,''),COALESCE(time_zone,'America/Sao_Paulo') FROM organizations WHERE org_id=$1::uuid`, org).
+				Scan(&orgName, &orgTZ); err != nil {
+				return err
+			}
 			at := in.AsOf
 			if f.spec.kind != PeriodSummaryPDFKind {
 				spec, e := parseSeries(params)
@@ -236,8 +239,6 @@ func (f f6ExportFormat) Produce(ctx context.Context, in exportapp.ProduceInput, 
 			}
 			document = newReport(f.spec.kind, orgName, orgTZ, in.ExportID, in.Requester.MembershipID, at)
 			return readReportPDF(ctx, tx, org, &document, params, series)
-		case FullOrganizationZIPKind:
-			return produceFullZIP(ctx, tx, sink, org, orgName, orgTZ, in.ExportID, in.Requester.MembershipID, in.AsOf, generatedAt)
 		default:
 			return domain.ErrInvalid
 		}
@@ -266,7 +267,66 @@ func csvLineBytes(cells []string) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-func produceAccountingCSV(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org, zone, basis string, asOf time.Time, params map[string]any) error {
+// FitsInline reads at most limit+1 qualifying rows without sorting them.
+// The estimate carries no content outside the scoped read transaction.
+func (f f6ExportFormat) FitsInline(ctx context.Context, in exportapp.ProduceInput, limit int64) (bool, error) {
+	basis := accountingBasis(f.spec.kind)
+	if basis == "" || f.pool == nil || f.requesters == nil || in.Scope.Validate() != nil || in.Requester.Validate() != nil || in.AsOf.IsZero() || limit < 1 || limit > exportapp.InlineCSVLimit {
+		return false, domain.ErrInvalid
+	}
+	raw, err := f.Canonical(in.Parameters)
+	if err != nil {
+		return false, err
+	}
+	var params map[string]any
+	if err := json.Unmarshal(raw, &params); err != nil {
+		return false, err
+	}
+	var fits bool
+	err = database.WithOrgTx(ctx, f.pool, in.Scope, func(tx pgx.Tx) error {
+		if err := f.requesters.CheckRequesterTx(ctx, tx, in.Scope, in.Requester, f.spec.kind, f.spec.permission); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `SET TRANSACTION READ ONLY`); err != nil {
+			return err
+		}
+		query, args, _ := accountingSource(in.Scope.OrgID().String(), basis, in.AsOf, params)
+		statement := "SELECT NOT EXISTS(SELECT 1 FROM organizations o CROSS JOIN LATERAL (" + query + ") eligible WHERE o.org_id=$1::uuid OFFSET $5::bigint LIMIT 1)"
+		return tx.QueryRow(ctx, statement, append(args, limit)...).Scan(&fits)
+	})
+	return fits, err
+}
+
+func accountingSource(org, basis string, asOf time.Time, params map[string]any) (string, []any, string) {
+	var order string
+	start, _ := params["period_start"].(string)
+	end, _ := params["period_end"].(string)
+	var query string
+	args := []any{org, start, end, asOf}
+	if basis == "COMPETENCE" {
+		// Stream the same reviewed costs used by the KPI and summary queries.
+		args = []any{org, asOf, start, end}
+		query = `SELECT id,origin_kind,category,asset_id,reporting_day,occurred_at,paid_centavos,company_centavos,review_state
+ FROM (` + intelligence.ReviewedCosts + `) costs WHERE review_state='APPROVED'
+ `
+		order = ` ORDER BY d.reporting_day COLLATE "C", d.occurred_at, d.id COLLATE "C", d.origin_kind COLLATE "C"`
+	} else {
+		query = `
+			SELECT id::text, origin_kind, kind, ''::text, reporting_day::text, paid_at, settled_centavos, settled_centavos, state
+			FROM (
+			  SELECT id, 'PAYABLE_STATEMENT' AS origin_kind, kind, (created_at AT TIME ZONE COALESCE(o.time_zone,'America/Sao_Paulo'))::date AS reporting_day,
+			         created_at AS paid_at, settled_centavos, state
+			  FROM org_payable_statements WHERE org_id=$1::uuid AND state='SETTLED' AND updated_at<=$4
+			) c
+			WHERE paid_at<=$4 AND (NULLIF($2,'')::date IS NULL OR reporting_day>=NULLIF($2,'')::date)
+			  AND (NULLIF($3,'')::date IS NULL OR reporting_day<=NULLIF($3,'')::date)
+			`
+		order = ` ORDER BY d.paid_at, d.id COLLATE "C"`
+	}
+	return query, args, order
+}
+
+func produceAccountingCSV(ctx context.Context, tx pgx.Tx, sink *domain.Sink, manifest *domain.ListBasis, basis string, params map[string]any) error {
 	if _, err := sink.Write([]byte(domain.ByteOrderMark)); err != nil {
 		return err
 	}
@@ -277,39 +337,30 @@ func produceAccountingCSV(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org
 	if _, err := sink.Write(hdr); err != nil {
 		return err
 	}
-	start, _ := params["period_start"].(string)
-	end, _ := params["period_end"].(string)
-	var query string
-	args := []any{org, start, end, asOf}
-	if basis == "COMPETENCE" {
-		// Stream the same reviewed costs used by the KPI and summary queries.
-		args = []any{org, asOf, start, end}
-		query = `SELECT id,origin_kind,category,asset_id,reporting_day,occurred_at,paid_centavos,company_centavos,review_state
- FROM (` + intelligence.ReviewedCosts + `) costs WHERE review_state='APPROVED'
- ORDER BY reporting_day,occurred_at,id`
-	} else {
-		query = `
-			SELECT id::text, origin_kind, kind, ''::text, reporting_day::text, paid_at, settled_centavos, settled_centavos, state
-			FROM (
-			  SELECT id, 'PAYABLE_STATEMENT' AS origin_kind, kind, (created_at AT TIME ZONE $5::text)::date AS reporting_day,
-			         created_at AS paid_at, settled_centavos, state
-			  FROM org_payable_statements WHERE org_id=$1::uuid AND state='SETTLED' AND updated_at<=$4
-			) c
-			WHERE paid_at<=$4 AND (NULLIF($2,'')::date IS NULL OR reporting_day>=NULLIF($2,'')::date)
-			  AND (NULLIF($3,'')::date IS NULL OR reporting_day<=NULLIF($3,'')::date)
-			ORDER BY paid_at ASC, id ASC`
-		args = append(args, zone)
-	}
+	// The lateral join binds the cash calendar and manifest to exactly the
+	// data snapshot, including a header for a period with no entries.
+	source, args, order := accountingSource(manifest.OrganizationID, basis, manifest.AsOf, params)
+	query := `SELECT statement_timestamp(),COALESCE(o.display_name,''),COALESCE(o.time_zone,'America/Sao_Paulo'),d.*
+ FROM organizations o LEFT JOIN LATERAL (` + source + `) d ON true WHERE o.org_id=$1::uuid` + order
 	rows, err := tx.Query(ctx, query, args...)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
-	for rows.Next() {
+	if !rows.Next() {
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		return exportapp.ErrUnavailable
+	}
+	if err := rows.Scan(&manifest.GeneratedAt, &manifest.OrganizationName, &manifest.OrganizationTimeZone, nil, nil, nil, nil, nil, nil, nil, nil, nil); err != nil {
+		return err
+	}
+	for rows.RawValues()[3] != nil {
 		var id, origin, cat, aid, rday, st string
 		var paid, comp int64
 		var at time.Time
-		if err := rows.Scan(&id, &origin, &cat, &aid, &rday, &at, &paid, &comp, &st); err != nil {
+		if err := rows.Scan(nil, nil, nil, &id, &origin, &cat, &aid, &rday, &at, &paid, &comp, &st); err != nil {
 			return err
 		}
 		line, err := csvLineBytes([]string{
@@ -322,6 +373,9 @@ func produceAccountingCSV(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org
 		}
 		if err := sink.Row(line); err != nil {
 			return err
+		}
+		if !rows.Next() {
+			break
 		}
 	}
 	return rows.Err()
@@ -364,119 +418,4 @@ func readReportPDF(ctx context.Context, tx pgx.Tx, org string, r *reportPDF, par
 		return domain.ErrInvalid
 	}
 	return nil
-}
-
-type zipSinkWriter struct{ sink *domain.Sink }
-
-func (w zipSinkWriter) Write(p []byte) (int, error) { return w.sink.Write(p) }
-
-// byteCount counts what is written to it.
-type byteCount int64
-
-func (c *byteCount) Write(p []byte) (int, error) { *c += byteCount(len(p)); return len(p), nil }
-
-// What each table of the complete package shows, stated in its manifest. The
-// first three tables keep no history to read an earlier state from.
-const (
-	currentTable = "Every record as stored at generated_at; earlier states are not kept."
-	auditTable   = "Every event recorded at or before as_of, oldest first."
-)
-
-// produceFullZIP streams each table into the package. A ceiling refuses the
-// whole package, so no table is ever shortened.
-// missingCategories are the kinds of record of the company that the package does
-// not hold yet (BR-RPT-012). A category leaves this list with its first file.
-var missingCategories = []string{"organization_structure", "employees", "memberships_and_roles", "assets", "meters_and_readings", "missions", "trips", "track_summaries",
-	"fuelings", "documents", "expenses", "payables_and_payments", "budgets", "maintenance_plans", "stock_movements", "price_comparisons", "notifications"}
-
-func produceFullZIP(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org, orgName, orgTZ, exportID, memberID string, asOf, generatedAt time.Time) error {
-	zw := zip.NewWriter(zipSinkWriter{sink: sink})
-	type entrySpec struct {
-		file, basis, query string
-		args               []any
-		cols               []string
-	}
-	entries := []entrySpec{
-		{file: "tanks.csv", basis: currentTable, query: `SELECT id::text, name, product, unit, quantity_milli::text, value_centavos::text, state FROM org_fuel_tanks WHERE org_id=$1::uuid ORDER BY name, id`, args: []any{org}, cols: []string{"id", "name", "product", "unit", "quantity_milli", "value_centavos", "state"}},
-		{file: "work_orders.csv", basis: currentTable, query: `SELECT id::text, number::text, asset_id::text, kind, state, COALESCE(paid_cents::text,'') FROM org_work_orders WHERE org_id=$1::uuid ORDER BY number, id`, args: []any{org}, cols: []string{"id", "number", "asset_id", "kind", "state", "paid_cents"}},
-		{file: "findings.csv", basis: currentTable, query: `SELECT id::text, finding_type, subject_key, severity, state, method_version FROM org_findings WHERE org_id=$1::uuid ORDER BY created_at, id`, args: []any{org}, cols: []string{"id", "finding_type", "subject_key", "severity", "state", "method_version"}},
-		{file: "audit_events.csv", basis: auditTable, query: `SELECT operation_id::text, action, actor_id::text, target_type, target_id::text, recorded_at::text FROM org_audit_events WHERE org_id=$1::uuid AND recorded_at<=$2 ORDER BY recorded_at, operation_id`, args: []any{org, asOf}, cols: []string{"operation_id", "action", "actor_id", "target_type", "target_id", "recorded_at"}},
-	}
-	type manifestFile struct {
-		Name         string `json:"name"`
-		Rows         int64  `json:"rows"`
-		Bytes        int64  `json:"bytes"`
-		SHA256       string `json:"sha256"`
-		ContentBasis string `json:"content_basis"`
-	}
-	mFiles := make([]manifestFile, 0, len(entries))
-	totalRows := int64(0)
-	for _, spec := range entries {
-		entry, err := zw.CreateHeader(&zip.FileHeader{Name: spec.file, Method: zip.Deflate, Modified: asOf.UTC()})
-		if err != nil {
-			return err
-		}
-		digest, size := sha256.New(), byteCount(0)
-		out := io.MultiWriter(entry, digest, &size)
-		if _, err := io.WriteString(out, domain.ByteOrderMark); err != nil {
-			return err
-		}
-		table := csv.NewWriter(out)
-		if err := table.Write(spec.cols); err != nil {
-			return err
-		}
-		rows, err := tx.Query(ctx, spec.query, spec.args...)
-		if err != nil {
-			return err
-		}
-		rowCount := int64(0)
-		cells, targets := make([]string, len(spec.cols)), make([]any, len(spec.cols))
-		for i := range cells {
-			targets[i] = &cells[i]
-		}
-		if _, err := pgx.ForEachRow(rows, targets, func() error {
-			for i := range cells {
-				cells[i] = domain.InertText(cells[i])
-			}
-			rowCount++
-			if err := sink.CountRow(); err != nil {
-				return err
-			}
-			return table.Write(cells)
-		}); err != nil {
-			return err
-		}
-		table.Flush()
-		if err := table.Error(); err != nil {
-			return err
-		}
-		totalRows += rowCount
-		mFiles = append(mFiles, manifestFile{Name: spec.file, Rows: rowCount, Bytes: int64(size), SHA256: hex.EncodeToString(digest.Sum(nil)), ContentBasis: spec.basis})
-	}
-	slices.SortFunc(mFiles, func(a, b manifestFile) int { return strings.Compare(a.Name, b.Name) })
-	manifestRaw, _ := json.MarshalIndent(map[string]any{
-		"schema":                  "orgexport.full_zip.v1",
-		"kind":                    FullOrganizationZIPKind,
-		"export_id":               exportID,
-		"organization_id":         org,
-		"organization_name":       orgName,
-		"organization_time_zone":  orgTZ,
-		"requester_membership_id": memberID,
-		"filters":                 map[string]any{},
-		"review_basis":            "INCLUDES_PENDING",
-		"review_basis_label":      "inclui pendentes",
-		"as_of":                   asOf.UTC().Format(time.RFC3339Nano),
-		"generated_at":            generatedAt.UTC().Format(time.RFC3339Nano),
-		"row_count":               totalRows,
-		"files":                   mFiles,
-		"missing_categories":      missingCategories,
-	}, "", "  ")
-	mw, err := zw.CreateHeader(&zip.FileHeader{Name: domain.ListManifestName, Method: zip.Deflate, Modified: asOf.UTC()})
-	if err != nil {
-		return err
-	}
-	if _, err := mw.Write(manifestRaw); err != nil {
-		return err
-	}
-	return zw.Close()
 }

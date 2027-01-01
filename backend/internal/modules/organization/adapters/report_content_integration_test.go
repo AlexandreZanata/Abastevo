@@ -192,6 +192,9 @@ func checkStatementDay(t *testing.T, fx legalFixtureState, asset, day string, pr
 // BR-RPT-012, B-BR-EMP-585: the complete package holds every audit event up to
 // its instant, and its manifest says what each table shows.
 func TestCompletePackageHoldsEveryAuditEventUpToItsInstant(t *testing.T) {
+	// A package spans multiple modules. Use the same reviewed login as
+	// the real export worker, with no supplemental permissions.
+	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
 	fx := legalFixture(t)
 	role := pgx.Identifier{fx.f.RuntimeRole}.Sanitize()
 	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT ON org_fuel_tanks,org_work_orders,org_findings TO "+role); err != nil {
@@ -252,7 +255,7 @@ func TestCompletePackageHoldsEveryAuditEventUpToItsInstant(t *testing.T) {
 			ContentBasis string `json:"content_basis"`
 		}
 	}
-	if err := json.Unmarshal(contents[exports.ListManifestName], &manifest); err != nil || len(manifest.Files) != 4 {
+	if err := json.Unmarshal(contents[exports.ListManifestName], &manifest); err != nil || len(manifest.Files) != 38 {
 		t.Fatal("manifest", err, len(manifest.Files))
 	}
 	for _, listed := range manifest.Files {

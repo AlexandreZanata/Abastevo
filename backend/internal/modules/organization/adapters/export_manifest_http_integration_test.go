@@ -19,8 +19,12 @@ import (
 func (x payableState) exported(t *testing.T, kind string, parameters map[string]any) (map[string]any, []byte) {
 	t.Helper()
 	request := x.ask(t, x.owner, "/reports/exports/request", advanceCommand(t, 0, map[string]any{"kind": kind, "parameters": parameters}), 202, "")["export"].(map[string]any)
-	if request["manifest"] != nil {
-		t.Fatal("a queued export states a basis", request)
+	if strings.HasPrefix(kind, "fin.accounting_") {
+		if request["state"] != "READY" || request["manifest"] == nil {
+			t.Fatal("small CSV did not return a ready job with its manifest", request["state"])
+		}
+	} else if request["manifest"] != nil || request["state"] != "QUEUED" {
+		t.Fatal("an asynchronous export did not start queued without a manifest", request["state"])
 	}
 	if found, err := x.amends.dispatcher.RunOnce(t.Context()); err != nil || !found {
 		t.Fatal("export worker", found, err)
@@ -114,11 +118,18 @@ func TestAccountingFileComesWithItsManifest(t *testing.T) {
 	if inside["organization_time_zone"] != zone || inside["review_basis_label"] != "inclui pendentes" || inside["filters"] == nil {
 		t.Fatal("the basis of the package", inside)
 	}
-	// BR-RPT-012: until the package is complete, it says what it does not hold.
-	missing, _ := inside["missing_categories"].([]any)
-	for _, category := range []string{"employees", "assets", "trips", "fuelings", "documents", "expenses"} {
-		if !slices.Contains(missing, any(category)) {
-			t.Fatal("the package does not declare the missing category", category, missing)
+	// BR-RPT-012: the package names every category and has no missing one.
+	missing, ok := inside["missing_categories"].([]any)
+	if !ok || len(missing) != 0 {
+		t.Fatal("missing categories", missing)
+	}
+	var categories []string
+	for _, item := range inside["files"].([]any) {
+		categories = append(categories, item.(map[string]any)["category"].(string))
+	}
+	for _, category := range strings.Fields("organization_structure employees memberships_and_roles assets meters_and_readings missions trips track_summaries fuelings documents expenses payables_and_payments budgets maintenance_plans stock_movements price_comparisons notifications tanks work_orders findings audit_events") {
+		if !slices.Contains(categories, category) {
+			t.Fatal("absent category", category)
 		}
 	}
 }

@@ -108,6 +108,9 @@ func verifyReportPublication(t *testing.T, router http.Handler, serial string, r
 }
 
 func TestManagementF6EndToEndFlow(t *testing.T) {
+	// A package spans multiple modules. Use the same reviewed login as
+	// the real export worker, with no supplemental permissions.
+	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
 	fx := devicesFixture(t)
 	grantEmployeeTables(t, fx.legalFixtureState)
 	_ = attachmentStore(t, fx.legalFixtureState)
