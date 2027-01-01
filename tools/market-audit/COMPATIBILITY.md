@@ -35,7 +35,7 @@ one() { python3 audit.py matrix --reader "$reader" --output "$work/reports/$1" -
 | A past month left the catalog | refused, `missing-link` | `one past-month-unlisted` |
 | The catalogs go back | refused, `regression` | `one month-going-back` |
 | No new month for three months | refused, `stale` | `one catalog-old` |
-| A catalog entry without an address | crashes without a receipt | `one malformed-listing-traceback` |
+| A catalog entry without an address | refused, `contract-changed` | `one malformed-listing-traceback` |
 
 Evidence to accept: both catalogs name the same closed month, each file has an
 official address with that month in its name, and `verify` passes. Waiting is
@@ -79,7 +79,7 @@ before the change in the reader.
 | Title with two months, or of a partial table | refused, `unexpected_title` | `one title-two-periods`, `one title-other-scope` |
 | No percentage table | accepted, the audit stays incomplete | `one percentages-absent` |
 | HTML with status 200 | stored, then refused by the reader | `one html-with-status-200`, `one archive-html` |
-| The connection closes in the middle of a file | reported as drift, no new attempt | `one short-body-without-retry` |
+| The connection closes in the middle of a file | asked for again. `unreachable` after three attempts | `one short-body-without-retry`, `one length-differs` |
 
 Evidence to accept a new layout: the official file and its digest, a synthetic
 case that fails before the change and passes after it, the same output digests
@@ -127,7 +127,7 @@ not have the new municipality. Counts are never moved by similarity of names.
 | January 2027 edition, with months of two calendar years | accepted | `one new-year` |
 | January is the only month on the 2027 page | accepted | `one year-page-first-month` |
 | December is complete and the 2027 page does not exist | accepted | `one year-page-absent` |
-| December is complete and the 2027 page exists without a month | refused from February on. `--month 2026-12` still works | `one year-page-empty` |
+| December is complete and the 2027 page exists without a month | accepted. A page with files and no known month is refused, `contract-changed` | `one year-page-empty` |
 | The tab or the address keeps the year before | tab ignored, address to review | `one tab-other-month`, `one new-year-old-address` |
 
 The annual base of January 2027 is January 2026. No type changes its definition

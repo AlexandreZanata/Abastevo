@@ -12,6 +12,7 @@ import sys
 import zipfile
 from functools import cache
 from pathlib import Path
+from unittest.mock import patch
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -105,6 +106,17 @@ def importer(name):
 @cache
 def catalog():
     return json.loads(IBGE.read_text(encoding="utf-8"))
+
+
+def assembled(fleet, models, reviewed):
+    """An edition of the importer, for a country that has only these places.
+
+    The importer asks for the whole IBGE table and these samples are small. The
+    case `manual-path-without-coverage` keeps the real table.
+    """
+    table = {c: catalog()[c] for c in fleet["places"] if c in catalog()}
+    with patch.object(importer("geography"), "CITIES", table):
+        return importer("release").assemble(fleet, models, reviewed)
 
 
 @cache
@@ -417,10 +429,9 @@ class Corpus:
             "sources": self.sources(folder),
         }
 
-    def edition(self, folder, *, reviewed="2026-12-30", mutate=None):
-        """Assemble and publish through the importer's Python reference path."""
+    def parts(self):
+        """The fleet and the rankings, from the importer's Python reference path."""
         fleet, models = importer("fleet"), importer("models")
-        release = importer("release")
         months = window(self.month)
         records = {(s["month"], s["kind"]): s for s in self.sources()}
         history, pairs, sources = [], {}, []
@@ -475,7 +486,7 @@ class Corpus:
                 | {"rows": models.crosscheck(control, ranks, residuals)},
             }
         )
-        data, manifest = release.assemble(
+        return (
             {
                 "month": self.month,
                 "months": months,
@@ -483,11 +494,14 @@ class Corpus:
                 "sources": sources,
             },
             {"month": self.month, "places": ranks, "source": source},
-            reviewed,
         )
+
+    def edition(self, folder, *, reviewed="2026-12-30", mutate=None):
+        """Assemble and publish through the importer."""
+        data, manifest = assembled(*self.parts(), reviewed)
         if mutate:
             mutate(data["places"], manifest)
-        release.publish(Path(folder), data, manifest)
+        importer("release").publish(Path(folder), data, manifest)
         return Path(folder)
 
 

@@ -156,6 +156,9 @@ class AcquisitionTests(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 models.resources(data)
+        for bad in (None, 7, {}, []):
+            with self.assertRaises(TypeError):
+                models.resources(catalog([resource | {"url": bad}]))
 
     def test_offline_repeat_is_verified_and_network_failure_preserves_cache(self):
         with TemporaryDirectory() as tmp:

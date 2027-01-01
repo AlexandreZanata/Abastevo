@@ -174,6 +174,24 @@ class Matrix(Case):
                 self.assertEqual(self.report()["subject"], {"groups": [group]})
                 self.assertEqual(list(self.result()), [name])
 
+    def test_a_known_defect_of_the_admission_is_reported(self):
+        args = ("matrix", "--reader", READER, "--output", self.out, "--case", "late")
+        for now, note in (("accepted", "another behaviour"), ("stale", "reproduced")):
+            late = cases.Defect(
+                *("late", "x", admission.dated(admission.date(2027, 1, 4))),
+                now=now,
+                wanted="regression",
+                rule="",
+                impact="",
+                priority="P3",
+                fix="sources.py, `select`: none.",
+            )
+            with unittest.mock.patch.object(admission, "DEFECTS", (late,)):
+                self.assertEqual(self.call(*args), 1, self.stderr)
+            (row,) = self.rows()
+            self.assertEqual((row["class"], row["type"]), ("known-defect", "late"))
+            self.assertTrue(row["note"].startswith(note), row["note"])
+
     def test_an_unknown_case_is_an_operational_error(self):
         code = self.call(
             *("matrix", "--reader", READER, "--output", self.out, "--case", "none")

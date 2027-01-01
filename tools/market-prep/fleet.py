@@ -11,6 +11,7 @@ from collections import Counter
 from datetime import date, datetime, timezone
 from functools import lru_cache
 from html.parser import HTMLParser
+from http.client import HTTPException
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
@@ -258,10 +259,15 @@ def official(url):
     return url
 
 
+class Unpublished(ValueError):
+    """An annual page that exists and has no file yet."""
+
+
 class AnnualCatalog(HTMLParser):
     def __init__(self):
         super().__init__()
         self.resources = {}
+        self.files = False
         self.month = None
         self.text = []
         self.href = None
@@ -270,6 +276,7 @@ class AnnualCatalog(HTMLParser):
         if tag in ("p", "a"):
             self.text = []
             self.href = dict(attrs).get("href")
+            self.files |= ".xlsx" in (self.href or "").lower()
 
     def handle_data(self, data):
         self.text.append(data)
@@ -298,6 +305,8 @@ def discover(html):
     parser.feed(html)
     parser.close()
     if not parser.resources:
+        if not parser.files:
+            raise Unpublished("no file in this annual page")
         raise ValueError("no Senatran fleet links found")
     return parser.resources
 
@@ -307,16 +316,28 @@ class OfficialRedirect(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, official(newurl))
 
 
+def whole(response, received, listed=None):
+    """A body shorter than announced is a cut connection, not another file."""
+    announced = response.headers.get("Content-Length")
+    # A chunked body says where it ends and http.client raises when it is cut.
+    if not announced and not response.headers.get("Transfer-Encoding"):
+        announced = listed
+    if announced and received < int(announced):
+        raise ConnectionError("the connection closed in the middle of a body")
+
+
 def fetch(url, limit=4 << 20):
     client = build_opener(OfficialRedirect())
     for attempt in range(3):
         try:
             with client.open(official(url), timeout=30) as source:
                 raw = source.read(limit + 1)
+                if len(raw) <= limit:
+                    whole(source, len(raw))
                 if len(raw) > limit or not raw:
                     raise ValueError("unexpected download size")
                 return raw
-        except OSError:
+        except (OSError, HTTPException):
             if attempt == 2:
                 raise
             time.sleep(1 + attempt)

@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from market_audit.cases import HTML, MONTH, Case, Defect
+from market_audit.cases import HTML, MONTH, Case
 from market_audit.report import Problem
 from market_audit.synthetic import MONTHS as PERIODS
 from market_audit.synthetic import Corpus, address, importer, shift, window
@@ -181,8 +181,7 @@ def another_edition():
     update, release = importer("update"), importer("release")
     with tempfile.TemporaryDirectory(prefix="market-admission-") as name:
         folder = Path(name)
-        corpus = Corpus()
-        corpus.edition(folder / "current")
+        Corpus().edition(folder / "current")
         serving = release.read(folder / "current")
         meta = serving["metadata"]
         inputs = {"month": meta["month"], "sources": meta["sources"]}
@@ -203,21 +202,15 @@ def another_edition():
             patch.object(update.sources, "collect", lambda *_, **__: inputs),
             patch.object(update, "native", lambda *_: ({}, {})),
             patch.object(update.release, "assemble", lambda *_: (serving, meta)),
-            patch.object(update.geography, "CITIES", corpus.world.codes),
         ):
             update.run(args, health, TODAY)
-        serving_sha = json.loads((args.current / "manifest.json").read_bytes())
-        if health["changed"] or health["sha256"] == serving_sha["sha256"]:
-            raise update.sources.Failure("different-edition")
-        return f"{health['status']}, changed {health['changed']}, another digest"
+        return f"{health['status']}, changed {health['changed']}"
 
 
 def incomplete_edition():
     """The manual path. The sample has 29 of the 5,571 municipalities."""
-    release = importer("release")
-    with tempfile.TemporaryDirectory(prefix="market-admission-") as folder:
-        Corpus().edition(Path(folder))
-        return f"{release.read(Path(folder))['metadata']['areas']} areas"
+    _, manifest = importer("release").assemble(*Corpus().parts(), "2026-12-30")
+    return f"{manifest['areas']} areas"
 
 
 def redirected():
@@ -236,12 +229,11 @@ def outcome(case):
     sources = importer("sources")
     try:
         return "accepted", case.make()
-    except Problem:
-        return "network", "a socket was requested"
-    except sources.SOURCE_ERRORS as exc:
-        return str(sources.failure(exc)), ""
-    except (ArithmeticError, AssertionError, AttributeError, RecursionError) as exc:
-        return "traceback", type(exc).__name__
+    except Exception as exc:  # noqa: BLE001 - the importer has a reason for any error
+        issue = sources.failure(exc)
+        if isinstance(issue.__cause__, Problem):
+            return "network", "a socket was requested"
+        return str(issue), ""
 
 
 BYTES = b"PK first"
@@ -311,6 +303,14 @@ ADMISSION = (
         finds="2026-12 with 28 files",
     ),
     Case(
+        "year-page-empty",
+        "supported",
+        "December is complete and the page of the new year has no month yet",
+        new_year(lambda: b"<html><body><p>Em breve</p></body></html>"),
+        "accepted",
+        finds="2026-12 with 28 files",
+    ),
+    Case(
         "year-page-first-month",
         "supported",
         "January is the only month on the page of the new year",
@@ -343,11 +343,19 @@ ADMISSION = (
         finds="downloaded, changed, 2 kept, 2 requests",
     ),
     Case(
+        "short-body-without-retry",
+        "supported",
+        "The connection closes in the middle of a file, once",
+        acquired([lambda: Reply(BYTES, length=99), lambda: Reply(BYTES)], known=False),
+        "accepted",
+        finds="downloaded, new, 1 kept, 2 requests",
+    ),
+    Case(
         "length-differs",
         "reject",
-        "Body shorter than Content-Length",
+        "Body shorter than Content-Length in the three attempts",
         acquired([lambda: Reply(BYTES, length=99)] * 3, known=False),
-        "invalid-length|unreachable",
+        "unreachable",
     ),
     Case(
         "offline-incomplete-cache",
@@ -371,65 +379,30 @@ ADMISSION = (
         redirected,
         "contract-changed",
     ),
-)
-
-
-# Known defects of this layer. `cases.DEFECTS` lists those of the reader.
-
-DEFECTS = (
-    Defect(
-        "year-page-empty",
-        "December is complete and the page of the new year has no month yet",
-        new_year(lambda: b"<html><body><p>Em breve</p></body></html>"),
-        now="contract-changed",
-        wanted="accepted",
-        rule="docs/product/market-health.md, year boundary",
-        impact="December waits for January, or for the operator's --month.",
-        priority="P3",
-        fix="sources.py, `listings`: read a page without any month section as an absent page while the older page is complete.",
-    ),
-    Defect(
-        "short-body-without-retry",
-        "The connection closes in the middle of a file",
-        acquired([lambda: Reply(BYTES, length=99), lambda: Reply(BYTES)], known=False),
-        now="invalid-length",
-        wanted="accepted",
-        rule="docs/product/market-health.md, exit 3 for a transport failure",
-        impact="A dropped download opens a drift issue instead of a new attempt.",
-        priority="P2",
-        fix="sources.py, `transfer`: raise a transport failure for a body shorter than Content-Length, inside the loop of three attempts.",
-    ),
-    Defect(
+    Case(
         "malformed-listing-traceback",
+        "reject",
         "One catalog entry has a null address",
         broken_listing,
-        now="traceback",
-        wanted="contract-changed",
-        rule="docs/product/market-health.md, exit 1 with a health report",
-        impact="No new receipt. The one of the day before still says prepared.",
-        priority="P2",
-        fix="models.py, `discover`: check the type of each field, or add AttributeError to SOURCE_ERRORS, so that a health report is always written.",
+        "contract-changed",
     ),
-    Defect(
+    Case(
         "forced-run-hides-a-difference",
+        "reject",
         "The same sources give an edition that is not the one being served",
         another_edition,
-        now="accepted",
-        wanted="different-edition",
-        rule="docs/product/market-health.md, daily native validation",
-        impact="The daily check says changed false when reader and service disagree.",
-        priority="P2",
-        fix="update.py, `run`: with the same month and sources, compare the new digest with the serving one and fail when they differ.",
+        "different-edition",
     ),
-    Defect(
+    Case(
         "manual-path-without-coverage",
-        "The manual release accepts an edition without most municipalities",
+        "reject",
+        "The manual release of an edition without most municipalities",
         incomplete_edition,
-        now="accepted",
-        wanted="contract-changed",
-        rule="docs/product/market-health.md, loss of geography",
-        impact="Only the scheduled path compares the places with the IBGE table.",
-        priority="P2",
-        fix="release.py, `assemble`: require the IBGE codes, the UFs and BR, as update.py does before it publishes.",
+        "incomplete-output",
     ),
 )
+
+
+# Known defects of this layer, as `cases.Defect`. `cases.DEFECTS` has those of the
+# reader.
+DEFECTS = ()
