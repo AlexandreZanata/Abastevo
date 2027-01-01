@@ -9962,6 +9962,7 @@ operator path; it does not enable anything by itself.
   (`ORG_SUSPENDED_GRACE`), after the plan lost the capability
   (`PLAN_CHANGED`), after the author's rights changed
   (`PERMISSION_CHANGED`), declared at or after the asset's disposal
+  or, for a fueling, during a maintenance hold of the asset
   (`ASSET_UNAVAILABLE`), and naming a trip that is not stored
   (`ORPHAN_REFERENCE`). A held cost has no reading, expense, budget use or
   review entry, and it reserves its identity.
