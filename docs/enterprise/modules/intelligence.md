@@ -474,6 +474,16 @@ Synthetic data. Two vehicles of one unit, both fuelled with diesel S10, October:
 
 Methodology `price-comparison-v1`. A comparison is made per reference source; the four sources of BR-SRC-001 are never merged, averaged or used as a fallback for one another inside one analysis.
 
+The dashboard reads stored comparisons for the configured source (default
+`OFFICIAL`) and the approved revision, using the reporting day and unit of
+the expense and the selected asset. When multiple active records exist, the
+latest one wins, breaking ties by ID. Each fueling contributes once. The
+positive and negative sums and the share compared cover the entire selection.
+Only readers with `fuel.fueling.read` can receive examples, capped at 50 and
+further limited to fit the 64 KiB response budget. The reference capture and
+comparison writer remain pending. Without a stored comparison the dashboard
+reports `NO_REFERENCE` and does not infer a price from the amount paid.
+
 | Criterion | Rule | When it is not met |
 |---|---|---|
 | Fuel product | Same product code; different grades are different products | No candidate: `NO_REFERENCE` |

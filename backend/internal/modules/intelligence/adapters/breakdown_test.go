@@ -115,3 +115,29 @@ func TestLargestOverviewFitsThePanel(t *testing.T) {
 		}
 	}
 }
+
+// IND-016 must leave room for the signed parts and preserve the population
+// even if the tab cannot receive all fifty examples with the other figures.
+func TestPriceExamplesFitWithAllFigures(t *testing.T) {
+	for _, compare := range []bool{true, false} {
+		overview := largestOverview(strings.Repeat("&", 80), strings.Repeat("&", 20), compare)
+		price := app.KPIValueView{IndicatorID: "IND-016", NamePT: "Diferença em relação à referência (1234 de 2345 comparados)", Status: "COMPUTED", ReferenceSource: "COMMUNITY", DisplayValue: "-1", PositiveCentavos: "999999999999999", NegativeCentavos: "-1000000000000000", ApprovedCount: 1234, ExcludedCount: 1111}
+		overview.Values = append(overview.Values, price)
+		for i := range 50 {
+			id := fmt.Sprintf("00000000-0000-4000-8000-%012d", i)
+			overview.PriceComparisons = append(overview.PriceComparisons, app.PriceComparisonView{ID: id, FuelingID: id, ReferenceSource: "COMMUNITY", MethodologyVersion: "price-comparison-v1", Status: "COMPUTED", Product: "GASOLINE_PREMIUM_GRADE", PriceCondition: "STANDARD", DisplayNote: "Diferença em relação à referência para revisão operacional"})
+		}
+		got, err := fitPriceExamples(overview)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := json.Marshal(map[string]any{"overview": got, "data_mode": "SYNTHETIC"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		last := got.Values[len(got.Values)-1]
+		if len(body) > panelLimit || last.ApprovedCount != 1234 || last.ExcludedCount != 1111 || last.NegativeCentavos != price.NegativeCentavos || last.PositiveCentavos != price.PositiveCentavos {
+			t.Fatalf("comparison %t: %d bytes, %d examples, value %+v", compare, len(body), len(got.PriceComparisons), last)
+		}
+	}
+}

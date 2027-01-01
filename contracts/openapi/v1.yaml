@@ -41453,6 +41453,11 @@ paths:
             with kind, severity, returned, count and oldest_seconds; oldest_seconds; left_out and
             left_out_count, the assets that a cost per km or hour does not cover with their reason;
             and changes, the change of each indicator against the previous period.
+            IND-016 uses the configured reference_source for approved fuelings in scope.
+            Computed amounts include positive_centavos and negative_centavos as signed
+            decimal integer strings. Only members with fuel.fueling.read see comparison
+            examples. current_comparison identifies the record selected per fueling.
+            Examples are bounded independently of the totals.
           headers:
             Cache-Control:
               $ref: '#/components/headers/EnterpriseNoStore'
@@ -75913,6 +75918,25 @@ components:
           maxItems: 100
           items:
             $ref: '#/components/schemas/EnterpriseFuelingReviewItem'
+        trip_purchases:
+          description: >-
+            Only on the first history page for a trip. Approved purchases in the
+            reviewer's scope across all pages, grouped by product and unit.
+            Quantity is in thousandths. Purchases never measure trip consumption.
+          type: array
+          maxItems: 9
+          items:
+            type: object
+            additionalProperties: false
+            required: [product, unit, quantity, paid_centavos, count]
+            properties:
+              product:
+                type: string
+                enum: [ETHANOL, GASOLINE_REGULAR, GASOLINE_ADDITIVED, GASOLINE_PREMIUM_GRADE, DIESEL_S10, DIESEL_S500, CNG, ELECTRICITY, ARLA_32]
+              unit: {type: string, enum: [L, M3, KWH]}
+              quantity: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
+              paid_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,18})$'}
+              count: {type: integer, format: int64, minimum: 1}
         next_cursor:
           type: string
           maxLength: 2048

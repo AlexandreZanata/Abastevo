@@ -1,7 +1,7 @@
 import { ApiError, type CompanyTransport } from './api.js';
 import { expenseRow } from './expensereviews.js';
 import { FleetApi } from './fleet.js';
-import { fuelRow } from './fuelreviews.js';
+import { fuelRow, tripPurchases } from './fuelreviews.js';
 import { formatMeter, KINDS } from './meters.js';
 import { isDataMode, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
@@ -109,7 +109,7 @@ export function turnarounds(items: Trip[], minutes: number) {
   return hits;
 }
 
-type Costs<T> = { state: 'denied' | 'failed' } | { state: 'ready'; items: T[]; more: boolean };
+type Costs<T> = { state: 'denied' | 'failed' } | { state: 'ready'; items: T[]; more: boolean; purchases?: ReturnType<typeof tripPurchases> };
 export interface Filter { operation: string; review: string; from: string; to: string; search: string }
 export const EVERY: Filter = { operation: '', review: '', from: '', to: '', search: '' };
 interface State {
@@ -156,7 +156,9 @@ export class TripList extends CompanyPanel<State> {
       check(isDataMode(raw.data_mode) && Array.isArray(raw.items) && raw.items.length <= 20 && label(raw.next_cursor, 8192));
       const items = raw.items.map(v => parse(v));
       check(new Set(items.map(v => v.id)).size === items.length);
-      return { state: 'ready', items, more: raw.next_cursor !== '' };
+      const purchases = permission === 'fuel.fueling.review' && raw.trip_purchases !== undefined
+        ? tripPurchases(raw.trip_purchases) : undefined;
+      return { state: 'ready', items, more: raw.next_cursor !== '', ...(purchases && { purchases }) };
     } catch (e) {
       if (e instanceof ApiError && (e.kind === 'fresh' || e.kind === 'unauthenticated')) throw e;
       return { state: 'failed' };

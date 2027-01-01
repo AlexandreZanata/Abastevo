@@ -36,6 +36,21 @@ type Values = ReturnType<typeof values>;
 function equal(a: Values, b: Values) {
   return a.version === b.version && a.quantity === b.quantity && a.paid === b.paid && a.fill === b.fill && a.document === b.document;
 }
+// BR-FUEL-038. Totals are server aggregates over all authorized pages.
+// A single fueling has smaller limits than a sum for the whole trip.
+export function tripPurchases(raw: unknown) {
+  check(Array.isArray(raw) && raw.length <= Object.keys(UNITS).length);
+  const groups = raw.map(value => {
+    const v = record(value);
+    check(known(UNITS, v.product) && UNITS[v.product] === v.unit && positive(v.count) &&
+      typeof v.quantity === 'string' && /^[1-9]\d{0,18}$/.test(v.quantity) &&
+      typeof v.paid_centavos === 'string' && /^(0|[1-9]\d{0,18})$/.test(v.paid_centavos));
+    return { product: v.product, unit: UNITS[v.product], quantity: v.quantity, paid_centavos: v.paid_centavos, count: v.count };
+  });
+  check(new Set(groups.map(v => v.product)).size === groups.length);
+  return groups;
+}
+
 export function fuelRow(raw: unknown) {
   const v = record(raw);
   check(isUuid(v.fueling_id) && isUuid(v.asset_id) && (v.reporting_day === '' || day(v.reporting_day)) && known(UNITS, v.product) &&

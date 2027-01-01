@@ -57,6 +57,13 @@ export function kpiLine(k: KpiValueItem): string {
   const parts = [k.status === 'COMPUTED'
     ? `${name}: ${kpiValue(k.displayValue, k.unit)}${k.sampleSmall ? ' (amostra pequena)' : ''}`
     : `${name}: sem dados suficientes — ${INSUFFICIENCY[k.insufficiencyReason] ?? 'dados insuficientes no período'}`];
+  if (k.reference) {
+    const labels: Record<string, string> = { OFFICIAL: 'oficial', COMMUNITY: 'comunitária', ANNOUNCED: 'anunciada', NEGOTIATED: 'negociada' };
+    parts.push('Referência ' + labels[k.reference.source]);
+    if (k.reference.positive !== undefined && k.reference.negative !== undefined) {
+      parts.push('Acima ' + money(k.reference.positive), 'Abaixo ' + money(k.reference.negative));
+    }
+  }
   if (k.pendingCentavos !== undefined) {
     parts.push(k.approvedCount + (k.approvedCount === 1 ? ' aprovado' : ' aprovados'));
     parts.push(k.pendingCount + (k.pendingCount === 1 ? ' pendente ' : ' pendentes ') + '(' + money(k.pendingCentavos) + ')');

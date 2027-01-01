@@ -326,6 +326,9 @@ type ReviewWorkOrderInput struct {
 }
 
 type KPIValueView struct {
+	ReferenceSource     string `json:"reference_source,omitempty"`
+	PositiveCentavos    string `json:"positive_centavos,omitempty"`
+	NegativeCentavos    string `json:"negative_centavos,omitempty"`
 	IndicatorID         string `json:"indicator_id"`
 	NamePT              string `json:"name_pt"`
 	Status              string `json:"status"`
@@ -418,6 +421,7 @@ type KPIBasisView struct {
 }
 
 type PriceComparisonView struct {
+	CurrentComparison      bool   `json:"current_comparison"`
 	ID                     string `json:"id"`
 	FuelingID              string `json:"fueling_id"`
 	ReferenceSource        string `json:"reference_source"`

@@ -219,7 +219,8 @@ func (q *Queries) FuelingReviewPeople(ctx context.Context, arg FuelingReviewPeop
 }
 
 const fuelingReviewQueue = `-- name: FuelingReviewQueue :many
-SELECT f.id::text AS fueling_id,f.asset_id::text AS asset_id,f.product,f.unit,COALESCE(r.corrected_quantity,f.quantity)::bigint AS quantity,
+WITH visible AS NOT MATERIALIZED (
+SELECT f.id AS fueling_id,f.asset_id::text AS asset_id,f.product,f.unit,COALESCE(r.corrected_quantity,f.quantity)::bigint AS quantity,
        COALESCE(r.corrected_paid_centavos,f.paid_centavos)::bigint AS paid_centavos,
        COALESCE(e.reporting_day::text,'')::text AS reporting_day,r.sequence,r.state,p.waits::boolean AS amendment_pending
 FROM org_fuelings f
@@ -233,28 +234,41 @@ CROSS JOIN LATERAL (
       AND NOT EXISTS(SELECT 1 FROM org_fueling_amendment_ends n WHERE (n.org_id,n.amendment_id)=(a.org_id,a.id))) AS waits
 ) p
 LEFT JOIN org_expenses e ON (e.org_id,e.fueling_id)=(f.org_id,f.id)
-WHERE f.org_id=$1::text::uuid
-  AND ($2::text='' OR f.id>NULLIF($2::text,'')::uuid)
-  AND ($3::boolean OR r.state IN ('SUBMITTED','IN_REVIEW') OR p.waits)
-  AND ($4::text='' OR f.operation_id=ANY(ARRAY(SELECT l.operation_id FROM org_trip_cost_links l
-       WHERE l.org_id=$1::text::uuid AND l.trip_id=NULLIF($4::text,'')::uuid)))
-  AND ($5::boolean OR f.unit_id=ANY($6::text[]::uuid[]) OR f.cost_centre_id=ANY($7::text[]::uuid[])
-  OR f.asset_id=ANY($8::text[]::uuid[]) OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=f.org_id AND l.team_id=ANY($9::text[]::uuid[]) AND l.employee_id IN(f.author_employee_id,f.responsible_employee_id)
+WHERE f.org_id=$5::text::uuid
+  AND ($3::text='' OR f.id>NULLIF($3::text,'')::uuid)
+  AND ($2::boolean OR r.state IN ('SUBMITTED','IN_REVIEW') OR p.waits)
+  AND ($1::text='' OR f.operation_id=ANY(ARRAY(SELECT l.operation_id FROM org_trip_cost_links l
+       WHERE l.org_id=$5::text::uuid AND l.trip_id=NULLIF($1::text,'')::uuid)))
+  AND ($6::boolean OR f.unit_id=ANY($7::text[]::uuid[]) OR f.cost_centre_id=ANY($8::text[]::uuid[])
+  OR f.asset_id=ANY($9::text[]::uuid[]) OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=f.org_id AND l.team_id=ANY($10::text[]::uuid[]) AND l.employee_id IN(f.author_employee_id,f.responsible_employee_id)
    AND l.started_at<=f.received_at AND(l.ended_at IS NULL OR l.ended_at>f.received_at)))
-ORDER BY f.id LIMIT $10::int
+), purchases AS (
+ SELECT product,unit,sum(quantity)::text AS quantity,sum(paid_centavos)::text AS paid_centavos,count(*) AS count
+ FROM visible
+ WHERE $1::text<>'' AND $2::boolean
+   AND $3::text='' AND state='APPROVED'
+ GROUP BY product,unit
+)
+SELECT v.fueling_id::text AS fueling_id,v.asset_id,v.product,v.unit,v.quantity,v.paid_centavos,
+       v.reporting_day,v.sequence,v.state,v.amendment_pending,
+       CASE WHEN $1::text<>'' AND $2::boolean AND $3::text=''
+            THEN COALESCE((SELECT jsonb_agg(p ORDER BY p.product,p.unit) FROM purchases p),'[]'::jsonb)
+            ELSE '[]'::jsonb END::jsonb AS trip_purchases
+FROM visible v
+ORDER BY v.fueling_id LIMIT $4::int
 `
 
 type FuelingReviewQueueParams struct {
-	OrgID            string   `json:"org_id"`
-	AfterID          string   `json:"after_id"`
-	History          bool     `json:"history"`
 	TripID           string   `json:"trip_id"`
+	History          bool     `json:"history"`
+	AfterID          string   `json:"after_id"`
+	RowLimit         int32    `json:"row_limit"`
+	OrgID            string   `json:"org_id"`
 	ReachAll         bool     `json:"reach_all"`
 	ReachUnits       []string `json:"reach_units"`
 	ReachCostCentres []string `json:"reach_cost_centres"`
 	ReachAssets      []string `json:"reach_assets"`
 	ReachTeams       []string `json:"reach_teams"`
-	RowLimit         int32    `json:"row_limit"`
 }
 
 type FuelingReviewQueueRow struct {
@@ -268,6 +282,7 @@ type FuelingReviewQueueRow struct {
 	Sequence         int64  `json:"sequence"`
 	State            string `json:"state"`
 	AmendmentPending bool   `json:"amendment_pending"`
+	TripPurchases    []byte `json:"trip_purchases"`
 }
 
 // The signed fact stays SUBMITTED forever. Only its latest review entry
@@ -275,18 +290,20 @@ type FuelingReviewQueueRow struct {
 // Only the fuelings within the reviewer's reach are listed (B-BR-EMP-700).
 // A trip lists only its linked fuelings (B-BR-EMP-707). An approved fueling
 // with an open proposal waits for a decision too (B-BR-EMP-765).
+// The optional summary shares the row scope and snapshot. Ordinary queues
+// can still use the keyset index without building the trip aggregation.
 func (q *Queries) FuelingReviewQueue(ctx context.Context, arg FuelingReviewQueueParams) ([]FuelingReviewQueueRow, error) {
 	rows, err := q.db.Query(ctx, fuelingReviewQueue,
-		arg.OrgID,
-		arg.AfterID,
-		arg.History,
 		arg.TripID,
+		arg.History,
+		arg.AfterID,
+		arg.RowLimit,
+		arg.OrgID,
 		arg.ReachAll,
 		arg.ReachUnits,
 		arg.ReachCostCentres,
 		arg.ReachAssets,
 		arg.ReachTeams,
-		arg.RowLimit,
 	)
 	if err != nil {
 		return nil, err
@@ -306,6 +323,7 @@ func (q *Queries) FuelingReviewQueue(ctx context.Context, arg FuelingReviewQueue
 			&i.Sequence,
 			&i.State,
 			&i.AmendmentPending,
+			&i.TripPurchases,
 		); err != nil {
 			return nil, err
 		}
