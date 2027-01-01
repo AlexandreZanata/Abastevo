@@ -43,7 +43,9 @@ SELECT GREATEST(sqlc.arg(floor)::timestamptz,LEAST(sqlc.arg(recent)::timestamptz
 
 -- name: RepeatedFuelings :many
 -- FT-001. Two accepted fuelings with the same vehicle, product, quantity and
--- total inside the window; a rejected or voided one no longer counts. A pair that a person kept is not asked again.
+-- total inside the window; a rejected or voided one no longer counts. A pair
+-- that a person kept is not asked again. Each later fueling is one row, with
+-- the nearest earlier one, so the limit counts questions and not pairs.
 WITH accepted AS (
  SELECT f.org_id,f.id,f.asset_id,f.product,f.unit,f.occurred_at,f.author_membership_id,f.unit_id,f.cost_centre_id,h.revision,
   COALESCE(h.corrected_quantity,f.quantity) AS quantity,COALESCE(h.corrected_paid_centavos,f.paid_centavos) AS paid
@@ -54,7 +56,7 @@ WITH accepted AS (
  WHERE f.org_id=sqlc.arg(org_id)::text::uuid AND f.occurred_at<sqlc.arg(ends_at)
   AND f.occurred_at>=sqlc.arg(starts_at)::timestamptz-make_interval(mins=>sqlc.arg(window_minutes)::int)
 )
-SELECT a.id::text AS first_id,b.id::text AS second_id,b.asset_id::text AS asset_id,b.author_membership_id::text AS author_id,
+SELECT DISTINCT ON(b.occurred_at,b.id) a.id::text AS first_id,b.id::text AS second_id,b.asset_id::text AS asset_id,b.author_membership_id::text AS author_id,
  COALESCE(b.unit_id::text,'')::text AS unit_id,COALESCE(b.cost_centre_id::text,'')::text AS cost_centre_id,
  a.occurred_at AS first_at,b.occurred_at AS second_at,b.product,b.quantity::bigint AS quantity,b.paid::bigint AS paid
 FROM accepted a JOIN accepted b ON (a.asset_id,a.product,a.unit,a.quantity,a.paid)=(b.asset_id,b.product,b.unit,b.quantity,b.paid)
@@ -67,29 +69,46 @@ ORDER BY b.occurred_at DESC,b.id,a.occurred_at DESC,a.id LIMIT sqlc.arg(row_limi
 -- name: SharedReceipts :many
 -- FT-001. Two accepted fuelings that carry the same receipt: one document, or
 -- two stored files with the same bytes (B-BR-EMP-843), at any distance in time.
-SELECT a.id::text AS first_id,b.id::text AS second_id,b.asset_id::text AS asset_id,b.author_membership_id::text AS author_id,
+-- Two products of one vehicle inside the window are one stop that shares its
+-- receipt (BR-FUEL-001). One row for each later fueling, as above.
+WITH linked AS (
+ SELECT DISTINCT l.org_id,l.target_id AS fueling_id,CASE WHEN d.storage_state='STORED' THEN d.original_sha256 ELSE d.id::text END AS receipt
+ FROM org_document_links l JOIN org_documents d ON (d.org_id,d.id)=(l.org_id,l.document_id)
+ WHERE l.org_id=sqlc.arg(org_id)::text::uuid AND l.target_kind='FUELING'
+),repeated AS (
+ SELECT r.org_id,r.fueling_id,r.receipt FROM (SELECT linked.*,count(*) OVER(PARTITION BY linked.receipt) AS fuelings FROM linked) r WHERE r.fuelings>1
+),accepted AS (
+ SELECT r.receipt,f.org_id,f.id,f.asset_id,f.product,f.occurred_at,f.author_membership_id,f.unit_id,f.cost_centre_id,h.revision,
+  COALESCE(h.corrected_quantity,f.quantity) AS quantity,COALESCE(h.corrected_paid_centavos,f.paid_centavos) AS paid
+ FROM repeated r JOIN org_fuelings f ON (f.org_id,f.id)=(r.org_id,r.fueling_id) JOIN LATERAL (
+  SELECT a.state,a.revision,a.corrected_quantity,a.corrected_paid_centavos FROM org_fueling_review_entries a
+  WHERE (a.org_id,a.fueling_id)=(f.org_id,f.id) ORDER BY a.sequence DESC LIMIT 1
+ ) h ON h.state NOT IN('REJECTED','CANCELLED','VOIDED')
+ WHERE f.occurred_at<sqlc.arg(ends_at)
+)
+SELECT DISTINCT ON(b.occurred_at,b.id) a.id::text AS first_id,b.id::text AS second_id,b.asset_id::text AS asset_id,b.author_membership_id::text AS author_id,
  COALESCE(b.unit_id::text,'')::text AS unit_id,COALESCE(b.cost_centre_id::text,'')::text AS cost_centre_id,
- a.occurred_at AS first_at,b.occurred_at AS second_at,b.product,COALESCE(h.corrected_quantity,b.quantity)::bigint AS quantity,
- COALESCE(h.corrected_paid_centavos,b.paid_centavos)::bigint AS paid,
- COALESCE(g.corrected_quantity,a.quantity)::bigint AS first_quantity,COALESCE(g.corrected_paid_centavos,a.paid_centavos)::bigint AS first_paid,
- ARRAY(SELECT DISTINCT d.id::text FROM org_document_links l JOIN org_documents d ON (d.org_id,d.id)=(l.org_id,l.document_id)
-  JOIN org_document_links o ON (o.org_id,o.target_kind,o.target_id)=(l.org_id,'FUELING',CASE WHEN l.target_id=a.id THEN b.id ELSE a.id END)
-  JOIN org_documents p ON (p.org_id,p.id)=(o.org_id,o.document_id)
-  WHERE l.org_id=b.org_id AND l.target_kind='FUELING' AND l.target_id IN(a.id,b.id)
-   AND (p.id=d.id OR (p.original_sha256,p.storage_state,d.storage_state)=(d.original_sha256,'STORED','STORED')) ORDER BY 1)::text[] AS document_ids
-FROM org_fuelings b JOIN LATERAL (
- SELECT r.state,r.revision,r.corrected_quantity,r.corrected_paid_centavos FROM org_fueling_review_entries r
- WHERE (r.org_id,r.fueling_id)=(b.org_id,b.id) ORDER BY r.sequence DESC LIMIT 1
-) h ON h.state NOT IN('REJECTED','CANCELLED','VOIDED')
-CROSS JOIN LATERAL org_receipt_matches(b.org_id,'FUELING',b.id) m
-JOIN org_fuelings a ON (a.org_id,a.id)=(b.org_id,m.cost_id) AND (a.occurred_at,a.id)<(b.occurred_at,b.id)
-JOIN LATERAL (SELECT r.revision,r.corrected_quantity,r.corrected_paid_centavos FROM org_fueling_review_entries r WHERE (r.org_id,r.fueling_id)=(a.org_id,a.id) ORDER BY r.sequence DESC LIMIT 1) g ON true
-WHERE b.org_id=sqlc.arg(org_id)::text::uuid AND b.occurred_at>=sqlc.arg(starts_at)::timestamptz AND b.occurred_at<sqlc.arg(ends_at) AND m.kind='FUELING'
- AND EXISTS(SELECT 1 FROM org_document_links l WHERE (l.org_id,l.target_kind,l.target_id)=(b.org_id,'FUELING',b.id))
+ a.occurred_at AS first_at,b.occurred_at AS second_at,b.product,b.quantity::bigint AS quantity,b.paid::bigint AS paid,
+ a.quantity::bigint AS first_quantity,a.paid::bigint AS first_paid
+FROM accepted a JOIN accepted b ON a.receipt=b.receipt AND (a.occurred_at,a.id)<(b.occurred_at,b.id)
+WHERE b.occurred_at>=sqlc.arg(starts_at)::timestamptz
+ AND NOT (a.asset_id=b.asset_id AND a.product<>b.product AND b.occurred_at-a.occurred_at<=make_interval(mins=>sqlc.arg(window_minutes)::int))
  AND NOT EXISTS (
  SELECT 1 FROM org_fueling_duplicate_decisions d WHERE d.org_id=a.org_id AND (d.fueling_id,d.other_id)=(LEAST(a.id,b.id),GREATEST(a.id,b.id))
-  AND (d.revision,d.other_revision)=(CASE WHEN a.id<b.id THEN g.revision ELSE h.revision END,CASE WHEN a.id<b.id THEN h.revision ELSE g.revision END))
+  AND (d.revision,d.other_revision)=(CASE WHEN a.id<b.id THEN a.revision ELSE b.revision END,CASE WHEN a.id<b.id THEN b.revision ELSE a.revision END))
 ORDER BY b.occurred_at DESC,b.id,a.occurred_at DESC,a.id LIMIT sqlc.arg(row_limit);
+
+-- name: SharedDocuments :many
+-- The receipts that the two fuelings of each pair share, by the same rule.
+SELECT p.first_id::text AS first_id,p.second_id::text AS second_id,array_agg(DISTINCT d.id::text ORDER BY d.id::text)::text[] AS document_ids
+FROM (SELECT unnest(sqlc.arg(first_ids)::text[]::uuid[]) AS first_id,unnest(sqlc.arg(second_ids)::text[]::uuid[]) AS second_id) p
+CROSS JOIN LATERAL (VALUES(p.first_id,p.second_id),(p.second_id,p.first_id)) AS side(own,other)
+JOIN org_document_links l ON (l.org_id,l.target_kind,l.target_id)=(sqlc.arg(org_id)::text::uuid,'FUELING',side.own)
+JOIN org_documents d ON (d.org_id,d.id)=(l.org_id,l.document_id)
+JOIN org_document_links o ON (o.org_id,o.target_kind,o.target_id)=(l.org_id,'FUELING',side.other)
+JOIN org_documents s ON (s.org_id,s.id)=(o.org_id,o.document_id)
+ AND (s.id=d.id OR (s.original_sha256,s.storage_state,d.storage_state)=(d.original_sha256,'STORED','STORED'))
+GROUP BY p.first_id,p.second_id;
 
 -- name: SuspectReadings :many
 -- FT-002. The meter rules marked the reading and nobody decided it yet. The

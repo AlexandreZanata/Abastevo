@@ -66,7 +66,7 @@ The first seven keys reuse the existing wire vocabulary; its eighth key, `LPG_P1
 
 Record content:
 
-- **BR-FUEL-001 — One supply, one fueling.** A fueling records one product put into one tank or tank group of one asset at one moment; two products bought at the same stop are two fuelings, which may share one document.
+- **BR-FUEL-001 — One supply, one fueling.** A fueling records one product put into one tank or tank group of one asset at one moment; two products bought at the same stop are two fuelings, which may share one document. The shared document is no suspicion of a duplicate while the two fuelings are of one asset and inside the time window of FT-001 ([intelligence](intelligence.md) §10.8).
 - **BR-FUEL-002 — Required to submit.** Asset, responsible employee, effective instant with time zone, product, quantity, paid total, fill level, and a meter reading or the reason for its absence are required; unit price, discount, tank, trip, place link and contracted supplier are optional.
 - **BR-FUEL-003 — The product fixes the unit.** A quantity is always in the unit of its product; a payload stating another unit is refused with `PRODUCT_UNIT_MISMATCH`.
 - **BR-FUEL-004 — Additives are not fuel.** A fueling of category `ADDITIVE` has quantity and cost, never anchors or enters a fuel consumption interval, and never adds to a fuel volume.

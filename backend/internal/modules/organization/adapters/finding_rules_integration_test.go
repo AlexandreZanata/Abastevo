@@ -176,6 +176,105 @@ func TestOneReceiptOnTwoFuelingsIsASevereQuestion(t *testing.T) {
 	}
 }
 
+// B-BR-EMP-662: an equal pair with the same receipt is HIGH also when a third
+// fueling of that receipt stands between the two.
+func TestEqualPairKeepsItsReceiptAroundAnotherFueling(t *testing.T) {
+	x := detectionFixture(t)
+	first, between, second := x.record(t, "20000", "184190000"), x.record(t, "20001", "184190000"), x.record(t, "20000", "184190000")
+	receipt := x.receipt(t, "one receipt", "STORED", first, between, second)
+	x.detect(t)
+	for _, subject := range []string{"fueling:" + first + ":" + between, "fueling:" + first + ":" + second, "fueling:" + between + ":" + second} {
+		got := x.finding(t, "FT-001", subject)
+		if got["severity"] != "HIGH" || fmt.Sprint(got["evidence"].(map[string]any)["document_ids"]) != "["+receipt+"]" {
+			t.Fatal(subject, got)
+		}
+	}
+}
+
+// moved places a fueling at another moment.
+func (x *detectionState) moved(t *testing.T, fueling, by string) {
+	t.Helper()
+	plantRow(t, x.f, `UPDATE org_fuelings SET occurred_at=occurred_at+$3::text::interval WHERE org_id=$1 AND id=$2`, x.scope.OrgID().String(), fueling, by)
+}
+
+// B-BR-EMP-662: each later fueling is one question, so one invoice on many
+// fuelings neither hides another pair nor stops the questions from leaving.
+func TestOneInvoiceOfManyFuelingsAsksOnceForEach(t *testing.T) {
+	x := detectionFixture(t)
+	var bought []string
+	for i := range 36 {
+		id := x.record(t, fmt.Sprint(20000+i), fmt.Sprint(184190000+i*1000))
+		x.moved(t, id, fmt.Sprintf("-%d hours", 400-i))
+		bought = append(bought, id)
+	}
+	x.receipt(t, "copied receipt", "STORED", bought[0])
+	x.receipt(t, "copied receipt", "STORED", bought[1])
+	x.receipt(t, "one invoice", "STORED", bought[2:]...)
+	question := func(first, second int) string { return "FT-001 fueling:" + bought[first] + ":" + bought[second] }
+	want := []string{question(0, 1) + " OPEN"}
+	for i := 3; i < len(bought); i++ {
+		want = append(want, question(i-1, i)+" OPEN")
+	}
+	slices.Sort(want)
+	x.detect(t)
+	if got := strings.Split(x.findings(t), "\n"); !slices.Equal(got, want) {
+		t.Fatalf("%d questions, want %d:\n%s", len(got), len(want), strings.Join(got, "\n"))
+	}
+	x.decide(t, bought[20], "OPEN", "", 1, nil)
+	x.decide(t, bought[20], "REJECT", "Synthetic reason", 2, nil)
+	x.detect(t)
+	got := x.findings(t)
+	for line, state := range map[string]string{question(19, 20): " SUPERSEDED", question(20, 21): " SUPERSEDED", question(19, 21): " OPEN", question(0, 1): " OPEN"} {
+		if !strings.Contains(got, line+state) {
+			t.Errorf("want %s%s in\n%s", line, state, got)
+		}
+	}
+}
+
+// BR-FUEL-001 and FT-001: two products bought at one stop of one vehicle may
+// share the receipt. The same receipt is still a question for the same product,
+// for another moment and for another vehicle.
+func TestTwoProductsOfOneStopShareAReceiptWithoutAQuestion(t *testing.T) {
+	x := detectionFixture(t)
+	org := x.scope.OrgID().String()
+	additive := func(id string) {
+		plantRow(t, x.f, `UPDATE org_fuelings SET product='ARLA_32' WHERE org_id=$1 AND id=$2`, org, id)
+	}
+	diesel, arla := x.record(t, "20000", "184190000"), x.record(t, "20001", "184190000")
+	x.moved(t, diesel, "-20 hours")
+	x.moved(t, arla, "-19 hours -31 minutes")
+	additive(arla)
+	x.receipt(t, "one stop", "STORED", diesel, arla)
+	late, later := x.record(t, "20002", "184190000"), x.record(t, "20003", "184190000")
+	x.moved(t, late, "-50 hours")
+	x.moved(t, later, "-49 hours")
+	additive(later)
+	x.receipt(t, "another moment", "STORED", late, later)
+	one, again := x.record(t, "20004", "184190000"), x.record(t, "20005", "184190000")
+	x.moved(t, one, "-90 hours")
+	x.moved(t, again, "-90 hours")
+	x.receipt(t, "the same product", "STORED", one, again)
+	mine, other := x.record(t, "20006", "184190000"), x.record(t, "20007", "184190000")
+	x.moved(t, mine, "-120 hours")
+	x.moved(t, other, "-119 hours -55 minutes")
+	additive(other)
+	plantRow(t, x.f, `UPDATE org_fuelings SET asset_id=$3 WHERE org_id=$1 AND id=$2`, org, other,
+		payableState{advanceState: advanceState{expenseState: x.expenseState, org: org}}.anotherVehicle(t))
+	x.receipt(t, "another vehicle", "STORED", mine, other)
+	x.detect(t)
+	var got []string
+	for line := range strings.SplitSeq(x.findings(t), "\n") {
+		if strings.HasPrefix(line, "FT-001 ") {
+			got = append(got, line)
+		}
+	}
+	want := []string{"FT-001 fueling:" + late + ":" + later + " OPEN", "FT-001 fueling:" + one + ":" + again + " OPEN", "FT-001 fueling:" + mine + ":" + other + " OPEN"}
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
 // BR-FIND-003, FT-002: a reading that leaves a closed consumption interval or an
 // approved trip without its figure is HIGH.
 func TestIncoherentReadingIsHighWhenAFigureDependsOnIt(t *testing.T) {

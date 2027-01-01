@@ -139,48 +139,61 @@ func repeatedFuelings(ctx context.Context, q *intelligence.Queries, d detection,
 	if err != nil {
 		return nil, false, err
 	}
-	receipts, err := q.SharedReceipts(ctx, intelligence.SharedReceiptsParams{OrgID: d.org, StartsAt: at(d.from), EndsAt: at(d.to), RowLimit: maxDetected})
+	receipts, err := q.SharedReceipts(ctx, intelligence.SharedReceiptsParams{OrgID: d.org, StartsAt: at(d.from), EndsAt: at(d.to), WindowMinutes: rules.DuplicateWindowMinutes, RowLimit: maxDetected})
+	if err != nil {
+		return nil, false, err
+	}
+	complete := len(rows) < maxDetected && len(receipts) < maxDetected
+	var named intelligence.SharedDocumentsParams
+	for _, r := range rows {
+		named.FirstIds, named.SecondIds = append(named.FirstIds, r.FirstID), append(named.SecondIds, r.SecondID)
+	}
+	for _, r := range receipts {
+		named.FirstIds, named.SecondIds = append(named.FirstIds, r.FirstID), append(named.SecondIds, r.SecondID)
+	}
+	if len(named.FirstIds) == 0 {
+		return nil, complete, nil
+	}
+	named.OrgID = d.org
+	documents, err := q.SharedDocuments(ctx, named)
 	if err != nil {
 		return nil, false, err
 	}
 	shared := map[string][]string{}
-	for _, r := range receipts {
+	for _, r := range documents {
 		shared[r.FirstID+":"+r.SecondID] = r.DocumentIds
 	}
 	var out []detected
-	pair := func(r intelligence.RepeatedFuelingsRow, documents []string) map[string]any {
+	asked := map[string]bool{}
+	pair := func(r intelligence.RepeatedFuelingsRow) map[string]any {
+		key := r.FirstID + ":" + r.SecondID
+		asked[key] = true
 		minutes := int(r.SecondAt.Time.Sub(r.FirstAt.Time) / time.Minute)
 		evidence := map[string]any{"fueling_ids": []string{r.FirstID, r.SecondID}, "first_at": instant(r.FirstAt.Time), "product": r.Product, "quantity_milli": r.Quantity,
 			"paid_centavos": r.Paid, "minutes_between": minutes, "window_minutes": rules.DuplicateWindowMinutes}
-		if len(documents) > 0 {
-			evidence["document_ids"] = documents
+		if len(shared[key]) > 0 {
+			evidence["document_ids"] = shared[key]
 		}
-		out = append(out, detected{signal: intel.EvaluateFT001Duplicate(minutes, int(rules.DuplicateWindowMinutes), len(documents) > 0), subject: "fueling:" + r.FirstID + ":" + r.SecondID,
+		out = append(out, detected{signal: intel.EvaluateFT001Duplicate(minutes, int(rules.DuplicateWindowMinutes), len(shared[key]) > 0), subject: "fueling:" + key,
 			asset: r.AssetID, unit: r.UnitID, centre: r.CostCentreID, author: r.AuthorID, at: r.SecondAt.Time, evidence: evidence})
 		return evidence
 	}
-	asked := map[string]bool{}
 	for _, r := range rows {
-		// The nearest earlier one is the question; three equal fuelings make two.
-		if asked[r.SecondID] {
-			continue
-		}
-		asked[r.SecondID] = true
-		pair(r, shared[r.FirstID+":"+r.SecondID])
-		delete(shared, r.FirstID+":"+r.SecondID)
+		pair(r)
 	}
 	// One receipt on two fuelings is a question too, whatever their values.
-	asked = map[string]bool{}
 	for _, r := range receipts {
-		key := r.FirstID + ":" + r.SecondID
-		if documents := shared[key]; len(documents) > 0 && !asked[r.SecondID] {
-			evidence := pair(intelligence.RepeatedFuelingsRow{FirstID: r.FirstID, SecondID: r.SecondID, AssetID: r.AssetID, AuthorID: r.AuthorID, UnitID: r.UnitID, CostCentreID: r.CostCentreID,
-				FirstAt: r.FirstAt, SecondAt: r.SecondAt, Product: r.Product, Quantity: r.Quantity, Paid: r.Paid}, documents)
-			evidence["first_quantity_milli"], evidence["first_paid_centavos"] = r.FirstQuantity, r.FirstPaid
+		if asked[r.FirstID+":"+r.SecondID] {
+			continue
 		}
-		asked[r.SecondID] = true
+		evidence := pair(intelligence.RepeatedFuelingsRow{FirstID: r.FirstID, SecondID: r.SecondID, AssetID: r.AssetID, AuthorID: r.AuthorID, UnitID: r.UnitID, CostCentreID: r.CostCentreID,
+			FirstAt: r.FirstAt, SecondAt: r.SecondAt, Product: r.Product, Quantity: r.Quantity, Paid: r.Paid})
+		evidence["first_quantity_milli"], evidence["first_paid_centavos"] = r.FirstQuantity, r.FirstPaid
 	}
-	return out, len(rows) < maxDetected && len(receipts) < maxDetected, nil
+	if len(out) >= maxDetected {
+		out, complete = out[:maxDetected], false
+	}
+	return out, complete, nil
 }
 
 func incoherentReadings(ctx context.Context, q *intelligence.Queries, d detection, _ intelligence.FindingRulesRow) ([]detected, bool, error) {
