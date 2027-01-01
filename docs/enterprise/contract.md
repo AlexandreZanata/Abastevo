@@ -10107,6 +10107,8 @@ operator path; it does not enable anything by itself.
   covers the two versions compared, so a correction of either one raises the
   suspicion again. It approves nothing: each fueling keeps its own review.
   Returning, rejecting or cancelling one of them also ends the suspicion.
+  The day that two equal fuelings share is the reporting day of their unit,
+  stored with the cost (BR-TIME-004), and not the day of the company.
 - **BUC-EMP-357 — Approve two real fuelings of one day.** Ana fuels the same truck
   twice in one day with the same quantity and amount. The manager opens the first
   one, sees the second beside it, records why both are real and approves each.
