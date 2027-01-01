@@ -286,7 +286,9 @@ MARKET_READER="$reader" python3 -m unittest discover -s tests
 ruff check . && ruff format --check .
 ```
 
-Without `MARKET_READER` the tests that start the real reader are skipped.
+Without `MARKET_READER` the tests that start the real reader are skipped. The
+`rust` part of `make quick-verify` builds the reader and runs all of them when
+this folder, the importer, the reader or the IBGE table changes.
 `tests/test_matrix.py` keeps the required behaviour apart from `KnownDefects`,
 which fails when a defect is fixed, so that its case moves to the required
 group. [COMPATIBILITY.md](COMPATIBILITY.md) says what to do with the next
