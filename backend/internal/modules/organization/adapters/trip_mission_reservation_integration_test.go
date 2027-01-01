@@ -614,8 +614,10 @@ func TestTripMissionReservationSchemaGuards(t *testing.T) {
 		})
 	}
 	// Links are insert-only.
+	t.Run("link-update", func(t *testing.T) {
+		planSchemaCode(t, unitSchemaExec(t, m.legalFixtureState, `UPDATE org_trip_mission_links SET recorded_at=recorded_at WHERE org_id=$1`, org), "55000", "")
+	})
 	for name, query := range map[string]string{
-		"link-update":   `UPDATE org_trip_mission_links SET recorded_at=recorded_at WHERE org_id=$1`,
 		"link-delete":   `DELETE FROM org_trip_mission_links WHERE org_id=$1`,
 		"link-truncate": `TRUNCATE org_trip_mission_links`,
 	} {
@@ -624,7 +626,7 @@ func TestTripMissionReservationSchemaGuards(t *testing.T) {
 			if name == "link-truncate" {
 				args = nil
 			}
-			planSchemaCode(t, unitSchemaExec(t, m.legalFixtureState, query, args...), "55000", "")
+			planSchemaCode(t, maintenanceExec(t, m.legalFixtureState, query, args...), "55000", "")
 		})
 	}
 	var visible int

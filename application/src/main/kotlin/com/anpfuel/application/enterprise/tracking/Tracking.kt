@@ -44,6 +44,7 @@ import com.anpfuel.domain.enterprise.tracking.TrackingLocalTrip
 import com.anpfuel.domain.enterprise.tracking.TrackingOperationFact
 import com.anpfuel.domain.enterprise.tracking.TrackingOperations
 import com.anpfuel.domain.enterprise.tracking.TrackingOrigin
+import com.anpfuel.domain.enterprise.tracking.StationaryGuard
 import com.anpfuel.domain.enterprise.tracking.TrackingPolicy
 import com.anpfuel.domain.enterprise.tracking.TrackingPolicyRead
 import com.anpfuel.domain.enterprise.tracking.TrackingSessionState
@@ -178,7 +179,7 @@ internal object TrackingRules {
         val policy = if (local == null) book.policy?.policy else local.policy
         val next = try { TrackingDecisions.decide(organizationId, membershipId, fact, facts, existing, policy) }
         catch (_: Exception) { throw denied(TrackingLocalFailure.REFUSED) }
-        return TrackingDecisions.record(local, next, fact.operationId)
+        return TrackingDecisions.record(local, next, fact.operationId, book.policy?.stationaryHours ?: StationaryGuard.DEFAULT_HOURS)
     }
 }
 
@@ -303,7 +304,7 @@ class TrackingScreen(val policy: TrackingPolicyRead?, sessions: List<TrackingSes
 }
 
 /** What a running collector may record now: the session's trip and precision (BR-GPS-001/007). */
-class TrackingCollecting(val sessionId: String, val tripId: String, val precision: LocationPermission) {
+class TrackingCollecting(val sessionId: String, val tripId: String, val precision: LocationPermission, val stationaryHours: Int = StationaryGuard.DEFAULT_HOURS) {
     override fun toString(): String = "EnterpriseTrackingCollecting(redacted)"
 }
 
@@ -501,6 +502,11 @@ class EnterpriseTrackingService(
         at: Instant? = null): TrackingSessionView? =
         event(account, partition, { it.sessionById(sessionId)?.takeIf { s -> s.state == TrackingSessionState.RECORDING } },
             TrackingOperations.INTERRUPT, cause, at)
+
+    /** The device pauses just the recording. The trip and its driver remain unchanged. */
+    suspend fun suspendStationary(account: EnterpriseQueueAccountLease, partition: EnterprisePartition, sessionId: String): TrackingSessionView? =
+        event(account, partition, { it.sessionById(sessionId)?.takeIf { s -> s.state == TrackingSessionState.RECORDING } },
+            TrackingOperations.SUSPEND, TrackingCause.LONG_STATIONARY, null)
 
     /** Fine location reduced to approximate while recording: the session keeps recording with coarse precision. */
     suspend fun reduce(account: EnterpriseQueueAccountLease, partition: EnterprisePartition, sessionId: String): TrackingSessionView? =
@@ -752,7 +758,7 @@ class EnterpriseTrackingService(
         val organization = attempt.partition.organizationId
         val facts: TrackingTripFacts = TrackingDecisions.facts(organization, trip.tripId, member, TrackingDecisions.tripState(localTrip(trip)))
         val precision = TrackingDecisions.rebuild(organization, member, local).collecting(organization, facts) ?: return null
-        return TrackingCollecting(local.sessionId, local.tripId, precision)
+        return TrackingCollecting(local.sessionId, local.tripId, precision, local.stationaryHours)
     }
 
     override fun toString(): String = "EnterpriseTrackingService(redacted)"

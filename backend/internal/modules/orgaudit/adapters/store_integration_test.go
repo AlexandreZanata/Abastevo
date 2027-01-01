@@ -130,7 +130,7 @@ func TestAuditedChangesAreAtomicAndReplaySafe(t *testing.T) {
 	})
 
 	t.Run("audit failure prevents unaudited change", func(t *testing.T) {
-		role := pgx.Identifier{f.RuntimeRole}.Sanitize()
+		role := f.RuntimePrivilegeRole(t, "org_audit_events", "INSERT")
 		if _, err := f.Admin.Exec(t.Context(), "REVOKE INSERT ON org_audit_events FROM "+role); err != nil {
 			t.Fatal(err)
 		}

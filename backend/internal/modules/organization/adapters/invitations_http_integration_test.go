@@ -15,6 +15,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
+	qr "github.com/skip2/go-qrcode"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -139,6 +140,23 @@ func TestInvitationsThroughActualCompanyHTTPAndContract(t *testing.T) {
 	u, e := url.Parse(delivery["link"].(string))
 	if e != nil || u.RawQuery != "" || !strings.Contains(u.Fragment, code) || delivery["qr_payload"] != delivery["link"] {
 		t.Fatal("secret delivery escaped fragment")
+	}
+	expectedQR, err := qr.New(delivery["link"].(string), qr.Medium)
+	if err != nil {
+		t.Fatal("invalid test delivery link")
+	}
+	var modules strings.Builder
+	for _, row := range expectedQR.Bitmap() {
+		for _, set := range row {
+			if set {
+				modules.WriteByte('1')
+			} else {
+				modules.WriteByte('0')
+			}
+		}
+	}
+	if delivery["qr_modules"] != modules.String() {
+		t.Fatal("the one-time handover QR must encode the exact fragment link")
 	}
 	v := result["invitation"].(map[string]any)
 	id := v["id"].(string)

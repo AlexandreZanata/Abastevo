@@ -19,12 +19,15 @@ import (
 func TestOrganizationTransactionsRunAtReadCommitted(t *testing.T) {
 	f := orgtest.New(t)
 	scope := f.Organizations[0].Scope(t)
-	role := pgx.Identifier{f.RuntimeRole}.Sanitize()
+	role := pgx.Identifier{f.RuntimeLogin()}.Sanitize()
 	if _, err := f.Admin.Exec(t.Context(), "ALTER ROLE "+role+" SET default_transaction_isolation='repeatable read'"); err != nil {
 		t.Fatal(err)
 	}
 	pool := f.RuntimePool(t, 2)
 	var level string
+	if err := pool.QueryRow(t.Context(), `SHOW default_transaction_isolation`).Scan(&level); err != nil || level != "repeatable read" {
+		t.Fatal("runtime session did not use the selected isolation level", level, err)
+	}
 	if err := database.WithOrgTx(t.Context(), pool, scope, func(tx pgx.Tx) error {
 		return tx.QueryRow(t.Context(), `SELECT current_setting('transaction_isolation')`).Scan(&level)
 	}); err != nil || level != "read committed" {

@@ -754,6 +754,18 @@ continue the weekly price history rules of
   same-origin HTML/CSS/JS/JSON/download requests are allowed. CNPJ/search input
   is not sent to analytics or detailed access logs.
 
+From 64rem up, the eight primary links stay on one row. Below that
+breakpoint, the keyboard-operated menu places each language note under its
+label so it fits the two-column layout at 320px.
+
+To measure the generated portal locally, use the Playwright environment
+from `business-web/tests/requirements.txt` with Chromium installed. From
+`backend/`, run
+`go test -count=1 -tags=browser ./internal/modules/enterpriseexport/portalgen -run '^TestPortalHeaderInChromium$'`.
+Set `PANEL_PYTHON` to select the interpreter or `CHROME_BIN` to use a local
+Chromium binary. The test generates the synthetic SEO fixture and serves
+its local files through Playwright, with page JavaScript disabled and no external requests.
+
 ## Performance budgets (provisional; ESP-10 final)
 
 - HTML per consultation page: ≤ 100 KiB compressed.

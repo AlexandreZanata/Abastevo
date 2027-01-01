@@ -79,6 +79,17 @@ class EnterpriseTrackingPolicyHttpGatewayTest {
         assertEquals("EnterpriseTrackingPolicyRead(redacted)", read.toString())
     }
 
+    @Test fun `stationary policy accepts explicit off and bounded hours or defaults to four for earlier servers`() = runBlocking {
+        for (hours in listOf(null, 0, 1, 12)) {
+            val value = answering(expected().put("stationary_hours", hours)).gateway.mine(context, readAt)
+            assertEquals(hours ?: 4, (value as EnterpriseAccessResult.Ok).value.stationaryHours)
+        }
+        for (hours in listOf(-1, 13, 1.5, "2", JSONObject.NULL)) {
+            val value = answering(expected().put("stationary_hours", hours)).gateway.mine(context, readAt)
+            assertEquals(EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE), value)
+        }
+    }
+
     @Test fun `a malformed, inconsistent or refused answer is never a policy`() = runBlocking {
         val malformed = listOf<JSONObject.() -> Unit>(
             { put("extra", 1) }, { remove("data_mode") }, { put("data_mode", "REAL") }, { put("revision", "2") }, { put("revision", 2.5) },

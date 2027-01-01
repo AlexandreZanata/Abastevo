@@ -106,13 +106,15 @@ func TestTrackingSchemaGuardsSessionsAndSegments(t *testing.T) {
 		if _, err := x.f.Admin.Exec(t.Context(), "GRANT UPDATE,DELETE ON org_tracking_policies,org_tracking_sessions,org_tracking_transitions,org_tracking_segments TO "+role); err != nil {
 			t.Fatal(err)
 		}
+		// The purge path has DELETE but cannot remove unexpired segments.
+		trackingSQLCode(t, unitSchemaExec(t, x.legalFixtureState, `DELETE FROM org_tracking_segments WHERE org_id=$1`, org), "55000", "")
 		for _, statement := range []string{
-			`UPDATE org_tracking_segments SET seq=seq WHERE org_id=$1`, `DELETE FROM org_tracking_segments WHERE org_id=$1`,
+			`UPDATE org_tracking_segments SET seq=seq WHERE org_id=$1`,
 			`UPDATE org_tracking_transitions SET seq=seq WHERE org_id=$1`, `DELETE FROM org_tracking_transitions WHERE org_id=$1`,
 			`UPDATE org_tracking_sessions SET policy=policy WHERE org_id=$1`, `DELETE FROM org_tracking_sessions WHERE org_id=$1`,
 			`UPDATE org_tracking_policies SET policy=policy WHERE org_id=$1`, `DELETE FROM org_tracking_policies WHERE org_id=$1`,
 		} {
-			err := database.WithOrgTx(t.Context(), x.f.Runtime, x.scope, func(tx pgx.Tx) error { _, err := tx.Exec(t.Context(), statement, org); return err })
+			err := x.f.GuardExec(t, x.scope, statement, org)
 			trackingSQLCode(t, err, "55000", "")
 		}
 		for _, table := range []string{"org_tracking_segments", "org_tracking_transitions", "org_tracking_sessions", "org_tracking_policies"} {

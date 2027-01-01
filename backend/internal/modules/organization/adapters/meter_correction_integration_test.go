@@ -260,7 +260,7 @@ func waitBlocked(t *testing.T, fx syncFixtureState, holder, n int) {
 	for {
 		var waiting int
 		// Queued decisions wait behind the holder or behind each other.
-		if err := fx.f.Admin.QueryRow(t.Context(), `SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND pid<>$2 AND wait_event_type='Lock' AND cardinality(pg_blocking_pids(pid))>0`, fx.f.RuntimeRole, holder).Scan(&waiting); err != nil {
+		if err := fx.f.Admin.QueryRow(t.Context(), `SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND pid<>$2 AND wait_event_type='Lock' AND cardinality(pg_blocking_pids(pid))>0`, fx.f.RuntimeLogin(), holder).Scan(&waiting); err != nil {
 			t.Fatal(err)
 		}
 		if waiting >= n {

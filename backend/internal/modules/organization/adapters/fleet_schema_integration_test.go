@@ -85,7 +85,7 @@ func TestFleetSchemaUnknownConsumersAndImmutableHistory(t *testing.T) {
 	}
 	org := fx.scope.OrgID().String()
 	for _, sql := range []string{`UPDATE org_asset_revisions SET snapshot='{}' WHERE org_id=$1`, `DELETE FROM org_asset_revisions WHERE org_id=$1`, `DELETE FROM org_asset_commands WHERE org_id=$1`, `UPDATE org_fuel_products_v1 SET unit='M3' WHERE code='ETHANOL' AND $1::text<>''`} {
-		fleetSQLCode(t, fleetSQL(t, fx, sql, org), "55000")
+		fleetSQLCode(t, maintenanceExec(t, fx, sql, org), "55000")
 	}
 	if _, err := fx.f.Admin.Exec(t.Context(), `CREATE TABLE synthetic_unregistered_asset_source(org_id uuid,asset_id uuid,FOREIGN KEY(org_id,asset_id) REFERENCES org_assets(org_id,id))`); err != nil {
 		t.Fatal(err)

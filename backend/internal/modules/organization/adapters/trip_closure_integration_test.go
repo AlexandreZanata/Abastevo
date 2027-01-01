@@ -481,10 +481,10 @@ func TestTripClosureSchemaIsForcedRLSInsertOnlyAndGuarded(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, statement := range []string{`UPDATE org_trip_closures SET reason='x' WHERE org_id=$1`, `DELETE FROM org_trip_closures WHERE org_id=$1`} {
-		refused(statement, unitSchemaExec(t, x.legalFixtureState, statement, org), "55000")
+		refused(statement, maintenanceExec(t, x.legalFixtureState, statement, org), "55000")
 	}
-	refused("truncate", unitSchemaExec(t, x.legalFixtureState, `TRUNCATE org_trip_closures`), "55000")
-	refused("delete the closed trip", unitSchemaExec(t, x.legalFixtureState, `DELETE FROM org_trips WHERE org_id=$1 AND id=$2`, org, running), "55000")
+	refused("truncate", maintenanceExec(t, x.legalFixtureState, `TRUNCATE org_trip_closures`), "55000")
+	refused("delete the closed trip", maintenanceExec(t, x.legalFixtureState, `DELETE FROM org_trips WHERE org_id=$1 AND id=$2`, org, running), "55000")
 	var visible int
 	if err := x.f.Runtime.QueryRow(t.Context(), `SELECT count(*) FROM org_trip_closures`).Scan(&visible); err != nil || visible != 0 {
 		t.Fatal("closures visible without the organization setting", visible, err)

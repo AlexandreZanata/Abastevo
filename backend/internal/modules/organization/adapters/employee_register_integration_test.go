@@ -306,7 +306,7 @@ func TestEmployeeSchemaPrivateRefusalsHideProfileContents(t *testing.T) {
 	}
 	costCentreSchemaCode(t, unitSchemaExec(t, fx, insert, orgID, second, "Synthetic Invalid\nProfile", "", ""), "P7902")
 	costCentreSchemaCode(t, unitSchemaExec(t, fx, insert, orgID, second, "Synthetic Duplicate", "syn-secret", ""), "P7901")
-	costCentreSchemaCode(t, unitSchemaExec(t, fx, `DELETE FROM org_employee_profiles WHERE org_id=$1 AND employee_id=$2`, orgID, first), "55000")
+	costCentreSchemaCode(t, maintenanceExec(t, fx, `DELETE FROM org_employee_profiles WHERE org_id=$1 AND employee_id=$2`, orgID, first), "55000")
 	var leaked int
 	if e := fx.f.Runtime.QueryRow(t.Context(), `SELECT count(*) FROM org_employee_profiles`).Scan(&leaked); e != nil || leaked != 0 {
 		t.Fatal("unscoped private profiles", e)

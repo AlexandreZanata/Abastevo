@@ -212,7 +212,7 @@ func mustAccessCatalog(t *testing.T) domain.Catalog {
 func TestFailedDetailWriteLeavesNoAuditEvent(t *testing.T) {
 	f, _, log := newAccessFixture(t)
 	a := f.Organizations[0]
-	role := pgx.Identifier{f.RuntimeRole}.Sanitize()
+	role := f.RuntimePrivilegeRole(t, "org_sensitive_access_events", "INSERT")
 	if _, err := f.Admin.Exec(t.Context(), "REVOKE INSERT ON org_sensitive_access_events FROM "+role); err != nil {
 		t.Fatal(err)
 	}

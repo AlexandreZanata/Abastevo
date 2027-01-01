@@ -176,7 +176,7 @@ func TestFleetAssignmentSchemaGuardsAndIsolation(t *testing.T) {
 	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT DELETE ON org_asset_assignments TO "+pgx.Identifier{fx.f.RuntimeRole}.Sanitize()); err != nil {
 		t.Fatal(err)
 	}
-	allocationWant(t, "delete", exec(`DELETE FROM org_asset_assignments WHERE org_id=$1 AND id=$2`, org, id), "55000")
+	allocationWant(t, "delete", maintenanceExec(t, fx, `DELETE FROM org_asset_assignments WHERE org_id=$1 AND id=$2`, org, id), "55000")
 	allocationWant(t, "change employee", exec(`UPDATE org_asset_assignments SET employee_id=$3 WHERE org_id=$1 AND id=$2`, org, id, onboardingID(t)), "55000")
 	allocationWant(t, "change kind", exec(`UPDATE org_asset_assignments SET kind='PRIMARY' WHERE org_id=$1 AND id=$2`, org, id), "55000")
 	allocationWant(t, "end without cause", exec(`UPDATE org_asset_assignments SET valid_to=clock_timestamp() WHERE org_id=$1 AND id=$2`, org, id), "55000")

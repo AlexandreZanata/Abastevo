@@ -500,8 +500,11 @@ and preserves its unbound reservation. Exact command retries return original
 metadata without delivery; lost delivery requires another explicit resend.
 
 The first committed response supplies a 256-bit code, a fragment-only panel link
-and that link as QR payload. The panel rendering and recipient flow retain their
-own tasks. The database retains a keyed verifier only; key rotation requires
+and that link as the QR payload. The same one-time response includes a square
+matrix in row-major order with its quiet zone. The panel renders the matrix
+locally, without sending the link to an image service. Dismissing the handover
+clears the canvas, code and link. Older servers can still deliver a code and link.
+The database retains a keyed verifier only. Key rotation requires
 reissue. Status/list responses never contain the verifier or delivery. Notices
 remain PENDING_NOTIFICATION_CORE, except the end of an invitation by five wrong
 secrets: its issuer reads `idn.invitation.locked` in the inbox (BR-IDN-011).

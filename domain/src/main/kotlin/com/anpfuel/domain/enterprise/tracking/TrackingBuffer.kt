@@ -126,9 +126,9 @@ class SessionBuffer(
 /** The pure sampling, filter and gap rules (BR-GPS-017/018/019/024 on the device). */
 object TrackingSampler {
     private fun e7(degrees: Double): Int = Math.round(degrees * 10_000_000.0).toInt()
-    private fun metres(aLat: Int, aLon: Int, bLat: Int, bLon: Int): Double {
+    internal fun metres(aLat: Int, aLon: Int, bLat: Int, bLon: Int): Double {
         val p1 = Math.toRadians(aLat / 1e7); val p2 = Math.toRadians(bLat / 1e7)
-        val dp = p2 - p1; val dl = Math.toRadians((bLon - aLon) / 1e7)
+        val dp = p2 - p1; val dl = Math.toRadians((bLon.toLong() - aLon) / 1e7)
         val h = Math.sin(dp / 2).let { it * it } + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2).let { it * it }
         return 2 * TrackingSamplingPolicy.EARTH_RADIUS_METRES * Math.asin(Math.min(1.0, Math.sqrt(h)))
     }

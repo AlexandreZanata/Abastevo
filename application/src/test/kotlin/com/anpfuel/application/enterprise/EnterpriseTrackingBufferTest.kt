@@ -38,6 +38,61 @@ class EnterpriseTrackingBufferTest {
         suspend fun view() = x.session(trip)!!
     }
 
+    @Test fun `four hours in a two hundred metre radius suspends tracking until a new visible action`() = runTest {
+        val d = Drive(TrackingFixture()); d.begin()
+        d.move(1, metres = 0.0, speed = 0f)
+        repeat(119) { d.move(120, metres = 0.0, speed = 0f) }
+        d.collector.drain()
+        assertTrue(d.collector.state.value.active)
+        d.move(120, metres = 0.0, speed = 0f)
+        d.collector.drain()
+        assertFalse(d.collector.state.value.active)
+        assertNull(d.x.platform.sink)
+        assertEquals(TrackingCause.LONG_STATIONARY, d.collector.state.value.stoppedBy)
+        val suspended = d.view()
+        assertEquals(TrackingSessionState.SUSPENDED, suspended.state)
+        assertEquals(TrackingCause.LONG_STATIONARY, suspended.cause)
+        assertEquals(0, suspended.pendingFixes)
+        assertEquals(TrackingBeginResult.NO_GRANT, d.collector.begin(d.x.a.partition, d.session))
+        d.idle(30)
+        assertEquals(TrackingSessionState.RECORDING, d.x.tracking.start(d.x.account(), d.x.a, d.trip, d.x.device()).state)
+        d.x.gate.arm(d.x.a.partition, d.session)
+        assertEquals(TrackingBeginResult.STARTED, d.collector.begin(d.x.a.partition, d.session))
+        d.move(120, metres = 0.0, speed = 0f)
+        d.collector.drain()
+        assertTrue(d.collector.state.value.active)
+    }
+
+    @Test fun `stationary protection uses the sealed session policy and only continuous accepted observations`() = runTest {
+        for (hours in listOf(0, 1, 12)) {
+            val d = Drive(TrackingFixture())
+            var value = hours
+            d.x.policyAnswer = { at ->
+                EnterpriseAccessResult.Ok(TrackingPolicyRead(TrackingPolicy.EXPECTED, 2, "aviso-2026.1", at, at, value))
+            }
+            d.begin()
+            value = if (hours == 1) 0 else 1
+            d.x.refresh()
+            d.move(1, 0.0, speed = 0f)
+            repeat(29) { d.move(120, 0.0, speed = 0f) }
+            // Drive.move uses an approximate scale. At the fixture latitude that would
+            // put a nominal 201 m only 199.3 m away. Straddle the boundary explicitly.
+            val metresPerDegree = Math.toRadians(1.0) * TrackingSamplingPolicy.EARTH_RADIUS_METRES * Math.cos(Math.toRadians(15.6))
+            d.move(60, 199.0 * 108_000.0 / metresPerDegree, speed = 4f)
+            d.move(60, 2.0 * 108_000.0 / metresPerDegree, speed = 2f)
+            d.collector.drain()
+            assertTrue(d.collector.state.value.active)
+            repeat(29) { d.move(120, 0.0, speed = 0f) }
+            d.move(120, 0.0, mock = true)
+            d.move(120, 0.0, speed = 0f)
+            d.collector.drain()
+            assertTrue(d.collector.state.value.active)
+            repeat(30) { d.move(120, 0.0, speed = 0f) }
+            d.collector.drain()
+            assertEquals(hours != 1, d.collector.state.value.active)
+        }
+    }
+
     @Test fun `foreground delivery sends the first precise fix immediately and sends each eligible moving report every three seconds`() = runTest {
         val d = Drive(TrackingFixture()); d.begin()
         backgroundScope.launch { d.collector.run() }

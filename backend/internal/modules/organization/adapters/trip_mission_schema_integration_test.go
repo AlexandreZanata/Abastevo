@@ -47,13 +47,19 @@ func TestTripMissionSchemaIsForcedRLSGuardedAndAppendOnly(t *testing.T) {
 			unitSchemaCode(t, unitSchemaExec(t, m.legalFixtureState, query, args...), want)
 		})
 	}
+	maintenanceRefused := func(name, query string, args ...any) {
+		t.Helper()
+		t.Run(name, func(t *testing.T) {
+			unitSchemaCode(t, maintenanceExec(t, m.legalFixtureState, query, args...), "55000")
+		})
+	}
 	refused("head-update-without-transition", "55000", `UPDATE org_trip_missions SET state='CANCELLED',revision=revision+1 WHERE org_id=$1 AND id=$2`, org, mission)
 	refused("head-content-change", "55000", `UPDATE org_trip_missions SET title='Outro título',revision=revision+1 WHERE org_id=$1 AND id=$2`, org, mission)
-	refused("head-delete", "55000", `DELETE FROM org_trip_missions WHERE org_id=$1 AND id=$2`, org, mission)
-	refused("transition-update", "55000", `UPDATE org_trip_mission_transitions SET reason='Reescrito' WHERE org_id=$1 AND mission_id=$2`, org, mission)
-	refused("transition-delete", "55000", `DELETE FROM org_trip_mission_transitions WHERE org_id=$1 AND mission_id=$2`, org, mission)
-	refused("receipt-update", "55000", `UPDATE org_trip_mission_commands SET result_state='DRAFT' WHERE org_id=$1 AND mission_id=$2`, org, mission)
-	refused("receipt-truncate", "55000", `TRUNCATE org_trip_mission_commands`)
+	maintenanceRefused("head-delete", `DELETE FROM org_trip_missions WHERE org_id=$1 AND id=$2`, org, mission)
+	maintenanceRefused("transition-update", `UPDATE org_trip_mission_transitions SET reason='Reescrito' WHERE org_id=$1 AND mission_id=$2`, org, mission)
+	maintenanceRefused("transition-delete", `DELETE FROM org_trip_mission_transitions WHERE org_id=$1 AND mission_id=$2`, org, mission)
+	maintenanceRefused("receipt-update", `UPDATE org_trip_mission_commands SET result_state='DRAFT' WHERE org_id=$1 AND mission_id=$2`, org, mission)
+	maintenanceRefused("receipt-truncate", `TRUNCATE org_trip_mission_commands`)
 	refused("head-born-assigned", "23514", `INSERT INTO org_trip_missions(org_id,id,unit_id,title,starts_at,ends_at,state,revision,created_by,created_by_membership_id,create_operation_id)
  VALUES($1,$2,$3,'Missão',clock_timestamp(),clock_timestamp()+interval '1 hour','DRAFT',2,$4,$5,$6)`, org, onboardingID(t), m.unit, m.actor.AccountID, m.member, onboardingID(t))
 	refused("head-on-implement", "23514", `INSERT INTO org_trip_missions(org_id,id,unit_id,asset_id,title,starts_at,ends_at,state,revision,created_by,created_by_membership_id,create_operation_id)

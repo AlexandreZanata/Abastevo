@@ -34,8 +34,19 @@ func TestIntakeSchemaRejectsInvalidClaimsAndEmptyMutation(t *testing.T) {
 		if e := f.Admin.QueryRow(t.Context(), `SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid=$1::regclass`, table).Scan(&forced); e != nil || !forced {
 			t.Fatal("intake RLS missing", e)
 		}
-		for _, verb := range []string{"UPDATE " + table + " SET org_id=org_id WHERE false", "DELETE FROM " + table + " WHERE false", "TRUNCATE " + table + " CASCADE"} {
-			e := database.WithOrgTx(t.Context(), f.Runtime, f.Organizations[0].Scope(t), func(tx pgx.Tx) error { _, e := tx.Exec(t.Context(), verb); return e })
+		update := "UPDATE " + table + " SET org_id=org_id WHERE false"
+		for _, verb := range []string{update, "DELETE FROM " + table + " WHERE false", "TRUNCATE " + table + " CASCADE"} {
+			var e error
+			// Only the operations table has runtime UPDATE. Its trigger must
+			// reject the statement even when the query would affect no rows.
+			if table == "org_sync_operations" && verb == update {
+				e = database.WithOrgTx(t.Context(), f.Runtime, f.Organizations[0].Scope(t), func(tx pgx.Tx) error {
+					_, err := tx.Exec(t.Context(), verb)
+					return err
+				})
+			} else {
+				e = f.GuardExec(t, f.Organizations[0].Scope(t), verb)
+			}
 			var p *pgconn.PgError
 			if !errors.As(e, &p) || p.Code != "55000" {
 				t.Fatal("intake append-only mutation admitted", table, e)

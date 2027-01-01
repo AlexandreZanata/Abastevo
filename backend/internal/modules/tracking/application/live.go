@@ -51,6 +51,7 @@ func (r LiveReadRequest) Validate() error {
 }
 
 type LiveListRequest struct {
+	WithoutTracking bool
 	AlertRequest
 	PageAfter     *string
 	Watch         []WatchTrip
@@ -61,6 +62,9 @@ type LiveListRequest struct {
 
 func (r LiveListRequest) Validate() error {
 	if (r.UnitID != "" && !canonicalID(r.UnitID)) || r.SinceRevision < 0 || r.Limit < 1 || r.Limit > MaxLivePage {
+		return ErrMalformed
+	}
+	if r.WithoutTracking && (r.PageAfter == nil || !r.AlertRequest.Skip) {
 		return ErrMalformed
 	}
 	if r.PageAfter != nil && (*r.PageAfter != "" && !canonicalID(*r.PageAfter) || r.Watch != nil || r.SinceRevision != 0) {
@@ -98,6 +102,7 @@ type LiveRecord struct {
 }
 
 type LiveTripView struct {
+	MissingReason       string
 	Source              string
 	TripID              string
 	SessionID           string

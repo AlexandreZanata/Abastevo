@@ -58,4 +58,5 @@
     <string name="enterprise_tracking_unconfirmed">No accepted batch yet</string>
     <string name="enterprise_tracking_receipts">Accepted %1$d · Pending %2$d · Not accepted %3$d</string>
     <string name="enterprise_tracking_send_queue">Send eligible company items</string>
+    <string name="enterprise_tracking_cause_stationary">Tracking paused after a long stop. Open the trip to resume.</string>
 </resources>

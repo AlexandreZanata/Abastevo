@@ -87,7 +87,7 @@ func TestOrganizationTemplateIsolation(t *testing.T) {
 			FROM pg_roles WHERE rolname = current_user`).Scan(&role, &privileged); err != nil {
 			t.Fatal(err)
 		}
-		if role != f.RuntimeRole || privileged {
+		if role != f.RuntimeLogin() || privileged {
 			t.Fatal("fixture did not use a separate ordinary login")
 		}
 		assertNoOrganizationScope(t, f.Runtime)
@@ -299,6 +299,8 @@ func TestOrganizationTemplateIsolation(t *testing.T) {
 		}
 	})
 
+	// Only the ordinary fixture role is deliberately made unsafe below.
+	// Its connection, not the separate script login, must be rejected.
 	for _, privilege := range []string{"BYPASSRLS", "CREATEROLE"} {
 		t.Run("runtime privilege "+privilege+" is refused", func(t *testing.T) {
 			role := pgx.Identifier{f.RuntimeRole}.Sanitize()
@@ -310,7 +312,7 @@ func TestOrganizationTemplateIsolation(t *testing.T) {
 					t.Error(err)
 				}
 			})
-			err := database.WithOrgTx(ctx, f.Runtime, a.Scope(t), func(pgx.Tx) error {
+			err := database.WithOrgTx(ctx, f.Maintenance, a.Scope(t), func(pgx.Tx) error {
 				t.Error("privileged runtime reached repository work")
 				return nil
 			})
@@ -334,7 +336,7 @@ func TestOrganizationTemplateIsolation(t *testing.T) {
 				t.Error(err)
 			}
 		})
-		err := database.WithOrgTx(ctx, f.Runtime, a.Scope(t), func(pgx.Tx) error {
+		err := database.WithOrgTx(ctx, f.Maintenance, a.Scope(t), func(pgx.Tx) error {
 			t.Error("privileged membership reached repository work")
 			return nil
 		})
@@ -353,10 +355,10 @@ func TestOrganizationTemplateIsolation(t *testing.T) {
 			}
 		})
 		var count int
-		if err := f.Runtime.QueryRow(ctx, `SELECT count(*) FROM org_example_parent`).Scan(&count); err != nil || count != 0 {
+		if err := f.Maintenance.QueryRow(ctx, `SELECT count(*) FROM org_example_parent`).Scan(&count); err != nil || count != 0 {
 			t.Fatal("table owner bypassed forced RLS")
 		}
-		err := database.WithOrgTx(ctx, f.Runtime, a.Scope(t), func(pgx.Tx) error {
+		err := database.WithOrgTx(ctx, f.Maintenance, a.Scope(t), func(pgx.Tx) error {
 			t.Error("table owner reached repository work")
 			return nil
 		})

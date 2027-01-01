@@ -386,7 +386,7 @@ func TestRefusedAccessRecordServesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	role := pgx.Identifier{f.db.RuntimeRole}.Sanitize()
+	role := f.db.RuntimePrivilegeRole(t, "org_sensitive_access_events", "INSERT")
 	if _, err := f.db.Admin.Exec(ctx, "REVOKE INSERT ON org_sensitive_access_events FROM "+role); err != nil {
 		t.Fatal(err)
 	}

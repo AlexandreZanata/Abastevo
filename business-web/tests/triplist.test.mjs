@@ -120,3 +120,25 @@ test('a lost answer keeps the list, a refusal empties it and another company dro
   slow.resolve(page([row])); await work; assert.equal(late.calls[0][2].aborted, true); assert.equal(late.c.state.items.length, 0);
   const none = fixture(undefined, { ...authority, permissions: ['trip.trip.review'] }); await none.c.list(); assert.equal(none.calls.length, 0);
 });
+
+test('BR-FUEL-038: approved purchases cover the whole trip, separate products and survive a partial list', async () => {
+  const groups = [
+    { product: 'DIESEL_S10', unit: 'L', quantity: '1000500', paid_centavos: '9007199254740993', count: 21 },
+    { product: 'CNG', unit: 'M3', quantity: '2000', paid_centavos: '1000', count: 1 },
+  ];
+  const handler = trip_purchases => fixture(path => path === 'fuelings/review/list' ? { ...page([fuel], 'next'), trip_purchases } : undefined).c;
+  const c = handler(groups);
+  await c.list(); await c.open(trip);
+  assert.deepEqual(c.state.fuels.purchases, groups);
+  const { purchaseLines } = await load('triplistpanel');
+  const lines = purchaseLines(c.state.fuels.purchases).map(line => line.replace(/\u00a0/g, ' '));
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /1\.000,5 L .*90\.071\.992\.547\.409,93/);
+  assert.match(lines[1], /2 m³ .*10,00/);
+  for (const bad of [[groups[0], groups[0]], [{ ...groups[0], unit: 'M3' }], [{ ...groups[0], quantity: '-1' }], [{ ...groups[0], paid_centavos: 0 }]]) {
+    const lost = handler(bad);
+    await lost.list(); await lost.open(trip);
+    assert.equal(lost.state.trip.id, trip);
+    assert.equal(lost.state.fuels.state, 'failed');
+  }
+});

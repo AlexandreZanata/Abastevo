@@ -32,6 +32,7 @@ function intelErrorMessage(err: unknown): string {
 }
 
 export interface KpiValueItem {
+  reference?: { source: string; positive?: string; negative?: string };
   indicatorId: string;
   namePt: string;
   status: string;
@@ -259,7 +260,25 @@ export class IntelligenceApi implements IntelligenceSource {
       if (pending !== undefined && (typeof pending !== 'string' || !/^\d{1,19}$/.test(pending) || r.unit !== 'centavos')) {
         throw new ApiError('unavailable');
       }
+      const source = r.reference_source, positive = r.positive_centavos, negative = r.negative_centavos;
+      let reference: KpiValueItem['reference'];
+      // Previous servers did not return any of these fields. When present,
+      // the parts must reconcile exactly, even outside the safe integer range.
+      if (source !== undefined || positive !== undefined || negative !== undefined) {
+        if (r.indicator_id !== 'IND-016' || r.unit !== 'centavos' || typeof source !== 'string' ||
+            !['OFFICIAL', 'COMMUNITY', 'ANNOUNCED', 'NEGOTIATED'].includes(source)) throw new ApiError('unavailable');
+        if (r.status === 'COMPUTED') {
+          if (typeof positive !== 'string' || !/^\d{1,19}$/.test(positive) ||
+              typeof negative !== 'string' || !/^(?:0|-[1-9]\d{0,18})$/.test(negative) ||
+              BigInt(positive) + BigInt(negative) !== BigInt(display)) throw new ApiError('unavailable');
+          reference = { source, positive, negative };
+        } else {
+          if (positive !== undefined || negative !== undefined) throw new ApiError('unavailable');
+          reference = { source };
+        }
+      }
       return { indicatorId: r.indicator_id, namePt: r.name_pt, status: r.status, displayValue: display,
+        ...(reference && { reference }),
         unit: r.unit, sampleSmall: r.sample_small, insufficiencyReason: reason, approvedCount: count(r.approved_count),
         pendingCount: count(r.pending_count), pendingCentavos: pending, excludedCount: count(r.excluded_count), parts: parseParts(r) };
     });

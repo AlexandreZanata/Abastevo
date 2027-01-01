@@ -103,6 +103,10 @@ The four distances of a trip (planned, engine estimate, GPS, odometer) are four 
 - **BR-GPS-004 — Visible indicator.** While `RECORDING`, an ongoing notification names the organization, says that tracking is active and offers a stop action, and every enterprise screen shows the same state; when the notification cannot be shown (permission denied or channel blocked) recording does not start and the result is `NOTIFICATION_BLOCKED`.
 - **BR-GPS-005 — The trip never depends on location.** A denied permission, an approximate-only grant, a disabled provider, a blocked notification or a disabled capability never prevents starting, running or finishing a trip; the trip shows what is missing.
 - **BR-GPS-006 — Capability and policy.** A session is created only when the organization has the tracking capability and its policy is `OPTIONAL` or `EXPECTED`; with `EXPECTED` a trip without recording is marked "sem rastreamento" with its reason for supervisors; turning the capability off stops new sessions and keeps stored data readable until retention.
+  The live panel fetches a separate, audited page on demand under `gps.location.read_live`. It lists
+  in-progress trips only, with vehicle, unit, trip and the last reported reason. A session keeps its
+  opening policy. Without a session, use the policy in force at server intake of the trip and report
+  `NOT_STARTED`. Never infer a permission denial, coordinates or driver intent from missing data.
 - **BR-GPS-007 — Precision is detected.** At each start and resume the app requests fine and coarse location together and records which was granted; with an approximate-only grant fixes are flagged coarse, the track quality is at most `APPROXIMATE`, and no GPS distance and no geofence event is derived from them.
 - **BR-GPS-008 — One session per trip.** A trip has at most one tracking session, whose state is one of `NOT_STARTED`, `RECORDING`, `SUSPENDED`, `INTERRUPTED`, `ENDED`; every transition is a recorded operation with actor, instant and reason (§6.1).
 - **BR-GPS-009 — Pause suspends.** When the trip becomes `PAUSED` the session becomes `SUSPENDED`: location updates are removed and the service stops; recording returns only when the driver resumes the trip on the visible trip screen.
@@ -113,6 +117,11 @@ The four distances of a trip (planned, engine estimate, GPS, odometer) are four 
 - **BR-GPS-014 — Owner binding.** A session and its buffer belong to the account, origin, organization, membership and device that started it; a change of account, context or membership stops collection, and the buffer is never rebound to another owner (BR-OFFL-003).
 - **BR-GPS-015 — Watchdog.** Every 30 seconds while `RECORDING` the service re-checks permission, precision, provider, notification visibility, owner and trip state, because a change may arrive without a callback; a failed check moves the session to the state that the cause requires.
 - **BR-GPS-016 — Long stationary guard.** After 4 hours (default; range 1 to 12 hours, or disabled) without leaving a 200 m radius, the app suspends the session with reason `LONG_STATIONARY`, tells the driver, and resumes only by the driver's action.
+  The policy field `stationary_hours` is independent of the supervisor's long-stop alert. Zero
+  disables the guard. The phone freezes the limit on session creation. It compares accepted fixes
+  with one in-memory anchor using monotonic time, including fixes between recorded heartbeats.
+  Leaving the radius, a gap over 180 seconds, a declared gap or a new listener starts a new window.
+  The trip continues. The driver sees a private notification and a reason on the trip screen.
 - **BR-GPS-017 — Fix quality filter.** A fix is accepted only when its coordinates are finite, it is at most 15 seconds old at collection, its accuracy is known and at most 50 m (precise mode), the speed implied from the previous accepted fix is at most 70 m/s and it is not flagged as mock; rejected fixes are counted by reason and not stored.
 - **BR-GPS-018 — Adaptive sampling.** Accepted fixes are recorded according to the versioned policy of §10.2 (defaults: every 3 seconds during detectable movement with precise permission, a heartbeat every 120 seconds when stationary).
 - **BR-GPS-019 — Battery economy.** Below 15 % of battery and not charging, the routine interval becomes 30 seconds, the change is recorded on the session and shown to the driver; the app does not ask for a battery-optimisation exemption by default.

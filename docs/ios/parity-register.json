@@ -541,12 +541,7 @@
         "EvTripPlanning",
         "TankFillUseCase"
       ],
-      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz.",
-      "reviewed": {
-        "change": "4ffe3e94313e",
-        "as": "equivalent",
-        "why": "NavigationDestination(plan:) already opens only a saved route plan, never a recorded or imported track."
-      }
+      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz."
     },
     "navigation": {
       "android": [
@@ -618,12 +613,7 @@
         "EvCatalog",
         "EvTripPlanning"
       ],
-      "acceptance": "Filtros, conectores, alcance, rota e dados ausentes.",
-      "reviewed": {
-        "change": "33a0e906b176",
-        "as": "equivalent",
-        "why": "An unknown road time is never written as zero minutes: the iPhone shows the distance alone."
-      }
+      "acceptance": "Filtros, conectores, alcance, rota e dados ausentes."
     },
     "charging-community": {
       "android": [
@@ -1138,7 +1128,12 @@
       ],
       "ios": [
         "AnpFuelShell/EnterpriseTrackingView"
-      ]
+      ],
+      "reviewed": {
+        "change": "5da9bc540315",
+        "as": "pending",
+        "why": "Pause recording after the configured time without movement (four hours by default, zero disables the guard). Notify the driver and require an explicit resume without pausing the trip. Keep the session threshold across offline retries."
+      }
     },
     "company-checklists": {
       "android": [
@@ -2124,7 +2119,12 @@
         "EnterpriseTrackingPolicy",
         "EnterpriseTrackingSampler",
         "EnterpriseTrackingSession"
-      ]
+      ],
+      "reviewed": {
+        "change": "a5b8f3971ad5",
+        "as": "pending",
+        "why": "Read stationary_hours, retain the session threshold offline and suspend recording after stationary fixes within 200 m for the selected duration. Zero disables the guard. Resumption requires the driver, while the trip remains open."
+      }
     },
     "rules-company-fuelings": {
       "android": [
@@ -2180,12 +2180,7 @@
         "EnterpriseChecklistRun",
         "EnterpriseFieldRecord",
         "EnterpriseReturnChecklist"
-      ],
-      "reviewed": {
-        "change": "08bcab5a572d",
-        "as": "not for iOS",
-        "why": "No screen of either phone totals a work order. Only Android has a copy of the server's rule, kept equal by the cases of fuelings/work-order-total."
-      }
+      ]
     },
     "rules-company-sync": {
       "android": [
@@ -3740,6 +3735,13 @@
       "since": "e2c285539"
     },
     {
+      "unit": "company-tracking",
+      "state": "pending",
+      "what": "Pause recording after the configured time without movement (four hours by default, zero disables the guard). Notify the driver and require an explicit resume without pausing the trip. Keep the session threshold across offline retries.",
+      "risk": "high",
+      "since": "1bdacf8db"
+    },
+    {
       "unit": "company-checklists",
       "state": "pending",
       "what": "Select the vehicle from the asset shortcut among the eligible checklist options.",
@@ -4142,6 +4144,13 @@
       "what": "Scope GPS authorization to the current account, company, membership and employee and expire by both wall and elapsed time.",
       "risk": "high",
       "since": "e89346412"
+    },
+    {
+      "unit": "rules-company-tracking",
+      "state": "pending",
+      "what": "Read stationary_hours, retain the session threshold offline and suspend recording after stationary fixes within 200 m for the selected duration. Zero disables the guard. Resumption requires the driver, while the trip remains open.",
+      "risk": "high",
+      "since": "1bdacf8db"
     },
     {
       "unit": "rules-company-fuelings",

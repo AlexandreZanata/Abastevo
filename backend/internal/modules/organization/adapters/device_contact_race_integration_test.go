@@ -99,7 +99,7 @@ func TestDeviceContactProofExpiresWhileWaitingForRoot(t *testing.T) {
 		case <-ctx.Done():
 			t.Fatal("root wait/expiry not observed")
 		case <-tick.C:
-			if e := fx.f.Admin.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE usename=$1 AND wait_event_type='Lock' AND query LIKE '%name: LockDeviceContactRoot%'),clock_timestamp()>=$2`, fx.f.RuntimeRole, a.ProofExpires).Scan(&waited, &expired); e != nil {
+			if e := fx.f.Admin.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE usename=$1 AND wait_event_type='Lock' AND query LIKE '%name: LockDeviceContactRoot%'),clock_timestamp()>=$2`, fx.f.RuntimeLogin(), a.ProofExpires).Scan(&waited, &expired); e != nil {
 				t.Fatal(e)
 			}
 		}

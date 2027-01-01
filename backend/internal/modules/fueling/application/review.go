@@ -171,9 +171,20 @@ type ReviewItem struct {
 	AmendmentPending bool `json:"amendment_pending,omitempty"`
 }
 
+// TripPurchase groups approved purchases for one product and unit. It
+// carries no measured consumption or usage allocation (BR-FUEL-038).
+type TripPurchase struct {
+	Product      string `json:"product"`
+	Unit         string `json:"unit"`
+	Quantity     string `json:"quantity"`
+	PaidCentavos string `json:"paid_centavos"`
+	Count        int64  `json:"count"`
+}
+
 type ReviewPage struct {
-	Items  []ReviewItem
-	NextID string
+	TripPurchases []TripPurchase
+	Items         []ReviewItem
+	NextID        string
 }
 
 type RevisionEvidence struct {

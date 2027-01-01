@@ -28,6 +28,20 @@ func livePage(ctx context.Context, tx pgx.Tx, org string, request app.LiveListRe
 		if after == "" {
 			after = "00000000-0000-0000-0000-000000000000"
 		}
+		if request.WithoutTracking {
+			rows, err := q.ExpectedWithoutRecording(ctx, trackingq.ExpectedWithoutRecordingParams{OrgID: org, AfterID: after, Unit: request.UnitID, PageSize: int32(request.Limit + 1)})
+			if err != nil {
+				return err
+			}
+			if len(rows) > request.Limit {
+				rows = rows[:request.Limit]
+				out.NextTripID = rows[len(rows)-1].Trip
+			}
+			for _, row := range rows {
+				out.Items = append(out.Items, app.LiveTripView{TripID: row.Trip, AssetLabel: row.AssetLabel, UnitName: row.UnitLabel, MissingReason: row.Reason})
+			}
+			return nil
+		}
 		trips, err = q.LiveRoster(ctx, trackingq.LiveRosterParams{OrgID: org, AfterID: after, Unit: request.UnitID, Observed: timestamp(now), PageSize: int32(request.Limit + 1)})
 		if err != nil {
 			return err

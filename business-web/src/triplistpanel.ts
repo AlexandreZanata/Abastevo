@@ -3,6 +3,7 @@ import { intervalLabel, reviewBox } from './dispatchreview.js';
 import { shares } from './expensereviewpanel.js';
 import { CATEGORIES } from './expensereviews.js';
 import { dateTime, money, product, quantity } from './format.js';
+import type { tripPurchases } from './fuelreviews.js';
 import { STATES as FUEL_STATES } from './fuelreviewpanel.js';
 import { formatMeter } from './meters.js';
 import { controls } from './privatepanel.js';
@@ -17,6 +18,17 @@ function used({ usage, approved }: TripRecord): string {
 }
 // Each opener belongs to the review section, which has the decision.
 export interface TripLinks { trip: (id: string) => void; held: () => void; fuel: (id: string) => void; expense: (id: string) => void }
+
+export function purchaseLines(groups: ReturnType<typeof tripPurchases>): string[] {
+  const units = { L: 'L', M3: 'm³', KWH: 'kWh' };
+  return groups.map(v => {
+    const milli = BigInt(v.quantity);
+    const fraction = String(milli % 1000n).padStart(3, '0').replace(/0+$/, '');
+    const amount = (milli / 1000n).toLocaleString('pt-BR') + (fraction ? ',' + fraction : '');
+    return [product(v.product), amount + ' ' + units[v.unit as keyof typeof units], money(v.paid_centavos),
+      v.count + (v.count === 1 ? ' compra' : ' compras')].join(' · ');
+  });
+}
 
 export function mountTripList(doc: Document, api: CompanyTransport, lost: (message: string) => void, links: TripLinks) {
   const { make, form, area, button, input, select, panel, title, retry, update } = controls(doc, 'triplist');
@@ -90,6 +102,14 @@ export function mountTripList(doc: Document, api: CompanyTransport, lost: (messa
   }
   function drawCosts({ fuels, expenses }: TripList['state']) {
     if (fuels.state === 'ready') {
+      if (fuels.purchases?.length) {
+        const summary = make(costs, 'li');
+        make(summary, 'strong', '', 'Comprado durante a viagem');
+        make(summary, 'p', '', 'Somente compras aprovadas no seu acesso, em todas as páginas. Esses valores não medem o consumo nem entram no rateio da viagem.', 'field-help');
+        for (const line of purchaseLines(fuels.purchases)) make(summary, 'p', '', line);
+      } else if (fuels.purchases && fuels.items.length) {
+        make(costs, 'li', '', 'Nenhuma compra aprovada nesta viagem no seu acesso.');
+      }
       for (const v of fuels.items) cost(['Abastecimento', date(v.day), product(v.product), quantity(v.quantity, v.unit), money(v.paid), FUEL_STATES[v.review as keyof typeof FUEL_STATES]].join(' · '),
         'Abrir abastecimento', () => { links.fuel(v.id); });
       if (!fuels.items.length) make(costs, 'li', '', 'Nenhum abastecimento ligado a esta viagem na sua consulta.');

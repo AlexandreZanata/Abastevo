@@ -399,7 +399,7 @@ func TestStateIntakeRacesTheSuspensionInBothOrders(t *testing.T) {
 				defer ticker.Stop()
 				for {
 					var count int
-					if err := x.f.Admin.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock'`, x.f.RuntimeRole).Scan(&count); err != nil {
+					if err := x.f.Admin.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock'`, x.f.RuntimeLogin()).Scan(&count); err != nil {
 						t.Fatal(err)
 					}
 					if count >= n {
@@ -501,7 +501,7 @@ func TestStateIntakeSchemaGuardsAndForeignHistory(t *testing.T) {
 		`DELETE FROM org_sync_state_intakes`,
 		`TRUNCATE org_sync_state_intakes,org_held_fuelings`,
 	} {
-		lateSQLCode(t, unitSchemaExec(t, x.legalFixtureState, verb), "55000")
+		lateSQLCode(t, maintenanceExec(t, x.legalFixtureState, verb), "55000")
 	}
 	insert := func(op protocol.Operation, condition, disposition, result, code string, declared time.Time) error {
 		return database.WithOrgTx(t.Context(), x.f.Runtime, x.scope, func(tx pgx.Tx) error {

@@ -74,9 +74,9 @@ VALUES($1,$2,$3,'Synthetic direct',$4,$5,3600,$6,1,$7,$8,CASE WHEN $6='CONFIRMED
 	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT DELETE ON org_asset_reservations,org_asset_blocks TO "+role+";GRANT UPDATE,DELETE ON org_asset_reservation_commands TO "+role); err != nil {
 		t.Fatal(err)
 	}
-	allocationWant(t, "reservation delete", allocationExec(t, fx, `DELETE FROM org_asset_reservations WHERE org_id=$1`, org), "55000")
-	allocationWant(t, "block delete", allocationExec(t, fx, `DELETE FROM org_asset_blocks WHERE org_id=$1`, org), "55000")
-	allocationWant(t, "receipt update", allocationExec(t, fx, `UPDATE org_asset_reservation_commands SET kind='CANCEL' WHERE org_id=$1`, org), "55000")
+	allocationWant(t, "reservation delete", maintenanceExec(t, fx, `DELETE FROM org_asset_reservations WHERE org_id=$1`, org), "55000")
+	allocationWant(t, "block delete", maintenanceExec(t, fx, `DELETE FROM org_asset_blocks WHERE org_id=$1`, org), "55000")
+	allocationWant(t, "receipt update", maintenanceExec(t, fx, `UPDATE org_asset_reservation_commands SET kind='CANCEL' WHERE org_id=$1`, org), "55000")
 	// Forced RLS: nothing is visible or writable without the organization
 	// setting, and another organization's scope sees none of these rows.
 	if err := pgx.BeginTxFunc(t.Context(), fx.f.Runtime, pgx.TxOptions{}, func(tx pgx.Tx) error {

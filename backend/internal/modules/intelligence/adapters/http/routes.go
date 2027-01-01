@@ -468,7 +468,7 @@ type workOrderSaveRequest struct {
 	PartName             string                   `json:"part_name"`
 	PartUnit             string                   `json:"part_unit"`
 	PartDeltaMilli       int64                    `json:"part_delta_milli"`
-	PartAmountCentavos   int64                    `json:"part_amount_centavos"`
+	PartAmountCentavos   *int64                   `json:"part_amount_centavos"`
 	OccurredAt           string                   `json:"occurred_at"`
 	ReadingOdometerM     *int64                   `json:"reading_odometer_m"`
 	ReadingHourS         *int64                   `json:"reading_hour_s"`
@@ -866,6 +866,12 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 		if err != nil {
 			return nil, mappedError(err)
 		}
+		var amount int64
+		if in.PartAmountCentavos != nil {
+			amount = *in.PartAmountCentavos
+		} else if in.Action == "PART_MOVEMENT" {
+			return nil, mappedError(app.ErrInvalid)
+		}
 		res, replayed, err := service.SaveWorkOrder(ctx, p.Scope, actor, p.MembershipID, app.SaveWorkOrderInput{
 			OperationID: in.OperationID, Action: in.Action, WorkOrderID: in.WorkOrderID, AssetID: in.AssetID, Kind: in.Kind,
 			OriginKind: in.OriginKind, OriginID: in.OriginID, SupplierID: in.SupplierID, Description: in.Description,
@@ -875,7 +881,7 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 			AfterTheFact: in.AfterTheFact, Reason: in.Reason, Revision: in.Revision,
 			ComponentID: in.ComponentID, ComponentKind: in.ComponentKind, SerialNumber: in.SerialNumber,
 			Position: in.Position, ComponentState: in.ComponentState, MeterValue: in.MeterValue,
-			PartCode: in.PartCode, PartName: in.PartName, PartUnit: in.PartUnit, PartDeltaMilli: in.PartDeltaMilli, PartAmountCentavos: in.PartAmountCentavos,
+			PartCode: in.PartCode, PartName: in.PartName, PartUnit: in.PartUnit, PartDeltaMilli: in.PartDeltaMilli, PartAmountCentavos: amount,
 			OccurredAt: in.OccurredAt, ReadingOdometerM: in.ReadingOdometerM, ReadingHourS: in.ReadingHourS, MissingReadingReason: in.MissingReadingReason,
 		})
 		if err != nil {

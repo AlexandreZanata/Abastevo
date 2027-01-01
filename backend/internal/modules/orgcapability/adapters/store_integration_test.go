@@ -526,7 +526,7 @@ func TestCapabilityGuardJoinsExistingAuditTransaction(t *testing.T) {
 	if err := store.Run(ctx, a, "fuelings", domain.Manage, mutate); !errors.Is(err, domain.ErrInvalid) {
 		t.Fatal(err)
 	}
-	if _, err := f.Admin.Exec(ctx, "REVOKE SELECT ON org_capabilities FROM "+pgx.Identifier{f.RuntimeRole}.Sanitize()); err != nil {
+	if _, err := f.Admin.Exec(ctx, "REVOKE SELECT ON org_capabilities FROM "+pgx.Identifier{f.RuntimeLogin()}.Sanitize()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.State(ctx, a, "fuelings"); !errors.Is(err, domain.ErrUnavailable) {

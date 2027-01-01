@@ -454,3 +454,14 @@ test('BR-KPI-014: no text of the indicators and findings calls a price differenc
   assert.equal(kpiLine({ indicatorId: 'IND-016', namePt: 'Diferença em relação à referência (1 de 2 comparados)', status: 'COMPUTED', displayValue: '4000', unit: 'centavos', approvedCount: 1, excludedCount: 0 }).replace(/\u00a0/g, ' '),
     'Diferença em relação à referência (1 de 2 comparados): R$ 40,00');
 });
+
+test('IND-016: show one named source, both signed totals and the coverage together', async () => {
+  const value = (extra = {}) => indicator('IND-016', 'Diferença em relação à referência (2 de 3 comparados)', 'centavos',
+    { reference_source: 'OFFICIAL', display_value: '3100', positive_centavos: '4000', negative_centavos: '-900', approved_count: 2, excluded_count: 1, ...extra });
+  const answer = await shown({ values: [value()] });
+  assert.match(answer.lines[0][0], /2 de 3 comparados.*R\$ 31,00.*Referência oficial.*Acima.*R\$ 40,00.*Abaixo.*-R\$ 9,00/);
+  for (const inconsistent of [{ reference_source: 'MIXED' }, { negative_centavos: '900' }, { positive_centavos: '3999' },
+    { negative_centavos: undefined }, { positive_centavos: '9999999999999999999999' }]) {
+    await assert.rejects(shown({ values: [value(inconsistent)] }));
+  }
+});

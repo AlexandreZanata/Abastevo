@@ -58,4 +58,5 @@
     <string name="enterprise_tracking_unconfirmed">尚无已接受的批次</string>
     <string name="enterprise_tracking_receipts">已接受 %1$d · 待处理 %2$d · 未接受 %3$d</string>
     <string name="enterprise_tracking_send_queue">发送企业可提交的待处理项目</string>
+    <string name="enterprise_tracking_cause_stationary">长时间停留后已暂停跟踪。打开行程即可恢复。</string>
 </resources>

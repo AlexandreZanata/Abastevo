@@ -38,7 +38,10 @@ ORDER BY l.document_id;
 -- Only the fuelings within the reviewer's reach are listed (B-BR-EMP-700).
 -- A trip lists only its linked fuelings (B-BR-EMP-707). An approved fueling
 -- with an open proposal waits for a decision too (B-BR-EMP-765).
-SELECT f.id::text AS fueling_id,f.asset_id::text AS asset_id,f.product,f.unit,COALESCE(r.corrected_quantity,f.quantity)::bigint AS quantity,
+-- The optional summary shares the row scope and snapshot. Ordinary queues
+-- can still use the keyset index without building the trip aggregation.
+WITH visible AS NOT MATERIALIZED (
+SELECT f.id AS fueling_id,f.asset_id::text AS asset_id,f.product,f.unit,COALESCE(r.corrected_quantity,f.quantity)::bigint AS quantity,
        COALESCE(r.corrected_paid_centavos,f.paid_centavos)::bigint AS paid_centavos,
        COALESCE(e.reporting_day::text,'')::text AS reporting_day,r.sequence,r.state,p.waits::boolean AS amendment_pending
 FROM org_fuelings f
@@ -60,7 +63,20 @@ WHERE f.org_id=sqlc.arg('org_id')::text::uuid
   AND (sqlc.arg(reach_all)::boolean OR f.unit_id=ANY(sqlc.arg(reach_units)::text[]::uuid[]) OR f.cost_centre_id=ANY(sqlc.arg(reach_cost_centres)::text[]::uuid[])
   OR f.asset_id=ANY(sqlc.arg(reach_assets)::text[]::uuid[]) OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=f.org_id AND l.team_id=ANY(sqlc.arg(reach_teams)::text[]::uuid[]) AND l.employee_id IN(f.author_employee_id,f.responsible_employee_id)
    AND l.started_at<=f.received_at AND(l.ended_at IS NULL OR l.ended_at>f.received_at)))
-ORDER BY f.id LIMIT sqlc.arg('row_limit')::int;
+), purchases AS (
+ SELECT product,unit,sum(quantity)::text AS quantity,sum(paid_centavos)::text AS paid_centavos,count(*) AS count
+ FROM visible
+ WHERE sqlc.arg('trip_id')::text<>'' AND sqlc.arg('history')::boolean
+   AND sqlc.arg('after_id')::text='' AND state='APPROVED'
+ GROUP BY product,unit
+)
+SELECT v.fueling_id::text AS fueling_id,v.asset_id,v.product,v.unit,v.quantity,v.paid_centavos,
+       v.reporting_day,v.sequence,v.state,v.amendment_pending,
+       CASE WHEN sqlc.arg('trip_id')::text<>'' AND sqlc.arg('history')::boolean AND sqlc.arg('after_id')::text=''
+            THEN COALESCE((SELECT jsonb_agg(p ORDER BY p.product,p.unit) FROM purchases p),'[]'::jsonb)
+            ELSE '[]'::jsonb END::jsonb AS trip_purchases
+FROM visible v
+ORDER BY v.fueling_id LIMIT sqlc.arg('row_limit')::int;
 
 -- name: ReadFuelingDecision :one
 SELECT sequence,state FROM org_fueling_review_entries

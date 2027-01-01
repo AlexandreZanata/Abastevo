@@ -118,7 +118,7 @@ html:is(:lang(en), :lang(es)) .topnav a { padding-inline: 0.5rem; }
 .nav-button span::after { top: 6px; }
 .site-nav { display: none; position: fixed; top: 64px; left: 0; right: 0; bottom: 0; z-index: 60; flex-direction: column; padding: 1rem clamp(1rem, 4vw, 4rem) 2rem; overflow-y: auto; background: #000000; }
 .nav-toggle[open] .site-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; column-gap: 1rem; }
-.site-nav a { display: flex; align-items: center; min-height: 52px; border-bottom: 1px solid #262626; color: #ffffff; font-family: var(--font-display); font-size: 1.0625rem; font-weight: 600; line-height: 1.25; text-decoration: none; }
+.site-nav a { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; overflow-wrap: anywhere; min-height: 52px; border-bottom: 1px solid #262626; color: #ffffff; font-family: var(--font-display); font-size: 1.0625rem; font-weight: 600; line-height: 1.25; text-decoration: none; }
 .site-nav a:hover { color: #63e7b3; }
 /* B-BR-SEO-76: where the reader is, as in landing/static/assets/styles.css. */
 .topnav a[aria-current] { position: relative; }

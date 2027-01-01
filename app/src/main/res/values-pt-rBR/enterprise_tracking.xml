@@ -58,4 +58,5 @@
     <string name="enterprise_tracking_unconfirmed">Nenhum lote aceito até agora</string>
     <string name="enterprise_tracking_receipts">Aceitos %1$d · Pendentes %2$d · Não aceitos %3$d</string>
     <string name="enterprise_tracking_send_queue">Enviar pendências liberadas da empresa</string>
+    <string name="enterprise_tracking_cause_stationary">Rastreamento pausado após uma parada prolongada. Abra a viagem para retomar.</string>
 </resources>

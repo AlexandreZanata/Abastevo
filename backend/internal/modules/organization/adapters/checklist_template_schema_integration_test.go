@@ -42,17 +42,21 @@ func TestChecklistTemplateSchemaGuardsAndIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	for label, statement := range map[string]string{
-		"rewrite a published version name":  `UPDATE org_checklist_template_versions SET name='Reescrita' WHERE org_id=$1 AND template_id=$2 AND version=1`,
-		"rewrite a published item":          `UPDATE org_checklist_template_items SET critical=false WHERE org_id=$1 AND template_id=$2 AND version=1`,
-		"rewrite a published target":        `UPDATE org_checklist_template_targets SET category_id=NULL WHERE org_id=$1 AND template_id=$2`,
-		"rewrite a policy revision":         `UPDATE org_checklist_policy_revisions SET mode='WARN' WHERE org_id=$1 AND template_id=$2`,
-		"rewrite a receipt":                 `UPDATE org_checklist_template_commands SET request_hash=repeat('0',64) WHERE org_id=$1 AND template_id=$2`,
-		"delete a version":                  `DELETE FROM org_checklist_template_versions WHERE org_id=$1 AND template_id=$2 AND version=1`,
-		"delete an item":                    `DELETE FROM org_checklist_template_items WHERE org_id=$1 AND template_id=$2`,
-		"delete a target":                   `DELETE FROM org_checklist_template_targets WHERE org_id=$1 AND template_id=$2`,
-		"delete a policy revision":          `DELETE FROM org_checklist_policy_revisions WHERE org_id=$1 AND template_id=$2`,
-		"delete a receipt":                  `DELETE FROM org_checklist_template_commands WHERE org_id=$1 AND template_id=$2`,
-		"delete the template":               `DELETE FROM org_checklist_templates WHERE org_id=$1 AND id=$2`,
+		"rewrite a published version name": `UPDATE org_checklist_template_versions SET name='Reescrita' WHERE org_id=$1 AND template_id=$2 AND version=1`,
+		"rewrite a published item":         `UPDATE org_checklist_template_items SET critical=false WHERE org_id=$1 AND template_id=$2 AND version=1`,
+		"rewrite a published target":       `UPDATE org_checklist_template_targets SET category_id=NULL WHERE org_id=$1 AND template_id=$2`,
+		"rewrite a policy revision":        `UPDATE org_checklist_policy_revisions SET mode='WARN' WHERE org_id=$1 AND template_id=$2`,
+		"rewrite a receipt":                `UPDATE org_checklist_template_commands SET request_hash=repeat('0',64) WHERE org_id=$1 AND template_id=$2`,
+		"delete a version":                 `DELETE FROM org_checklist_template_versions WHERE org_id=$1 AND template_id=$2 AND version=1`,
+		"delete an item":                   `DELETE FROM org_checklist_template_items WHERE org_id=$1 AND template_id=$2`,
+		"delete a target":                  `DELETE FROM org_checklist_template_targets WHERE org_id=$1 AND template_id=$2`,
+		"delete a policy revision":         `DELETE FROM org_checklist_policy_revisions WHERE org_id=$1 AND template_id=$2`,
+		"delete a receipt":                 `DELETE FROM org_checklist_template_commands WHERE org_id=$1 AND template_id=$2`,
+		"delete the template":              `DELETE FROM org_checklist_templates WHERE org_id=$1 AND id=$2`,
+	} {
+		allocationWant(t, label, maintenanceExec(t, fx, statement, org, id), "55000")
+	}
+	for label, statement := range map[string]string{
 		"change the context":                `UPDATE org_checklist_templates SET context='RETURN',revision=revision+1 WHERE org_id=$1 AND id=$2`,
 		"move back to version 1":            `UPDATE org_checklist_templates SET version=1,revision=revision+1 WHERE org_id=$1 AND id=$2`,
 		"skip a revision":                   `UPDATE org_checklist_templates SET policy_revision=policy_revision+1,revision=revision+2 WHERE org_id=$1 AND id=$2`,
@@ -70,7 +74,7 @@ func TestChecklistTemplateSchemaGuardsAndIsolation(t *testing.T) {
 		}
 		allocationWant(t, label, allocationExec(t, fx, statement, org, id), want)
 	}
-	allocationWant(t, "truncate versions", allocationExec(t, fx, `TRUNCATE org_checklist_template_versions CASCADE`), "55000")
+	allocationWant(t, "truncate versions", maintenanceExec(t, fx, `TRUNCATE org_checklist_template_versions CASCADE`), "55000")
 	// A committed version is closed before any row check; the flag rule itself
 	// is a table constraint.
 	allocationWant(t, "critical optional item", allocationExec(t, fx, `INSERT INTO org_checklist_template_items(org_id,template_id,version,position,label,critical,optional,photo_on_not_ok) VALUES($1,$2,2,9,'x',true,true,false)`, org, id), "55000")

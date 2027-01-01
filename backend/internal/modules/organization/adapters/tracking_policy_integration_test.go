@@ -80,7 +80,7 @@ func TestTrackingPolicyConcurrentChangesConvergeInBothOrders(t *testing.T) {
 			defer ticker.Stop()
 			for {
 				var blocked int
-				if err := x.f.Admin.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND pg_blocking_pids(pid)<>'{}'`, x.f.RuntimeRole).Scan(&blocked); err != nil {
+				if err := x.f.Admin.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND pg_blocking_pids(pid)<>'{}'`, x.f.RuntimeLogin()).Scan(&blocked); err != nil {
 					t.Fatal(err)
 				}
 				if blocked >= n {
@@ -203,7 +203,7 @@ func TestTrackingPolicyCommandSchemaGuards(t *testing.T) {
 		t.Fatal("a receipt for a notice not in force", code)
 	}
 	for _, sql := range []string{`UPDATE org_tracking_policy_commands SET request_hash=request_hash WHERE org_id=$1`, `DELETE FROM org_tracking_policy_commands WHERE org_id=$1`} {
-		if code := policyGuardCode(exec(org, sql, org)); code != "55000" {
+		if code := policyGuardCode(maintenanceExec(t, x.legalFixtureState, sql, org)); code != "55000" {
 			t.Fatal("receipts are not insert-only", sql, code)
 		}
 	}

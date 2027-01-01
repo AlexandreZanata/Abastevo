@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -573,10 +574,15 @@ func TestSyncResilienceFieldDayConvergesOnTheInOrderState(t *testing.T) {
 				<-start
 				response, err := x.server.Client().Do(c.r)
 				if err != nil {
+					t.Errorf("concurrent copy %d transport error %T, deadline exceeded=%t", i, err, errors.Is(err, context.DeadlineExceeded))
 					return
 				}
 				defer response.Body.Close()
-				body, _ := io.ReadAll(io.LimitReader(response.Body, 65537))
+				body, err := io.ReadAll(io.LimitReader(response.Body, 65537))
+				if err != nil {
+					t.Errorf("concurrent copy %d body read error %T, deadline exceeded=%t", i, err, errors.Is(err, context.DeadlineExceeded))
+					return
+				}
 				statuses[i] = response.StatusCode
 				if response.StatusCode == http.StatusOK {
 					var value struct {

@@ -40,7 +40,7 @@ class EnterpriseTrackingPolicyHttpGateway(private val client: CompanyAccessClien
             is EnterpriseAccessResult.Err -> result
             is EnterpriseAccessResult.Ok -> try {
                 val root = result.value
-                require(root.keys().asSequence().toSet() == setOf("revision", "policy", "notice_version", "notice_in_force_at", "data_mode") &&
+                require(root.keys().asSequence().toSet() - "stationary_hours" == setOf("revision", "policy", "notice_version", "notice_in_force_at", "data_mode") &&
                     root.strictString("data_mode") == context.dataMode.name)
                 val revision = root.get("revision").let { require(it is Int || it is Long); (it as Number).toLong() }
                 val policy = TrackingPolicy.parse(root.strictString("policy"))
@@ -48,7 +48,11 @@ class EnterpriseTrackingPolicyHttpGateway(private val client: CompanyAccessClien
                 val inForce = if (root.isNull("notice_in_force_at")) null else root.strictString("notice_in_force_at").let {
                     EnterpriseTime.parseInstant(it).also { at -> require(EnterpriseTime.formatInstant(at) == it) }
                 }
-                EnterpriseAccessResult.Ok(TrackingPolicyRead(policy, revision, notice, inForce, readAt))
+                val hours = if (root.has("stationary_hours")) root.get("stationary_hours").let {
+                    require(it is Int && it in 0..12)
+                    it
+                } else com.anpfuel.domain.enterprise.tracking.StationaryGuard.DEFAULT_HOURS
+                EnterpriseAccessResult.Ok(TrackingPolicyRead(policy, revision, notice, inForce, readAt, hours))
             } catch (_: Exception) { EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE) }
         }
     }

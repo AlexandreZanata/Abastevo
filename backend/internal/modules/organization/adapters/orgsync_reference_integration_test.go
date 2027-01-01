@@ -312,7 +312,7 @@ func TestReferenceFeedSchemaIsAppendOnlyAndMonotonic(t *testing.T) {
 		return database.WithOrgTx(t.Context(), x.f.Runtime, x.scope, func(tx pgx.Tx) error { _, err := tx.Exec(t.Context(), query, args...); return err })
 	}
 	for _, verb := range []string{`UPDATE org_reference_feed_entries SET digest=digest`, `DELETE FROM org_reference_feed_entries`, `TRUNCATE org_reference_feed_entries`, `DELETE FROM org_reference_feed_heads`} {
-		code(exec(verb), "55000")
+		code(x.f.GuardExec(t, x.scope, verb), "55000")
 	}
 	code(exec(`UPDATE org_reference_feed_heads SET revision=0 WHERE org_id=$1 AND membership_id=$2`, org, member), "55000")
 	code(exec(`INSERT INTO org_reference_feed_entries(org_id,membership_id,revision,entity_type,entity_id,op,digest) VALUES($1,$2,1,'asset',$3,'UPSERT',repeat('a',64))`, org, member, onboardingID(t)), "23514")

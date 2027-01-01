@@ -669,3 +669,65 @@ test('a scheduled poll just before a retry keeps the randomized deadline',async 
   now+=1500;await ctrl.poll();
   assert.equal(calls,2);assert.equal(ctrl.nextPollDelay(),3000);
 });
+
+test('BR-GPS-006: a separate bounded page carries the reason but no coordinates', async () => {
+  const org = authority([]).organization.id;
+  const item = { trip_id: '00000000-0000-4000-8000-000000000101', asset_label: '01', unit_label: 'Base', reason: 'PERMISSION_DENIED' };
+  let result = { items: [item], next_trip_id: '' };
+  const api = new OperationsApi({ async privatePost(path, body) {
+    assert.equal(path, '/v1/orgs/' + org + '/tracking/live/list');
+    assert.deepEqual(body, { without_tracking: true, page_after: '', limit: 20, skip_alerts: true });
+    return result;
+  } });
+  const page = await api.listWithoutTracking(org, '');
+  assert.equal(page.items[0].reason, 'PERMISSION_DENIED');
+  assert.equal(page.items[0].assetLabel, '01');
+  for (const invalid of [[item, item], [{ ...item, lat_e7: 0 }], [{ ...item, reason:'unknown' }]]) {
+    result = { items: invalid, next_trip_id: '' };
+    await assert.rejects(api.listWithoutTracking(org, ''), ApiError);
+  }
+});
+
+test('BR-GPS-006: a late supervisor answer cannot cross an organization switch', async () => {
+  const pending = deferred(); let calls = 0;
+  const c = new OperationsController({
+    async listLive() { return { items: [], alerts: [], maxRevision: 0 }; },
+    async listWithoutTracking() { calls++; return pending.promise; },
+  }, () => {});
+  c.select(authority(['gps.track.read']));
+  await c.refresh();
+  await c.withoutTracking('');
+  assert.equal(calls, 0);
+  c.select(authority(['gps.location.read_live']));
+  await c.refresh();
+  const answer = c.withoutTracking('');
+  assert.equal(calls, 1);
+  c.clear();
+  pending.resolve({ items: [{ assetLabel:'private' }], nextTripId: '' });
+  assert.equal(await answer, undefined);
+});
+
+test('a suspended recording on a live trip does not say the trip itself stopped', async () => {
+  let trip = 'IN_PROGRESS';
+  const api = new OperationsApi({ async privatePost() {
+    return { ...activeFix, trip_state: trip, session_state: 'SUSPENDED', status_note: 'viagem pausada' };
+  } });
+  const read = () => api.readLive(authority([]).organization.id, activeFix.trip_id);
+  assert.equal((await read()).statusNote, 'rastreamento suspenso');
+  trip = 'PAUSED';
+  assert.equal((await read()).statusNote, 'viagem pausada');
+});
+
+test('a refused missing-recording page also clears the earlier live positions', async () => {
+  const api = new OperationsApi({ async privatePost(_path, body) {
+    if (body.without_tracking) throw new ApiError('denied');
+    return { items: [activeFix], max_revision: 1 };
+  } });
+  const c = new OperationsController(api, () => {});
+  c.select(authority(['gps.location.read_live']));
+  await c.refresh();
+  assert.equal(c.scene().markers.length, 1);
+  assert.equal(await c.withoutTracking(''), undefined);
+  assert.equal(c.scene().markers.length, 0);
+  assert.ok(c.refused);
+});

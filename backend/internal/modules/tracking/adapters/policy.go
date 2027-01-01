@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	trackingq "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/tracking"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	permission "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
@@ -157,7 +158,19 @@ func (s *PolicyStore) ChangePolicy(ctx context.Context, scope kernel.OrgScope, a
 				return app.ErrPolicyConflict
 			}
 			var effective time.Time
-			if err := tx.QueryRow(ctx, `INSERT INTO org_tracking_policies(org_id,revision,policy,notice_version,notice_in_force_at)VALUES($1,$2,$3,$4,$5) RETURNING effective_at`,
+			if command.Enabled() {
+				hours := int16(-1)
+				if in.StationaryHours != nil {
+					hours = *in.StationaryHours
+				}
+				result, err := trackingq.New(tx).GuardedPolicy(ctx, trackingq.GuardedPolicyParams{
+					OrgID: org, Revision: current + 1, Policy: in.Policy, Notice: *in.NoticeVersion, NoticeFrom: timestamp(*in.NoticeInForceAt), Hours: hours,
+				})
+				if err != nil {
+					return err
+				}
+				effective = result.Time
+			} else if err := tx.QueryRow(ctx, `INSERT INTO org_tracking_policies(org_id,revision,policy,notice_version,notice_in_force_at)VALUES($1,$2,$3,$4,$5) RETURNING effective_at`,
 				org, current+1, in.Policy, in.NoticeVersion, in.NoticeInForceAt).Scan(&effective); err != nil {
 				return err
 			}
@@ -209,6 +222,12 @@ func (s *PolicyStore) ReadPolicy(ctx context.Context, scope kernel.OrgScope, act
 			stored, err := version(ctx, tx, org, newest)
 			if err != nil {
 				return err
+			}
+			if stored.Policy != domain.PolicyOff {
+				v.StationaryHours, err = trackingq.New(tx).StationaryLimit(ctx, trackingq.StationaryLimitParams{OrgID: org, Revision: newest})
+				if err != nil {
+					return err
+				}
 			}
 			effective := stored.EffectiveAt
 			v.Revision, v.Policy, v.NoticeVersion, v.NoticeInForce, v.EffectiveAt = stored.Revision, stored.Policy, stored.NoticeVersion, stored.NoticeInForce, &effective
@@ -267,6 +286,10 @@ func (s *PolicyStore) ReadPolicyInForce(ctx context.Context, scope kernel.OrgSco
 			if parsed != domain.PolicyOff {
 				if notice == nil || inForceAt == nil {
 					return app.ErrUnavailable
+				}
+				v.StationaryHours, err = trackingq.New(tx).StationaryLimit(ctx, trackingq.StationaryLimitParams{OrgID: scope.OrgID().String(), Revision: v.Revision})
+				if err != nil {
+					return err
 				}
 				at := inForceAt.UTC()
 				v.NoticeVersion, v.NoticeInForce = *notice, &at

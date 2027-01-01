@@ -164,7 +164,11 @@ func RegisterReview(router chi.Router, service app.ReviewService, cookies compan
 					return nil, orgapi.Unavailable
 				}
 			}
-			return map[string]any{"items": result.Items, "next_cursor": next, "data_mode": "SYNTHETIC"}, nil
+			answer := map[string]any{"items": result.Items, "next_cursor": next, "data_mode": "SYNTHETIC"}
+			if result.TripPurchases != nil {
+				answer["trip_purchases"] = result.TripPurchases
+			}
+			return answer, nil
 		}); err != nil {
 		return err
 	}

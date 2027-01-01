@@ -20,8 +20,9 @@ private val BOOT = Regex("^[A-Za-z0-9._-]{1,64}$")
 
 /** The last read of the organization's policy in force (B-BR-EMP-495); a display hint, never authority. */
 class TrackingPolicyRead(val policy: TrackingPolicy, val revision: Long, val noticeVersion: String?, val noticeInForceAt: Instant?,
-    val readAt: Instant) {
+    val readAt: Instant, val stationaryHours: Int = StationaryGuard.DEFAULT_HOURS) {
     init {
+        require(stationaryHours in 0..12)
         require(revision in 0..Long.MAX_VALUE / 2 && (noticeVersion == null) == (noticeInForceAt == null) &&
             (policy == TrackingPolicy.OFF) == (noticeVersion == null) && (policy == TrackingPolicy.OFF || revision >= 1) &&
             (noticeVersion == null || NOTICE.matches(noticeVersion)))
@@ -46,12 +47,14 @@ class TrackingCheckpoint(val bootId: String, val at: Instant) {
 
 /** One session of the book; [refusedOperationId] names a final server refusal that stopped it on this device. */
 class LocalTrackingSession(val sessionId: String, val tripId: String, val policy: TrackingPolicy, transitions: List<StoredTrackingTransition>,
-    val checkpoint: TrackingCheckpoint? = null, val refusedOperationId: String? = null) {
+    val checkpoint: TrackingCheckpoint? = null, val refusedOperationId: String? = null,
+    val stationaryHours: Int = StationaryGuard.DEFAULT_HOURS) {
     private val values = transitions.toList()
     val transitions: List<StoredTrackingTransition> get() = values.toList()
     init {
         EnterprisePartition.requireId(sessionId); EnterprisePartition.requireId(tripId)
         refusedOperationId?.let(EnterprisePartition::requireId)
+        require(stationaryHours in 0..12)
         require(policy != TrackingPolicy.OFF && values.size in 2..TrackingBook.MAX_TRANSITIONS)
         require(values.zipWithNext().all { (a, b) -> !b.at.isBefore(a.at) })
         require(refusedOperationId == null || refusedOperationId in operationIds)
@@ -64,7 +67,7 @@ class LocalTrackingSession(val sessionId: String, val tripId: String, val policy
     val refused: Boolean get() = refusedOperationId != null
     internal fun copy(transitions: List<StoredTrackingTransition> = values, checkpoint: TrackingCheckpoint? = this.checkpoint,
         refusedOperationId: String? = this.refusedOperationId) =
-        LocalTrackingSession(sessionId, tripId, policy, transitions, checkpoint, refusedOperationId)
+        LocalTrackingSession(sessionId, tripId, policy, transitions, checkpoint, refusedOperationId, stationaryHours)
     override fun toString(): String = "EnterpriseLocalTrackingSession(redacted)"
 }
 
@@ -92,7 +95,7 @@ class TrackingBook private constructor(val membershipId: String, val enrollmentI
             require(session(session.tripId) == null && values.size < MAX_SESSIONS)
             return TrackingBook(membershipId, enrollmentId, policy, values + session)
         }
-        require(existing.tripId == session.tripId && existing.policy == session.policy)
+        require(existing.tripId == session.tripId && existing.policy == session.policy && existing.stationaryHours == session.stationaryHours)
         return TrackingBook(membershipId, enrollmentId, policy, values.map { if (it.sessionId == session.sessionId) session else it })
     }
     fun withCheckpoint(sessionId: String, checkpoint: TrackingCheckpoint): TrackingBook {
@@ -134,12 +137,12 @@ class TrackingBook private constructor(val membershipId: String, val enrollmentI
         fun decode(raw: ByteArray): TrackingBook {
             val root = obj(CanonicalJson.parseLarge(raw, MAX_BYTES), setOf("format", "version", "membership_id", "enrollment_id", "policy", "sessions"))
             require(text(root, "format") == FORMAT && (root.fields["version"] as? SyncJson.Integer)?.lexeme == VERSION.toString())
-            val policy = root.fields["policy"].let { if (it === SyncJson.Null) null else obj(it, POLICY_KEYS) }?.let {
+            val policy = root.fields["policy"].let { if (it === SyncJson.Null) null else guarded(it, POLICY_KEYS) }?.let {
                 TrackingPolicyRead(TrackingPolicy.parse(text(it, "policy")), integer(it, "revision"), nullable(it, "notice_version"),
-                    nullable(it, "notice_in_force_at")?.let(::instant), instant(text(it, "read_at")))
+                    nullable(it, "notice_in_force_at")?.let(::instant), instant(text(it, "read_at")), hours(it))
             }
             val sessions = array(root, "sessions").map { item ->
-                val s = obj(item, SESSION_KEYS)
+                val s = guarded(item, SESSION_KEYS)
                 LocalTrackingSession(text(s, "session_id"), text(s, "trip_id"), TrackingPolicy.parse(text(s, "policy")),
                     array(s, "transitions").map { t ->
                         val v = obj(t, TRANSITION_KEYS)
@@ -150,12 +153,19 @@ class TrackingBook private constructor(val membershipId: String, val enrollmentI
                     s.fields["checkpoint"].let { if (it === SyncJson.Null) null else obj(it, setOf("boot_id", "at")) }?.let {
                         TrackingCheckpoint(text(it, "boot_id"), instant(text(it, "at")))
                     },
-                    nullable(s, "refused_operation_id"))
+                    nullable(s, "refused_operation_id"), hours(s))
             }
             val book = TrackingBook(text(root, "membership_id"), text(root, "enrollment_id"), policy, sessions)
             require(book.canonicalBytes.contentEquals(raw))
             return book
         }
+
+        // Omit the default extension to preserve the exact bytes of existing sealed records.
+        private const val HOURS = "stationary_hours"
+        private fun guarded(value: SyncJson?, keys: Set<String>) =
+            obj(value, if ((value as? SyncJson.Object)?.fields?.containsKey(HOURS) == true) keys + HOURS else keys)
+        private fun hours(value: SyncJson.Object) = if (HOURS in value.fields) Math.toIntExact(integer(value, HOURS)) else StationaryGuard.DEFAULT_HOURS
+        private fun hoursJson(hours: Int) = if (hours == StationaryGuard.DEFAULT_HOURS) emptyMap() else mapOf(HOURS to SyncJson.Integer(hours.toString()))
 
         private fun obj(value: SyncJson?, keys: Set<String>): SyncJson.Object {
             val result = value as? SyncJson.Object ?: throw IllegalArgumentException("Invalid tracking book")
@@ -177,7 +187,7 @@ class TrackingBook private constructor(val membershipId: String, val enrollmentI
         private fun policyJson(p: TrackingPolicyRead): SyncJson = SyncJson.Object(mapOf("policy" to SyncJson.Text(p.policy.name),
             "revision" to SyncJson.Integer(p.revision.toString()), "notice_version" to optional(p.noticeVersion),
             "notice_in_force_at" to optional(p.noticeInForceAt?.let(EnterpriseTime::formatInstant)),
-            "read_at" to SyncJson.Text(EnterpriseTime.formatInstant(p.readAt))))
+            "read_at" to SyncJson.Text(EnterpriseTime.formatInstant(p.readAt))) + hoursJson(p.stationaryHours))
         private fun sessionJson(s: LocalTrackingSession): SyncJson = SyncJson.Object(mapOf(
             "session_id" to SyncJson.Text(s.sessionId), "trip_id" to SyncJson.Text(s.tripId), "policy" to SyncJson.Text(s.policy.name),
             "transitions" to SyncJson.Array(s.transitions.map {
@@ -188,7 +198,7 @@ class TrackingBook private constructor(val membershipId: String, val enrollmentI
             "checkpoint" to (s.checkpoint?.let { SyncJson.Object(mapOf("boot_id" to SyncJson.Text(it.bootId),
                 "at" to SyncJson.Text(EnterpriseTime.formatInstant(it.at)))) } ?: SyncJson.Null),
             "refused_operation_id" to optional(s.refusedOperationId),
-        ))
+        ) + hoursJson(s.stationaryHours))
     }
 }
 
@@ -284,12 +294,13 @@ object TrackingDecisions {
     }
 
     /** The stored session after one accepted decision: the previous rows plus every new history entry of [next]. */
-    fun record(previous: LocalTrackingSession?, next: TrackingSession, operationId: String): LocalTrackingSession {
+    fun record(previous: LocalTrackingSession?, next: TrackingSession, operationId: String,
+        stationaryHours: Int = StationaryGuard.DEFAULT_HOURS): LocalTrackingSession {
         val history = next.history
         val from = previous?.transitions?.size ?: 0
         require(history.size > from)
         val added = history.drop(from).map { StoredTrackingTransition(it.state, it.cause, it.actor, it.permission, it.at, operationId) }
         return previous?.copy(transitions = previous.transitions + added)
-            ?: LocalTrackingSession(next.reference.id, next.trip.id, next.policy, added)
+            ?: LocalTrackingSession(next.reference.id, next.trip.id, next.policy, added, stationaryHours = stationaryHours)
     }
 }

@@ -352,6 +352,7 @@ start_reading
 starts_at
 state
 station_id
+stationary_hours
 step_down_to_admin
 stops
 subject_id

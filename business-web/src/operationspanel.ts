@@ -1,7 +1,7 @@
 import { caseHeading, caseLabels, mountCases } from './alertcases.js';
 import { mapTools } from './maptools.js';
 import { type Authority } from './model.js';
-import { OperationsController, type OperationsSource, type ReplayData, type OperationsState } from './operations.js';
+import { missingReasons, OperationsController, type OperationsSource, type ReplayData, type OperationsState } from './operations.js';
 import { count, dateTime, degreesToE7, distance, duration, moment, speed } from './format.js';
 import { declarationText } from './delivery.js';
 
@@ -42,6 +42,45 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
   const tools = mapTools(doc, browser, controller);
   const txt = (tag: 'li' | 'p' | 'button', value: string): HTMLElement => { const n = doc.createElement(tag); n.textContent = value; return n; };
 
+  const gaps = doc.createElement('section');
+  gaps.hidden = true;
+  gaps.setAttribute('aria-label', 'Viagens sem rastreamento');
+  const controls = doc.createElement('div'); controls.className = 'state-actions';
+  const gapStatus = txt('p', ''); gapStatus.setAttribute('role', 'status');
+  const missing = doc.createElement('ul');
+  let after = '', snapshot = 0;
+  const loadMissing = tools.button(controls, 'Viagens sem rastreamento', () => void showMissing(''));
+  const next = tools.button(controls, 'Próxima página', () => void showMissing(after));
+  next.hidden = true;
+  gaps.append(controls, gapStatus, missing);
+  el('ops-alerts').append(gaps);
+
+  function clearMissing() {
+    next.hidden = true; loadMissing.disabled = false; after = ''; snapshot = 0;
+    missing.replaceChildren(); gapStatus.textContent = '';
+  }
+  async function showMissing(cursor: string) {
+    clearMissing();
+    loadMissing.disabled = true; gapStatus.textContent = 'Consultando viagens em andamento…';
+    try {
+      const page = await controller.withoutTracking(cursor);
+      if (!page) return;
+      loadMissing.disabled = false;
+      after = page.nextTripId; next.hidden = !after;
+      snapshot = Date.now();
+      gapStatus.textContent = page.items.length
+        ? 'Consulta de ' + dateTime(new Date(snapshot).toISOString()) + ' · Viagens com localização esperada'
+        : 'Nenhuma viagem sem rastreamento nesta consulta.';
+      for (const item of page.items) {
+        const row = txt('li', [item.assetLabel, item.unitLabel, 'Viagem ' + item.tripId.slice(-8)].filter(Boolean).join(' · '));
+        row.append(txt('p', 'Sem rastreamento · ' + missingReasons[item.reason]));
+        missing.append(row);
+      }
+    } catch {
+      clearMissing(); gapStatus.textContent = 'Não foi possível consultar as viagens. Tente novamente.';
+    }
+  }
+
   // The status is read aloud when it is written, so the same text is not written again by a poll.
   function say(text: string) { if (el('ops-status').textContent !== text) el('ops-status').textContent = text; }
 
@@ -76,6 +115,8 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
   function render(state: OperationsState): void {
     const root = el('ops-panel');
     root.hidden = state.phase === 'closed';
+    gaps.hidden = !state.confirmed || !source.listWithoutTracking || !state.authority?.permissions?.includes('gps.location.read_live');
+    if (gaps.hidden || snapshot && Date.now() - snapshot >= 60_000) clearMissing();
     cases.select(state.confirmed ? state.authority : null);
     tools.draw();
     // A refresh can move the selected vehicle out of the active filter.

@@ -427,7 +427,15 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,repeat('a',64))`, org, report, rev
 	refused("duplicate on resolve", step(3, "RESOLVE", "ACKNOWLEDGED", "RESOLVED", "x", x.reported(t, damagePayload(x.vehicle.AssetID, nil)), owner), "23514")
 	refused("unaudited step", step(3, "TREAT", "ACKNOWLEDGED", "IN_TREATMENT", "x", nil, owner), "23503")
 	refused("direct state change", unitSchemaExec(t, x.legalFixtureState, `UPDATE org_incident_reports SET state='RESOLVED',revision=3 WHERE org_id=$1 AND id=$2`, org, report), "55000")
-	refused("description rewritten", unitSchemaExec(t, x.legalFixtureState, `UPDATE org_incident_reports SET description='Outro' WHERE org_id=$1 AND id=$2`, org, report), "42501")
+	// The fixture login can update only three columns. The inventory grants
+	// a table update, so the trigger must independently reject a rewrite.
+	if x.f.RuntimeLogin() != x.f.RuntimeRole {
+		refused("runtime description rewritten", unitSchemaExec(t, x.legalFixtureState, `UPDATE org_incident_reports SET description='Outro' WHERE org_id=$1 AND id=$2`, org, report), "55000")
+	}
+	refused("description rewritten", database.WithOrgTx(t.Context(), x.f.Maintenance, x.scope, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `UPDATE org_incident_reports SET description='Outro' WHERE org_id=$1 AND id=$2`, org, report)
+		return err
+	}), "42501")
 	refused("report deleted", unitSchemaExec(t, x.legalFixtureState, `DELETE FROM org_incident_reports WHERE org_id=$1 AND id=$2`, org, report), "42501")
 	for name, query := range map[string]string{
 		"owner update report":     `UPDATE org_incident_reports SET description='Outro' WHERE id=$1`,

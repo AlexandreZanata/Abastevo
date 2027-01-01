@@ -231,6 +231,29 @@ func TestTripRecordsThroughComposedCompanyHTTP(t *testing.T) {
 	if got := costs(colleague, fuels, "fueling_id", map[string]any{"history": true, "trip_id": trip}); !slices.Equal(got, []string{fueling}) {
 		t.Error("fuelings of the trip", got)
 	}
+	// BR-FUEL-038. The sum of approved purchases is independent of consumption.
+	purchases := func(quantity, paid string) {
+		t.Helper()
+		got := call(colleague, fuels, map[string]any{"limit": 1, "history": true, "trip_id": trip}, 200, "", "")["trip_purchases"]
+		items, ok := got.([]any)
+		if !ok || quantity == "" && len(items) != 0 {
+			t.Fatalf("purchases %v", got)
+		}
+		if quantity == "" {
+			return
+		}
+		if len(items) != 1 {
+			t.Fatalf("purchase groups %v", got)
+		}
+		group := items[0].(map[string]any)
+		if group["product"] != "DIESEL_S10" || group["unit"] != "L" || group["quantity"] != quantity || group["paid_centavos"] != paid || group["count"] != float64(1) {
+			t.Errorf("trip total %v, expected %s and %s", group, quantity, paid)
+		}
+	}
+	purchases("", "")
+	if _, exposed := call(colleague, fuels, map[string]any{"history": true}, 200, "", "")["trip_purchases"]; exposed {
+		t.Fatal("trip figures in a general review queue")
+	}
 	// B-BR-EMP-761: an amended fueling stays one cost of the trip, with the
 	// version in effect.
 	{
@@ -246,10 +269,13 @@ func TestTripRecordsThroughComposedCompanyHTTP(t *testing.T) {
 			}
 		}
 		paid("29520")
+		purchases("48000", "29520")
 		change := call(colleague, path+"/amendments/propose", proposal(t, 3, "40000", "24600"), 200, "", "")["amendment_id"]
 		paid("29520")
+		purchases("48000", "29520")
 		call(approver, path+"/amendments/decide", verdict(t, "APPROVE", 3, change), 200, "", "")
 		paid("24600")
+		purchases("40000", "24600")
 	}
 	for _, other := range []string{open, onboardingID(t)} {
 		if a, b := costs(colleague, spends, "expense_id", map[string]any{"history": true, "trip_id": other}), costs(colleague, fuels, "fueling_id", map[string]any{"history": true, "trip_id": other}); len(a)+len(b) != 0 {

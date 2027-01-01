@@ -140,11 +140,12 @@ func TestMeterReviewNewReceiptsRequireVersionOneProofAndRealHeldFact(t *testing.
 	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT UPDATE,DELETE,TRUNCATE ON org_sync_review_items,org_meter_held_readings,org_sync_review_resolutions,org_document_links TO "+role); err != nil {
 		t.Fatal(err)
 	}
-	if err := database.WithOrgTx(t.Context(), fx.f.Runtime, fx.scope, func(tx pgx.Tx) error { _, err := tx.Exec(t.Context(), `TRUNCATE org_meter_held_readings`); return err }); err == nil {
+	if err := fx.f.GuardExec(t, fx.scope, `TRUNCATE org_meter_held_readings`); err == nil {
 		t.Fatal("plain truncate of referenced held readings succeeded")
 	}
-	for _, statement := range []string{`UPDATE org_sync_review_items SET code=code`, `UPDATE org_sync_review_resolutions SET reason=reason`, `DELETE FROM org_sync_review_resolutions`, `DELETE FROM org_meter_held_readings`, `TRUNCATE org_meter_held_readings CASCADE`} {
-		err := database.WithOrgTx(t.Context(), fx.f.Runtime, fx.scope, func(tx pgx.Tx) error { _, err := tx.Exec(t.Context(), statement); return err })
+	unitSchemaCode(t, unitSchemaExec(t, fx.legalFixtureState, `UPDATE org_sync_review_items SET code=code`), "55000")
+	for _, statement := range []string{`UPDATE org_sync_review_resolutions SET reason=reason`, `DELETE FROM org_sync_review_resolutions`, `DELETE FROM org_meter_held_readings`, `TRUNCATE org_meter_held_readings CASCADE`} {
+		err := fx.f.GuardExec(t, fx.scope, statement)
 		var pe *pgconn.PgError
 		if !errors.As(err, &pe) || pe.Code != "55000" {
 			t.Fatal("ordinary maintenance could rewrite review evidence", statement, err)

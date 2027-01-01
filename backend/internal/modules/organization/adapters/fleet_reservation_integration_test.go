@@ -544,7 +544,7 @@ func TestFleetReservationConcurrentConfirmationsAndCancel(t *testing.T) {
 			defer ticker.Stop()
 			for {
 				var blocked int
-				if err := fx.f.Admin.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND pg_blocking_pids(pid)<>'{}'`, fx.f.RuntimeRole).Scan(&blocked); err != nil {
+				if err := fx.f.Admin.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND pg_blocking_pids(pid)<>'{}'`, fx.f.RuntimeLogin()).Scan(&blocked); err != nil {
 					t.Fatal(err)
 				}
 				if blocked >= n {

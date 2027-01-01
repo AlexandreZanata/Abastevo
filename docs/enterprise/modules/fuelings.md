@@ -118,7 +118,7 @@ Consumption method `fuel-consumption-v1`:
 - **BR-FUEL-035 — Shared usage.** For an asset whose two energy sources share one meter (natural gas plus a liquid, or electricity plus a liquid), per-product ratios are `INSUFFICIENT_DATA` with reason `SHARED_USAGE`; quantities and paid totals per product stay exact.
 - **BR-FUEL-036 — Tank group anchors.** In an asset with several tanks for one product, an anchor exists only when every tank of the group is full at the same reading; otherwise those fuelings count as partial.
 - **BR-FUEL-037 — Trip allocation is an attribution.** Quantity and cost of a computed interval are divided among trips by each trip's share of the interval usage with the largest-remainder rule of BR-MONEY-007; the result is labelled "allocated", never "measured", and a trip that touches an interval in `INSUFFICIENT_DATA` shows that state.
-- **BR-FUEL-038 — Purchased is not consumed.** The sum of the fuelings linked to a trip is shown as "purchased during the trip"; it is never presented as that trip's consumption and never added to the allocated figure.
+- **BR-FUEL-038 — Purchased is not consumed.** The sum of the fuelings linked to a trip is shown as "purchased during the trip"; it is never presented as that trip's consumption and never added to the allocated figure. The trip view groups approved purchases by product and unit in the reviewer’s scope, with quantity, paid total and count. The first history page carries the sums across all pages in its snapshot. Pending records are listed separately. An amendment replaces the prior amounts only after approval.
 
 Price reference:
 

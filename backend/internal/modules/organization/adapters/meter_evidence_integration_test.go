@@ -118,9 +118,10 @@ func TestMeterSchemaProtectsHistoryFromOrdinaryMaintenanceAndParentDeletion(t *t
 	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT UPDATE,DELETE,TRUNCATE ON org_meters,org_meter_segments,org_meter_readings,org_meter_commands TO "+role); err != nil {
 		t.Fatal(err)
 	}
-	for _, sql := range []string{`UPDATE org_meter_readings SET value=value+1 WHERE org_id=$1`, `DELETE FROM org_meter_readings WHERE org_id=$1`, `DELETE FROM org_meters WHERE org_id=$1`, `UPDATE org_meter_segments SET opening_reading_id=opening_reading_id WHERE org_id=$1`, `DELETE FROM org_meter_commands WHERE org_id=$1`} {
-		fleetSQLCode(t, fleetSQL(t, fx, sql, fx.scope.OrgID().String()), "55000")
+	for _, sql := range []string{`UPDATE org_meter_readings SET value=value+1 WHERE org_id=$1`, `DELETE FROM org_meter_readings WHERE org_id=$1`, `DELETE FROM org_meters WHERE org_id=$1`, `DELETE FROM org_meter_commands WHERE org_id=$1`} {
+		fleetSQLCode(t, maintenanceExec(t, fx, sql, fx.scope.OrgID().String()), "55000")
 	}
+	fleetSQLCode(t, fleetSQL(t, fx, `UPDATE org_meter_segments SET opening_reading_id=opening_reading_id WHERE org_id=$1`, fx.scope.OrgID().String()), "55000")
 	fleetSQLCode(t, fleetSQL(t, fx, `DELETE FROM org_assets WHERE org_id=$1 AND id=$2`, fx.scope.OrgID().String(), installed.AssetID), "P7903")
 	if _, _, err := fleetWrite(t, fx, assets, fleetCommand(t, app.AssetWriteInput{Kind: app.DiscardAsset, AssetID: installed.AssetID, ExpectedRevision: 2})); !errors.Is(err, app.ErrConflict) {
 		t.Fatal("opening reading did not make draft used", err)

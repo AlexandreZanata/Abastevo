@@ -300,7 +300,7 @@ func TestFleetImplementAttachmentConcurrentRace(t *testing.T) {
 			defer ticker.Stop()
 			for {
 				var blocked int
-				if err := fx.f.Admin.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND pg_blocking_pids(pid)<>'{}'`, fx.f.RuntimeRole).Scan(&blocked); err != nil {
+				if err := fx.f.Admin.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND pg_blocking_pids(pid)<>'{}'`, fx.f.RuntimeLogin()).Scan(&blocked); err != nil {
 					t.Fatal(err)
 				}
 				if blocked >= n {
@@ -375,8 +375,8 @@ func TestFleetImplementAttachmentSchemaGuards(t *testing.T) {
 	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT DELETE ON org_asset_implement_attachments TO "+role+";GRANT UPDATE ON org_asset_attachment_commands TO "+role); err != nil {
 		t.Fatal(err)
 	}
-	allocationWant(t, "attachment delete", allocationExec(t, fx, `DELETE FROM org_asset_implement_attachments WHERE org_id=$1`, org), "55000")
-	allocationWant(t, "receipt update", allocationExec(t, fx, `UPDATE org_asset_attachment_commands SET kind='DETACH' WHERE org_id=$1`, org), "55000")
+	allocationWant(t, "attachment delete", maintenanceExec(t, fx, `DELETE FROM org_asset_implement_attachments WHERE org_id=$1`, org), "55000")
+	allocationWant(t, "receipt update", maintenanceExec(t, fx, `UPDATE org_asset_attachment_commands SET kind='DETACH' WHERE org_id=$1`, org), "55000")
 	if err := pgx.BeginTxFunc(t.Context(), fx.f.Runtime, pgx.TxOptions{}, func(tx pgx.Tx) error {
 		for _, table := range []string{"org_asset_implement_attachments", "org_asset_attachment_commands"} {
 			var n int

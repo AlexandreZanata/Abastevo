@@ -206,7 +206,7 @@ func TestTripMissionVehicleChangeKeepsEachVehicleEvidence(t *testing.T) {
 		if err := m.f.Admin.QueryRow(t.Context(), `SELECT count(*) FROM org_meter_readings WHERE org_id=$1 AND operation_id=$2 AND meter_id=$3`, org, finish.ID(), m.vehicle.MeterID).Scan(&readings); err != nil || readings != 1 {
 			t.Fatal("the first vehicle's final reading is not where the test moves it from", readings, err)
 		}
-		err := unitSchemaExec(t, m.legalFixtureState, `UPDATE org_meter_readings SET meter_id=$2,segment_id=$3 WHERE org_id=$1 AND operation_id=$4`, org, second.MeterID, second.SegmentID, finish.ID())
+		err := maintenanceExec(t, m.legalFixtureState, `UPDATE org_meter_readings SET meter_id=$2,segment_id=$3 WHERE org_id=$1 AND operation_id=$4`, org, second.MeterID, second.SegmentID, finish.ID())
 		planSchemaCode(t, err, "55000", "")
 	})
 	t.Run("trip-reassigned-to-another-asset", func(t *testing.T) {

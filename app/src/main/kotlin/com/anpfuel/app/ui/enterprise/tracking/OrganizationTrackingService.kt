@@ -41,6 +41,7 @@ import com.anpfuel.application.enterprise.tracking.TrackingPlatform
 import com.anpfuel.application.enterprise.tracking.TrackingRuntime
 import com.anpfuel.domain.enterprise.EnterprisePartition
 import com.anpfuel.domain.enterprise.tracking.LocationPermission
+import com.anpfuel.domain.enterprise.tracking.TrackingCause
 import com.anpfuel.domain.enterprise.tracking.TrackingDevice
 import com.anpfuel.domain.enterprise.tracking.TrackingGapReason
 import com.anpfuel.domain.enterprise.tracking.TrackingSamplingPolicy
@@ -52,7 +53,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -256,13 +256,21 @@ class OrganizationTrackingService : Service() {
             if (active !== collector) return@launch
             when (result) {
                 TrackingBeginResult.STARTED -> {
+                    runCatching { getSystemService(NotificationManager::class.java)?.cancel("stationary", OrganizationTrackingNotifications.NOTIFICATION_ID) }
                     installed.listenerId = current.listenerId
                     installed.runtime.collector = active
                     // EMP-GPS-003: reports are recorded durably, in arrival order, off the platform callback.
                     if (consumer == null) consumer = scope.launch { active.run() }
                     // EMP-GPS-010: location off, no signal or only simulated locations are said in the ongoing notification.
                     notices?.cancel()
-                    notices = scope.launch { active.state.map { it.gap }.distinctUntilChanged().drop(1).collect(::showGap) }
+                    notices = scope.launch {
+                        active.state.map { it.gap to it.stoppedBy }.distinctUntilChanged().collect { (gap, reason) ->
+                            if (active !== collector) return@collect
+                            if (reason == TrackingCause.LONG_STATIONARY) {
+                                shutdown()
+                            } else if (reason == null) showGap(gap)
+                        }
+                    }
                     startWatchdog(active)
                     lease?.let { monitor(it, active) }
                 }
@@ -309,6 +317,24 @@ class OrganizationTrackingService : Service() {
         }
     }
 
+    private fun reportStationary() {
+        if (!OrganizationTrackingNotifications.visible(this)) return
+        val notice = NotificationCompat.Builder(this, OrganizationTrackingNotifications.CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+            .setContentTitle(getString(R.string.enterprise_tracking_state_suspended))
+            .setContentText(getString(R.string.enterprise_tracking_cause_stationary))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(getString(R.string.enterprise_tracking_cause_stationary)))
+            .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .apply {
+                packageManager.getLaunchIntentForPackage(packageName)?.let {
+                    setContentIntent(PendingIntent.getActivity(this@OrganizationTrackingService, 1, it,
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                }
+            }.build()
+        runCatching { getSystemService(NotificationManager::class.java)?.notify("stationary", OrganizationTrackingNotifications.NOTIFICATION_ID, notice) }
+    }
+
     private fun showGap(gap: TrackingGapReason?) {
         val current = indicator ?: return
         if (!OrganizationTrackingNotifications.visible(this)) return
@@ -316,6 +342,8 @@ class OrganizationTrackingService : Service() {
     }
 
     private fun shutdown() {
+        // The watchdog can notice the detached listener before the state observer.
+        if (collector?.state?.value?.stoppedBy == TrackingCause.LONG_STATIONARY) reportStationary()
         watchdog?.cancel(); watchdog = null
         renewal?.cancel(); renewal = null
         expiry?.cancel(); expiry = null

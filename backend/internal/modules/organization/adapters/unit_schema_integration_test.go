@@ -13,6 +13,13 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
+// maintenanceExec exercises guards beyond the runtime privileges. Only the
+// disposable fixture role receives a test's extra DML or TRUNCATE grants.
+func maintenanceExec(t *testing.T, fx legalFixtureState, query string, args ...any) error {
+	t.Helper()
+	return fx.f.GuardExec(t, fx.scope, query, args...)
+}
+
 func unitSchemaExec(t *testing.T, fx legalFixtureState, query string, args ...any) error {
 	t.Helper()
 	return database.WithOrgTx(t.Context(), fx.f.Runtime, fx.scope, func(tx pgx.Tx) error { _, err := tx.Exec(t.Context(), query, args...); return err })
@@ -60,7 +67,7 @@ func TestOperatingUnitSchemaProtectsArchiveUniquenessAndReferences(t *testing.T)
 	if err := unitSchemaExec(t, fx, `UPDATE org_units SET state='ACTIVE',revision=revision+1 WHERE org_id=$1 AND id=$2`, org, second); err != nil {
 		t.Fatal(err)
 	}
-	unitSchemaCode(t, unitSchemaExec(t, fx, `DELETE FROM org_units WHERE org_id=$1 AND id=$2`, org, second), "55000")
+	unitSchemaCode(t, maintenanceExec(t, fx, `DELETE FROM org_units WHERE org_id=$1 AND id=$2`, org, second), "55000")
 	// A new source without an implemented usage policy must not be treated as empty.
 	if _, err := fx.f.Admin.Exec(t.Context(), `CREATE TABLE synthetic_unknown_unit_source(org_id uuid,unit_id uuid,FOREIGN KEY(org_id,unit_id) REFERENCES org_units(org_id,id))`); err != nil {
 		t.Fatal(err)

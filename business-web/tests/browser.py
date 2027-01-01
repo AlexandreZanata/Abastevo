@@ -1110,10 +1110,18 @@ def setup_checks(browser, origin, dsn):
     page.locator("#invitation-role").select_option("DRIVER:SELF")
     page.locator("#invitation-issue").click()
     expect(page.locator("#invitation-delivery")).to_be_visible()
+    qr = page.locator("#delivery-qr")
+    expect(qr).to_be_visible()
+    assert qr.evaluate("""c => {
+        const pixel = (x, y) => c.getContext('2d').getImageData(x, y, 1, 1).data[0];
+        return c.width >= 174 && c.width === c.height && pixel(0, 0) === 255 && pixel(25, 25) === 0;
+    }""")
     code = page.locator("#delivery-code").input_value()
     assert code.startswith("AIN1.") and code not in page.url
     page.locator("#delivery-close").click()
     expect(page.locator("#delivery-code")).to_have_value("")
+    expect(qr).to_be_hidden()
+    assert qr.evaluate("c => c.width === 0 && c.height === 0")
     with browser.new_context(timezone_id="America/Sao_Paulo", ignore_https_errors=True) as recipient:
         user = create_account("pilotdrv")
         proof = recipient.request.post(origin + "/v1/accounts/keys/login", data={"account_key": user["account_key"], "purpose": "company_web"})
@@ -2070,6 +2078,11 @@ def company_checks(page, dsn, org):
     page.locator("#gps-notice-from").fill("2026-01-05T08:00")
     capture_panel_response(page, "/tracking/policy/change", lambda: page.locator("#gps-save").click())
     expect(page.locator("#gps-facts")).to_contain_text("Aviso aviso-sintetico-1")
+    expect(page.locator("#gps-stationary")).to_have_value("4")
+    page.locator("#gps-stationary").select_option("2")
+    capture_panel_response(page, "/tracking/policy/change", lambda: page.locator("#gps-save").click())
+    expect(page.locator("#gps-facts")).to_contain_text("Pausa automática: 2 horas")
+    expect(page.locator("#gps-facts")).to_contain_text("Aviso aviso-sintetico-1")
     open_section(page, "ownership")
     page.locator("#ownership-load").click()
     expect(page.locator("#ownership-facts")).to_have_text("Ativa")
@@ -2211,6 +2224,10 @@ def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver
     def apply(current, action, state, **values):
         open_section(page, "maintenance")
         field("action", current).select_option(action)
+        if action == "COMPLETE":
+            field("add-stock-part").click()
+            field("line-2-quantity").fill("1")
+            expect(field("detail")).to_contain_text("Custo desta peça")
         for key, text in values.items():
             open_section(page, "maintenance")
             field(key, current).fill(text)
@@ -2252,6 +2269,16 @@ def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver
     available = base + "/fleet/assets/" + asset + "/availability/read"
     assert context.request.post(available, headers=headers, data={}).json()["availability"] == "IN_MAINTENANCE"
     open_section(page, "maintenance")
+    # A free part still leaves stock, without changing the approved invoice.
+    field("parts").locator("summary").click()
+    field("part-code").fill("FILTER-SYN")
+    field("search-part").click()
+    field("enable-parts").click()
+    field("part-name").fill("Filtro sintético")
+    field("part-quantity").fill("2")
+    field("part-value").fill("0,00")
+    field("save-part").click()
+    expect(field("parts")).to_contain_text("Saldo de 2 un.")
     field("list").locator("button").click()
     apply(page, "COMPLETE", "Concluída", **{"line-1-quantity": "1", "line-1-price": "480,00", "paid": "480,00", "step-unread": "Painel apagado"})
     open_section(page, "maintenance")
@@ -2268,6 +2295,9 @@ def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver
     expect(field("action")).to_have_count(0)
     with psycopg.connect(dsn) as db:
         db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("""SELECT quantity_milli, value_centavos, last_movement_kind FROM org_parts_stock_items
+            WHERE org_id=%s AND code='FILTER-SYN' AND work_order_id=%s""",
+                          (org, work_order)).fetchall() == [(1000, 0, "ISSUE")]
         assert db.execute("""SELECT company_centavos, review_state FROM org_operating_cost_entries
             WHERE org_id=%s AND asset_id=%s AND work_order_id=%s AND origin_kind='WORK_ORDER'""",
                           (org, asset, work_order)).fetchall() == [(48000, "APPROVED")]

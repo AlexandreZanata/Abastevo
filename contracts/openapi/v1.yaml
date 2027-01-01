@@ -36272,7 +36272,9 @@ paths:
               limit: 50
       responses:
         '200':
-          description: Live positions and alerts in scope.
+          description: >-
+            Live positions and alerts in scope. With without_tracking=true, a separate audited page of
+            missing recordings in items and the next_trip_id cursor (empty at the end). No coordinates or driver identity.
           headers:
             Cache-Control:
               $ref: '#/components/headers/EnterpriseNoStore'
@@ -41451,6 +41453,11 @@ paths:
             with kind, severity, returned, count and oldest_seconds; oldest_seconds; left_out and
             left_out_count, the assets that a cost per km or hour does not cover with their reason;
             and changes, the change of each indicator against the previous period.
+            IND-016 uses the configured reference_source for approved fuelings in scope.
+            Computed amounts include positive_centavos and negative_centavos as signed
+            decimal integer strings. Only members with fuel.fueling.read see comparison
+            examples. current_comparison identifies the record selected per fueling.
+            Examples are bounded independently of the totals.
           headers:
             Cache-Control:
               $ref: '#/components/headers/EnterpriseNoStore'
@@ -49092,6 +49099,11 @@ components:
       type: object
       additionalProperties: false
       properties:
+        stationary_hours:
+          type: integer
+          minimum: 0
+          maximum: 12
+          description: Only with OPTIONAL or EXPECTED. Zero disables the phone guard. Omission retains the previous value, initially four.
         schema_version:
           type: integer
           enum:
@@ -49186,6 +49198,11 @@ components:
       type: object
       additionalProperties: false
       properties:
+        stationary_hours:
+          type: integer
+          minimum: 0
+          maximum: 12
+          description: Hours of immobility before the phone suspends recording. Zero disables the guard. Absence means four hours.
         revision:
           type: integer
           minimum: 0
@@ -49270,6 +49287,12 @@ components:
       type: object
       additionalProperties: false
       properties:
+        without_tracking:
+          type: boolean
+          description: >-
+            For live readers only. Requires page_after and skip_alerts=true, excludes watch and revision deltas.
+            Returns in-progress EXPECTED trips lacking an active recording. Each item has only trip_id,
+            asset_label, unit_label and reason. Absence of an attempt is NOT_STARTED.
         page_after:
           type: string
           description: Empty for the first stable roster page, then the previous next_trip_id.
@@ -49585,6 +49608,11 @@ components:
       description: The tracking policy in force for the requesting member (EMP-GPS-002); the notice only while
         tracking is OPTIONAL or EXPECTED. No member, session, notice text or location.
       properties:
+        stationary_hours:
+          type: integer
+          minimum: 0
+          maximum: 12
+          description: Hours of immobility before the phone suspends recording. Zero disables the guard. Absence means four hours.
         revision:
           type: integer
           minimum: 0
@@ -59317,6 +59345,12 @@ components:
         qr_payload:
           type: string
           format: uri
+        qr_modules:
+          description: Row-major binary QR modules of qr_payload, including its white quiet zone. Only returned at first handover. Never cache, persist or log.
+          type: string
+          minLength: 841
+          maxLength: 34225
+          pattern: '^[01]+$'
       example:
         code: AIN1.7b0e2a54-0000-4000-8000-000000000901.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
         link: https://company.example.invalid/empresas/#invitation=AIN1.7b0e2a54-0000-4000-8000-000000000901.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
@@ -75884,6 +75918,25 @@ components:
           maxItems: 100
           items:
             $ref: '#/components/schemas/EnterpriseFuelingReviewItem'
+        trip_purchases:
+          description: >-
+            Only on the first history page for a trip. Approved purchases in the
+            reviewer's scope across all pages, grouped by product and unit.
+            Quantity is in thousandths. Purchases never measure trip consumption.
+          type: array
+          maxItems: 9
+          items:
+            type: object
+            additionalProperties: false
+            required: [product, unit, quantity, paid_centavos, count]
+            properties:
+              product:
+                type: string
+                enum: [ETHANOL, GASOLINE_REGULAR, GASOLINE_ADDITIVED, GASOLINE_PREMIUM_GRADE, DIESEL_S10, DIESEL_S500, CNG, ELECTRICITY, ARLA_32]
+              unit: {type: string, enum: [L, M3, KWH]}
+              quantity: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
+              paid_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,18})$'}
+              count: {type: integer, format: int64, minimum: 1}
         next_cursor:
           type: string
           maxLength: 2048
@@ -79744,6 +79797,7 @@ components:
         limit: {type: integer, minimum: 1, maximum: 200}
         cursor: {type: string}
         tyre_serial: {type: string, maxLength: 120, description: Exclusive manager lookup. An empty label asks for activation status.}
+        part_code: {type: string, maxLength: 64, description: Exclusive manager lookup for a stock item. An empty code asks for activation status.}
     EnterpriseF6QuoteComparison:
       type: object
       additionalProperties: false
@@ -79789,6 +79843,19 @@ components:
       additionalProperties: false
       required: [work_orders, data_mode]
       properties:
+        part:
+          type: object
+          description: An exact stock balance for the requested part. Revision zero means no item was read.
+          additionalProperties: false
+          required: [enabled, part_code, part_name, part_unit, quantity_milli, value_centavos, revision]
+          properties:
+            enabled: {type: boolean}
+            part_code: {type: string}
+            part_name: {type: string}
+            part_unit: {type: string, enum: ['', UNIT, KG, LITRE, METRE]}
+            quantity_milli: {type: integer, format: int64, minimum: 0}
+            value_centavos: {type: integer, format: int64, minimum: 0}
+            revision: {type: integer, minimum: 0}
         next_cursor: {type: string}
         tyre:
           type: object
@@ -79914,6 +79981,8 @@ components:
             properties:
               kind: {type: string, enum: [PART, SERVICE, LABOR]}
               quantity_milli: {type: integer, format: int64, minimum: 1, description: Seconds for LABOR.}
+              part_code: {type: string, maxLength: 64, description: 'For PART after ENABLE_PARTS. Use each code once, include part_unit and confirm the moving-average line_total_cents. Omit unit_price_milli. The server checks the amount at completion.'}
+              part_unit: {type: string, enum: [UNIT, KG, LITRE, METRE]}
               unit_price_milli: {type: integer, format: int64, minimum: 0}
               line_total_cents: {type: integer, format: int64, minimum: 0}
               description: {type: string}
@@ -79933,8 +80002,8 @@ components:
         part_code: {type: string}
         part_name: {type: string}
         part_unit: {type: string}
-        part_delta_milli: {type: integer}
-        part_amount_centavos: {type: integer}
+        part_delta_milli: {type: integer, minimum: 1, maximum: 1000000000, description: 'PART_MOVEMENT receives inventory. To issue a part, send a stock line with COMPLETE.'}
+        part_amount_centavos: {type: integer, minimum: 0, maximum: 1000000000000, description: Required for PART_MOVEMENT. An explicit zero records a free receipt.}
         occurred_at:
           type: string
           format: date-time

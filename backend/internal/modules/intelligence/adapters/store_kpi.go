@@ -86,14 +86,19 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 			}
 			values = append(values, change)
 		}
-		if w != (costWindow{}) {
-			out := completeOverview(q, values, []app.PriceComparisonView{}, true)
-			out.Basis = basis
-			return out, nil
-		}
 		allowed, err := s.Authority.ActivationPermissionsTx(ctx, tx, scope, actor, member)
 		if err != nil {
 			return app.KPIOverviewView{}, err
+		}
+		difference, examples, err := priceDifference(ctx, queries, org, w, allowed.Records.Fuelings)
+		if err != nil {
+			return app.KPIOverviewView{}, err
+		}
+		values = append(values, difference)
+		if w != (costWindow{}) {
+			out := completeOverview(q, values, examples, true)
+			out.Basis = basis
+			return fitPriceExamples(out)
 		}
 		activation, err := readActivation(ctx, queries, org, allowed)
 		if err != nil {
@@ -108,48 +113,71 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 			return app.KPIOverviewView{}, err
 		}
 
-		// Stored price comparisons
-		cmpRows, err := tx.Query(ctx, `
-			SELECT id::text,fueling_id::text,reference_source,methodology_version,status,insufficiency_reason,place_rule,product,price_condition,coverage_stations,difference_cents,difference_per_unit_milli
-			FROM org_price_comparisons WHERE org_id=$1::uuid ORDER BY computed_at DESC LIMIT 50`, org)
+		values = append(values, app.KPIValueView{IndicatorID: "IND-012", NamePT: "Disponibilidade da frota", Status: avail.Status, InsufficiencyReason: string(avail.Reason), ValueRational: avail.Ratio, DisplayValue: avail.Percent1DP, Unit: "%", Numerator: avail.AvailableSeconds, Denominator: avail.ActiveSeconds, ApprovedCount: assets, MethodVersion: intel.KPIVersion})
+		values = append(values, queues...)
+		out := completeOverview(q, values, examples, false)
+		out.Activation, out.Basis = activation, basis
+		return fitPriceExamples(out)
+	})
+}
+
+// priceDifference uses the same organization setting as price findings.
+// Only a member with permission to read fuelings sees the underlying records.
+func priceDifference(ctx context.Context, queries *intelligence.Queries, org string, w costWindow, details bool) (app.KPIValueView, []app.PriceComparisonView, error) {
+	row, err := queries.PriceDifference(ctx, intelligence.PriceDifferenceParams{
+		OrgID: org, FirstDay: w.start, LastDay: w.end, AssetID: w.asset, UnitID: w.unit, ShowExamples: details,
+	})
+	if err != nil {
+		return app.KPIValueView{}, nil, err
+	}
+	k := app.KPIValueView{
+		IndicatorID: "IND-016", Unit: "centavos", MethodVersion: intel.PriceMethodologyVersion,
+		NamePT:          fmt.Sprintf("Diferença em relação à referência (%d de %d comparados)", row.ComparedCount, row.EligibleCount),
+		ReferenceSource: row.Source, ApprovedCount: int(row.ComparedCount), ExcludedCount: int(row.EligibleCount - row.ComparedCount),
+	}
+	if row.ComparedCount == 0 {
+		k.Status, k.InsufficiencyReason = "INSUFFICIENT_DATA", row.Reason
+	} else {
+		k.Status, k.DisplayValue, k.Numerator = "COMPUTED", strconv.FormatInt(row.Net, 10), row.Net
+		k.PositiveCentavos, k.NegativeCentavos = strconv.FormatInt(row.Positive, 10), strconv.FormatInt(row.Negative, 10)
+	}
+	var samples []app.PriceComparisonView
+	if err := json.Unmarshal(row.Examples, &samples); err != nil {
+		return app.KPIValueView{}, nil, err
+	}
+	for i := range samples {
+		if samples[i].Status == "COMPUTED" && samples[i].DifferenceCents != nil {
+			samples[i].DisplayNote = "Diferença em relação à referência para revisão operacional"
+		}
+	}
+	return k, samples, nil
+}
+
+// Older panels have a 64 KiB response budget. Only the examples may shrink,
+// never the population, signed sums or the other indicators.
+func fitPriceExamples(out app.KPIOverviewView) (app.KPIOverviewView, error) {
+	if len(out.PriceComparisons) == 0 {
+		return out, nil
+	}
+	samples := out.PriceComparisons
+	out.PriceComparisons = []app.PriceComparisonView{}
+	body, err := json.Marshal(out)
+	if err != nil {
+		return app.KPIOverviewView{}, err
+	}
+	left := (64 << 10) - len(body) - 256 // reserve the enclosing response fields
+	for _, sample := range samples {
+		data, err := json.Marshal(sample)
 		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		var cmps []app.PriceComparisonView
-		var priceDiffSum int64
-		var comparedN, totalCmp int
-		for cmpRows.Next() {
-			var cv app.PriceComparisonView
-			if err := cmpRows.Scan(&cv.ID, &cv.FuelingID, &cv.ReferenceSource, &cv.MethodologyVersion, &cv.Status, &cv.InsufficiencyReason, &cv.PlaceRule, &cv.Product, &cv.PriceCondition, &cv.CoverageStations, &cv.DifferenceCents, &cv.DifferencePerUnitMilli); err != nil {
-				cmpRows.Close()
-				return app.KPIOverviewView{}, err
-			}
-			totalCmp++
-			if cv.Status == "COMPUTED" && cv.DifferenceCents != nil {
-				comparedN++
-				priceDiffSum += *cv.DifferenceCents
-				cv.DisplayNote = "Diferença em relação à referência para revisão operacional"
-			}
-			cmps = append(cmps, cv)
+		left -= len(data) + 1
+		if left < 0 {
+			break
 		}
-		if err := cmpRows.Err(); err != nil {
-			cmpRows.Close()
-			return app.KPIOverviewView{}, err
-		}
-		cmpRows.Close()
-
-		values = append(values, app.KPIValueView{IndicatorID: "IND-012", NamePT: "Disponibilidade da frota", Status: avail.Status, InsufficiencyReason: string(avail.Reason), ValueRational: avail.Ratio, DisplayValue: avail.Percent1DP, Unit: "%", Numerator: avail.AvailableSeconds, Denominator: avail.ActiveSeconds, ApprovedCount: assets, MethodVersion: intel.KPIVersion})
-		values = append(values, queues...)
-		if comparedN > 0 {
-			values = append(values, app.KPIValueView{IndicatorID: "IND-016", NamePT: fmt.Sprintf("Diferença em relação à referência (%d de %d comparados)", comparedN, totalCmp), Status: "COMPUTED", DisplayValue: strconv.FormatInt(priceDiffSum, 10), Unit: "centavos", Numerator: priceDiffSum, ApprovedCount: comparedN, MethodVersion: intel.PriceMethodologyVersion})
-		} else {
-			values = append(values, app.KPIValueView{IndicatorID: "IND-016", NamePT: "Diferença em relação à referência", Status: "INSUFFICIENT_DATA", InsufficiencyReason: string(intel.ReasonNoReference), Unit: "centavos", MethodVersion: intel.PriceMethodologyVersion})
-		}
-
-		out := completeOverview(q, values, cmps, false)
-		out.Activation, out.Basis = activation, basis
-		return out, nil
-	})
+		out.PriceComparisons = append(out.PriceComparisons, sample)
+	}
+	return out, nil
 }
 
 func consumptionValues(cons intel.ConsumptionSummary, excluded int, hours bool) []app.KPIValueView {

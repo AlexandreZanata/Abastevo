@@ -103,7 +103,7 @@ func TestLateIntakeSchemaRefusesFabricatedDecisionsAndLateCodes(t *testing.T) {
 			t.Fatal("late decisions are not forced-RLS", err)
 		}
 		for _, verb := range []string{`UPDATE org_sync_late_intakes SET window_days=60`, `DELETE FROM org_sync_late_intakes`, `TRUNCATE org_sync_late_intakes`} {
-			lateSQLCode(t, unitSchemaExec(t, x.legalFixtureState, verb), "55000")
+			lateSQLCode(t, maintenanceExec(t, x.legalFixtureState, verb), "55000")
 		}
 		var visible int
 		if err := x.f.Runtime.QueryRow(t.Context(), `SELECT count(*) FROM org_sync_late_intakes`).Scan(&visible); err != nil || visible != 0 {

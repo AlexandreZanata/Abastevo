@@ -13,6 +13,14 @@ export function mountEmployeeAccess(doc: Document, browser: Window, source: Acce
   const el = <T extends HTMLElement>(id: string): T => { const element = doc.getElementById(id); if (!element) throw new Error('Employee panel is incomplete'); return element as T; };
   let identity = '';
   let previousDelivery = false;
+  const scan = doc.createElement('figure'), canvas = doc.createElement('canvas');
+  scan.id = 'delivery-scan'; scan.hidden = true;
+  canvas.id = 'delivery-qr'; canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', 'QR Code do convite de uso único');
+  const caption = doc.createElement('figcaption');
+  caption.textContent = 'Peça à pessoa convidada que aponte a câmera do celular para o QR Code. Ela também pode usar o código ou o link abaixo.';
+  scan.append(canvas, caption);
+  el('delivery-title').after(scan);
   let lastEmployee = '';
   let issuing = false;
   const controller = new EmployeeAccessController(source, render, sessionLost);
@@ -200,6 +208,23 @@ export function mountEmployeeAccess(doc: Document, browser: Window, source: Acce
     const delivery = state.delivery;
     el('invitation-delivery').hidden = delivery === null;
     el<HTMLInputElement>('delivery-code').value = delivery?.code ?? ''; el<HTMLInputElement>('delivery-link').value = delivery?.link ?? '';
+    // Clear the backing store as well as hiding it on close and company
+    // changes. No URL, storage, image endpoint or third party sees the QR.
+    canvas.width = canvas.height = 0;
+    scan.hidden = true;
+    if (delivery?.qrModules) {
+      const context = canvas.getContext('2d'), bits = delivery.qrModules, side = Math.sqrt(bits.length);
+      if (context) {
+        canvas.width = canvas.height = side * 6;
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = '#000';
+        for (let i = 0; i < bits.length; i++) {
+          if (bits[i] === '1') context.fillRect((i % side) * 6, Math.floor(i / side) * 6, 6, 6);
+        }
+        scan.hidden = false;
+      }
+    }
     if (!delivery) el('delivery-status').textContent = '';
     if (delivery && !previousDelivery) el('delivery-title').focus({ preventScroll: true });
     previousDelivery = delivery !== null;

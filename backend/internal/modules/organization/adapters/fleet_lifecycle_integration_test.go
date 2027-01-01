@@ -415,7 +415,7 @@ func TestFleetLifecycleRevertKeepsDisposalHistoryAndRecordsStayReadable(t *testi
 	}
 	// The history is append-only for the runtime and even for the owner.
 	exec := func(sql string) error {
-		return database.WithOrgTx(t.Context(), fx.f.Runtime, fx.scope, func(tx pgx.Tx) error { _, err := tx.Exec(t.Context(), sql); return err })
+		return fx.f.GuardExec(t, fx.scope, sql)
 	}
 	role := pgx.Identifier{fx.f.RuntimeRole}.Sanitize()
 	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT UPDATE,DELETE,TRUNCATE ON org_asset_lifecycle_events TO "+role); err != nil {
@@ -518,7 +518,7 @@ func TestFleetLifecycleConcurrentDeactivateAndDisposeLeaveOneWinner(t *testing.T
 	deadline := time.Now().Add(10 * time.Second)
 	for {
 		var waiting int
-		if err := fx.f.Admin.QueryRow(t.Context(), `SELECT count(*) FROM pg_stat_activity WHERE usename=$1 AND wait_event_type='Lock'`, fx.f.RuntimeRole).Scan(&waiting); err != nil {
+		if err := fx.f.Admin.QueryRow(t.Context(), `SELECT count(*) FROM pg_stat_activity WHERE usename=$1 AND wait_event_type='Lock'`, fx.f.RuntimeLogin()).Scan(&waiting); err != nil {
 			t.Fatal(err)
 		}
 		if waiting == 2 {

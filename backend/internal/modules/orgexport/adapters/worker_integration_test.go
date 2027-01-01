@@ -463,7 +463,7 @@ func TestAuditWriteFailureServesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	role := pgx.Identifier{h.f.RuntimeRole}.Sanitize()
+	role := h.f.RuntimePrivilegeRole(t, "org_sensitive_access_events", "INSERT")
 	if _, err := h.f.Admin.Exec(t.Context(), "REVOKE INSERT ON org_sensitive_access_events FROM "+role); err != nil {
 		t.Fatal(err)
 	}

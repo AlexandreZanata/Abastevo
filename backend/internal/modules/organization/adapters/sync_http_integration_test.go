@@ -482,7 +482,7 @@ func TestOrganizationSyncLateSourceDenialWithholdsCommittedPrefix(t *testing.T) 
 				return errors.New("source revocation bypassed retained source locks")
 			case <-ticker.C:
 				var blocked bool
-				if err := fx.f.Admin.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND query LIKE '%name: RevokeFamily%')`, fx.f.RuntimeRole).Scan(&blocked); err != nil {
+				if err := fx.f.Admin.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND query LIKE '%name: RevokeFamily%')`, fx.f.RuntimeLogin()).Scan(&blocked); err != nil {
 					return err
 				}
 				if blocked {

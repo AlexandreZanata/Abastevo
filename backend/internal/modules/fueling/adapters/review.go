@@ -113,6 +113,14 @@ func (s ReviewStore) ListReviews(ctx context.Context, scope kernel.OrgScope, act
 				return err
 			}
 			page.Items = make([]app.ReviewItem, 0, min(len(rows), filter.Limit))
+			if filter.TripID != "" && filter.History && filter.AfterID == "" {
+				page.TripPurchases = []app.TripPurchase{}
+				if len(rows) > 0 {
+					if err := json.Unmarshal(rows[0].TripPurchases, &page.TripPurchases); err != nil {
+						return err
+					}
+				}
+			}
 			for i, row := range rows {
 				if i == filter.Limit {
 					page.NextID = page.Items[i-1].FuelingID

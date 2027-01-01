@@ -14619,3 +14619,17 @@ AV-014377	add	business-web	renderer	mountIntelligencePanel.offerNext	business-we
 AV-014378	add	business-web	renderer	mountIntelligencePanel.offerNext.option	business-web/src/intelligencepanel.ts
 AV-014379	add	business-web	renderer	mountIntelligencePanel.offerNext.placeholder	business-web/src/intelligencepanel.ts
 AV-014380	add	business-web	renderer	mountMaintenance.moment	business-web/src/maintenancepanel.ts
+AV-014381	add	business-web	css	#delivery-qr	business-web/static/assets/business.css
+AV-014382	add	business-web	css	#delivery-scan	business-web/static/assets/business.css
+AV-014383	add	business-web	css	#delivery-scan figcaption	business-web/static/assets/business.css
+AV-014384	add	business-web	renderer	amounts	business-web/src/maintenance.ts
+AV-014385	add	business-web	renderer	amounts.issued	business-web/src/maintenance.ts
+AV-014386	add	business-web	renderer	mountMaintenance.drawPart	business-web/src/maintenancepanel.ts
+AV-014387	add	business-web	renderer	mountMaintenance.execution.show	business-web/src/maintenancepanel.ts
+AV-014388	add	business-web	renderer	mountOperationsPanel.clearMissing	business-web/src/operationspanel.ts
+AV-014389	add	business-web	renderer	mountOperationsPanel.controls	business-web/src/operationspanel.ts
+AV-014390	add	business-web	renderer	mountOperationsPanel.gaps	business-web/src/operationspanel.ts
+AV-014391	add	business-web	renderer	mountOperationsPanel.missing	business-web/src/operationspanel.ts
+AV-014392	add	business-web	renderer	mountOperationsPanel.showMissing	business-web/src/operationspanel.ts
+AV-014393	add	business-web	renderer	mountEmployeeAccess.caption	business-web/src/panel.ts
+AV-014394	add	business-web	renderer	mountEmployeeAccess.scan	business-web/src/panel.ts

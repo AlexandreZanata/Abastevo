@@ -140,7 +140,7 @@ func contactProofWait(t *testing.T, receipt bool) {
 		case r := <-done:
 			t.Fatal("contact write completed before projection release", r.err)
 		case <-ticker.C:
-			if e := fx.f.Admin.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND query LIKE $2)`, fx.f.RuntimeRole, query).Scan(&waited); e != nil {
+			if e := fx.f.Admin.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND query LIKE $2)`, fx.f.RuntimeLogin(), query).Scan(&waited); e != nil {
 				t.Fatal(e)
 			}
 			if e := fx.f.Admin.QueryRow(ctx, `SELECT authenticated_at<=clock_timestamp()-interval '15 minutes' FROM company_web_sessions WHERE id=$1`, fx.actor.SessionID).Scan(&expired); e != nil {

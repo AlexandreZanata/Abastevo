@@ -390,7 +390,7 @@ func TestRootCancellationUnderObservedLockAndCorruptMetadata(t *testing.T) {
 		case <-deadline.C:
 			t.Fatal("did not observe a blocked root write")
 		case <-ticker.C:
-			if err := f.Admin.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE usename=$1 AND wait_event_type='Lock' AND query LIKE '%%UPDATE organizations%%')`, f.RuntimeRole).Scan(&observed); err != nil {
+			if err := f.Admin.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE usename=$1 AND wait_event_type='Lock' AND query LIKE '%%UPDATE organizations%%')`, f.RuntimeLogin()).Scan(&observed); err != nil {
 				t.Fatal(err)
 			}
 		}

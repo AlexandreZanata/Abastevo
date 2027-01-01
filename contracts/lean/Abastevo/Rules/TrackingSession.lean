@@ -127,8 +127,8 @@ theorem the_trip_is_never_held_by_its_session (s : Session) (o : Order) (minute 
   exact ((following_the_trip_never_blocks_and_never_records s o kind).2 _ ok).2.1 (by simpa [live] using over)
 
 /-- A session exists only while the company records, as a choice or as something that it expects. With tracking off or
-with no policy that was read, no request opens one. It is only a part of BR-GPS-006: nothing marks a trip without a
-record for the supervisors, so this theorem does not carry the rule. -/
+with no policy that was read, no request opens one. The supervisor list of trips without a recording in
+BR-GPS-006 is covered by a separate integration test and is outside this theorem. -/
 theorem a_session_needs_a_company_that_records (o : Opening) :
     (∀ s, o.open_ = .ok s → o.policy = .optional ∨ o.policy = .expected) ∧
       (o.policy = .off ∨ o.policy = .absent → ∃ r, o.open_ = .error r) := by

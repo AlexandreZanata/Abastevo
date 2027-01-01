@@ -64,11 +64,11 @@ func TestMeterSegmentSchemaGuardsTheChain(t *testing.T) {
 		"segment opened without closure":   {fleetSQL(t, fx.legalFixtureState, `INSERT INTO org_meter_segments(org_id,id,meter_id,kind,opened_at,opening_reading_id,opened_operation_id) VALUES($1,$2,$3,'RESET',$4,$5,$6)`, org, onboardingID(t), meterID, at, r1, operation), "23514"},
 		"rollover without its segment":     {fleetSQL(t, fx.legalFixtureState, `INSERT INTO org_meter_reading_states(org_id,meter_id,reading_id,revision,state,cause,operation_id,actor_membership_id,reason) VALUES($1,$2,$3,2,'VALID','ROLLOVER',$4,$5,'Synthetic')`, org, meterID, low, onboardingID(t), fx.member), "23514"},
 		"rollover flag confirmed":          {fleetSQL(t, fx.legalFixtureState, `INSERT INTO org_meter_reading_states(org_id,meter_id,reading_id,revision,state,cause,operation_id,actor_membership_id,reason) VALUES($1,$2,$3,2,'VALID','CONFIRMED',$4,$5,'Synthetic')`, org, meterID, low, onboardingID(t), fx.member), "23514"},
-		"meter deleted":                    {fleetSQL(t, fx.legalFixtureState, `DELETE FROM org_meters WHERE org_id=$1`, org), "55000"},
-		"segment deleted":                  {fleetSQL(t, fx.legalFixtureState, `DELETE FROM org_meter_segments WHERE org_id=$1`, org), "55000"},
+		"meter deleted":                    {maintenanceExec(t, fx.legalFixtureState, `DELETE FROM org_meters WHERE org_id=$1`, org), "55000"},
+		"segment deleted":                  {maintenanceExec(t, fx.legalFixtureState, `DELETE FROM org_meter_segments WHERE org_id=$1`, org), "55000"},
 		// Readings and closures reference segments, so PostgreSQL refuses
 		// TRUNCATE (0A000) before the keep-history trigger, asserted below.
-		"segments truncated": {fleetSQL(t, fx.legalFixtureState, `TRUNCATE org_meter_segments`), "0A000"},
+		"segments truncated": {maintenanceExec(t, fx.legalFixtureState, `TRUNCATE org_meter_segments`), "0A000"},
 	} {
 		t.Run(name, func(t *testing.T) { fleetSQLCode(t, c.err, c.code) })
 	}
