@@ -618,6 +618,10 @@ def shapeCases : Array Json :=
       [(0, 0), (8, 0), (8, 8), (4, 0), (0, 8)], [(4, 0), (0, 8), (0, 0), (8, 0), (8, 8)],
       [(0, 8), (0, 0), (8, 0), (8, 8), (4, 0)],
       [(0, 0), (8, 0), (8, 8), (4, 1), (0, 8)],
+      -- two edges that cross and leave some area, in both directions: the bow tie above has none and says nothing here
+      [(0, 0), (8, 0), (2, 6), (6, 6)], [(6, 6), (2, 6), (8, 0), (0, 0)], [(8, 0), (2, 6), (6, 6), (0, 0)],
+      -- a spike that only the end of an edge touches
+      [(4, 4), (4, 0), (8, 0), (0, 0)], [(8, 0), (0, 0), (4, 4), (4, 0)],
       [], [(0, 0)], [(0, 0), (4, 0)] ]
   ([49, 50, 51, 200, 49999, 50000, 50001, 0, -200].map circle ++
     (shapes ++ [3, 32, 33, 99, 100, 101].map comb).map polygon).toArray
