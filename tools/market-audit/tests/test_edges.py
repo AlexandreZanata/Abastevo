@@ -6,6 +6,8 @@ import io
 import json
 import unittest
 import zipfile
+from itertools import combinations
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from support import Case, build, judge, september, shared
@@ -75,6 +77,15 @@ class Verified(Case):
             (row,) = rows(view.report, "type-break")
             self.assertEqual(bool(row["note"]), noted, count)
 
+    def test_a_place_of_another_size_can_be_the_nearer_one(self):
+        """The totals differ by almost half of the distance, which is still less."""
+        view = self.view()
+        before = {CITY: (2000, fill(1000, 1000)), OTHER: (3001, fill(2001, 1000))}
+        view.exchanged("2026-09", before)
+        view.exchanged(MONTH, {CITY: (4000, fill(3000, 1000))})
+        (row,) = rows(view.report, "looks-like-another-place")
+        self.assertEqual(row["note"], f"closer to {OTHER}")
+
     def test_one_hundred_vehicles_are_enough_to_look_again(self):
         for moved, found in ((99, 0), (100, 1)):
             view = self.view()
@@ -96,6 +107,17 @@ class Verified(Case):
                 places[CITY]["brands"]["other"] = 5
 
             self.assertEqual(len(rows(judge(long), "ranking-order")), wrong, size)
+
+    def test_names_with_one_count_follow_the_alphabet(self):
+        for names, wrong in ((("ALFA", "BETA"), 0), (("BETA", "ALFA"), 1)):
+
+            def tied(places, _, names=names):
+                places[CITY]["brands"]["top"] = [
+                    {"name": name, "count": 5, "percent": 0.0} for name in names
+                ]
+                places[CITY]["brands"]["other"] = 0
+
+            self.assertEqual(len(rows(judge(tied), "ranking-order")), wrong, names)
 
     def test_an_equal_fleet_is_not_a_smaller_one(self):
         def equal(places, _):
@@ -158,6 +180,17 @@ class Verified(Case):
         for code, label in ((CITY, "QQ"), (OTHER, "WW")):
             found.add(code, label, 1, COUNTS, geography)
         self.assertEqual(found.crossed(), [])
+
+    def test_every_pair_of_a_uf_can_be_crossed(self):
+        names = {f"510000{n}": letter * 8 for n, letter in enumerate("ABCD")}
+        geography = SimpleNamespace(name=names, uf=dict.fromkeys(names, "51"))
+        for pair in combinations(names, 2):
+            with self.subTest(pair):
+                labels = names | dict(zip(pair, [names[c] for c in reversed(pair)]))
+                found = Matching()
+                for code, label in labels.items():
+                    found.add(code, label, 1, COUNTS, geography)
+                self.assertEqual({v["code"] for v in found.crossed()}, set(pair))
 
 
 class Files(unittest.TestCase):
