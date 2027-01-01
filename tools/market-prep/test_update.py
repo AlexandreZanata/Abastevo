@@ -352,11 +352,16 @@ class CutConnectionTests(unittest.TestCase):
 
     def test_a_complete_body_of_another_size_is_still_a_change(self):
         item = {"kind": "models", "month": MONTH, "size": 12, "url": ""}
-        with patch("sources.models.RESOURCE"):
-            self.answer("length", 0)
-            with self.assertRaisesRegex(sources.Failure, "invalid-length"):
+        # Both forms say where the body ends. The size in the catalog is old.
+        for form in ("length", "chunked"):
+            self.answer(form, 0)
+            with (
+                self.subTest(form),
+                patch("sources.models.RESOURCE"),
+                self.assertRaisesRegex(sources.Failure, "invalid-length"),
+            ):
                 sources.acquire(self.cache, item, None)
-        self.assertEqual(self.server.requests, 1)
+            self.assertEqual(self.server.requests, 1)
         self.answer("length", 0)
         with self.assertRaisesRegex(ValueError, "size"):
             fleet.fetch(BOOK, limit=5)

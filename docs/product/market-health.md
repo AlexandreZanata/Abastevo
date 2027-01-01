@@ -21,7 +21,9 @@ source rows, credentials, local paths or arbitrary server responses.
 - **B-BR-MARKET-HEALTH-02 — A cut connection is a transport failure.** A body
   shorter than its announced length is asked for again, up to three attempts,
   for a listing as for a file. After the third the result is `unreachable` with
-  exit 3. It is never reported as a change of the source.
+  exit 3. It is never reported as a change of the source. The size in the RENAVAM
+  catalog counts only when the answer does not say where its body ends. A
+  complete body of another size is a change, `invalid-length`.
 - **B-BR-MARKET-HEALTH-03 — A new year page without a file is not published.**
   The page of a year after the newest RENAVAM month counts as absent while it
   does not exist or has no workbook link. December then needs only the older

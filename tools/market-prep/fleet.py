@@ -318,7 +318,10 @@ class OfficialRedirect(HTTPRedirectHandler):
 
 def whole(response, received, listed=None):
     """A body shorter than announced is a cut connection, not another file."""
-    announced = response.headers.get("Content-Length") or listed
+    announced = response.headers.get("Content-Length")
+    # A chunked body says where it ends and http.client raises when it is cut.
+    if not announced and not response.headers.get("Transfer-Encoding"):
+        announced = listed
     if announced and received < int(announced):
         raise ConnectionError("the connection closed in the middle of a body")
 
