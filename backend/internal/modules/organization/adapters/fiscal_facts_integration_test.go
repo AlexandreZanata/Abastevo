@@ -59,8 +59,8 @@ func sameFacts(t *testing.T, after string, before, now map[string]string) {
 }
 
 // BR-FIS-007 and BR-FIS-011. A document moves only its own journal, whatever
-// its outcome. A payment, a stock movement and an expense never move a
-// document, also not one that is already signed.
+// its outcome. A payment, a stock movement, an expense, a review and a
+// suspension never move a document, also not one that is already signed.
 func TestFiscalFactsStayIndependent(t *testing.T) {
 	c := newProcessCase(t)
 	x, ctx := c.x, t.Context()
@@ -81,11 +81,20 @@ func TestFiscalFactsStayIndependent(t *testing.T) {
 
 	// Everything that a company does around a sale, without the authority.
 	own := fiscalFacts(t, x.f.Admin, true)
+	outside = fiscalFacts(t, x.f.Admin, false)
 	x.fiscalCash(t, 200, "", fiscalBody{"kind": "SETTLE", "entry_id": input.SaleID, "revision": 1, "amount_centavos": 12345, "method": "PIX", "reference": "SYNTHETIC-1101"})
+	// The cash line, and the session of the person who typed it.
+	for _, name := range []string{"org_fiscal_cash", "company_web_sessions", "identity_rate_windows"} {
+		delete(outside, name)
+	}
+	sameFacts(t, "a payment", outside, fiscalFacts(t, x.f.Admin, false))
 	x.fiscalEntry(t, fiscalBody{"kind": "PURCHASE", "sku": "MESA-01", "unit": "M", "quantity_milli": 2000, "amount_centavos": 1500})
 	x.fiscalEntry(t, fiscalBody{"kind": "REVERSAL", "original_id": rent})
 	x.fiscalEntry(t, fiscalBody{"kind": "EXPENSE", "amount_centavos": 450})
-	sameFacts(t, "a payment, stock or expense", own, fiscalFacts(t, x.f.Admin, true))
+	x.approved(t, "4310")
+	c.state(t, "SUSPENDED", "SECURITY")
+	c.state(t, "ACTIVE", "")
+	sameFacts(t, "a payment, stock, an expense, a review or a suspension", own, fiscalFacts(t, x.f.Admin, true))
 	c.history(t, job, "RESERVED0 SIGNING0 SIGNED0")
 
 	outside = fiscalFacts(t, x.f.Admin, false)
