@@ -235,11 +235,15 @@ residual, names, RENAVAM totals, lists and source records. Percentages and
 variations belong to `verify`. Only a documented refusal of the reader is a
 divergence. Another failure proves nothing and stays `unverified`. Measurements
 come from a small helper process, so the memory of the auditor is not counted,
-and only complete runs enter the median.
+and only complete runs enter the median. If Linux hides the exited reader's
+I/O counters, the helper measures the counters transferred at `wait4` and
+subtracts the length of its own sample. Missing counters stay unknown.
 
 **`matrix`** builds small synthetic files, with digests computed again when the
 target failure comes after the integrity check. Synthetic cases show how the
-reader behaves. They are never evidence about an official edition.
+reader behaves. They are never evidence about an official edition. The process
+tests arm a parent death signal and check the parent again before starting the
+reader, including inside the small temporary filesystem.
 
 ## Missing evidence
 

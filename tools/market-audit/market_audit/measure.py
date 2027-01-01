@@ -19,9 +19,31 @@ import time
 def counters(pid):
     try:
         with open(f"/proc/{pid}/io", encoding="ascii") as handle:
-            return dict(line.strip().split(": ") for line in handle)
+            text = handle.read()
+        values = dict(line.split(": ") for line in text.splitlines())
+        return {key: int(value) for key, value in values.items()}, len(text)
     except OSError:
-        return {}
+        return {}, 0
+
+
+def reap(pid):
+    """Get the child's I/O even on hosts hiding exited processes in procfs."""
+    io, _ = counters(pid)
+    if io:
+        return os.wait4(pid, 0), io
+
+    # Linux adds this child's counters to ours at wait4. This single-threaded
+    # helper performs no other I/O in the interval except the first sample,
+    # whose own length is included in rchar on the second read.
+    before, length = counters("self")
+    result = os.wait4(pid, 0)
+    after, _ = counters("self")
+    for key in ("rchar", "wchar", "read_bytes"):
+        if key in before and key in after:
+            delta = after[key] - before[key] - (length if key == "rchar" else 0)
+            if delta >= 0:
+                io[key] = delta
+    return result, io
 
 
 def main():
@@ -55,8 +77,7 @@ def main():
     finally:
         os.close(fd)
     wall = time.monotonic() - started
-    io = counters(pid)
-    _, status, usage = os.wait4(pid, 0)
+    (_, status, usage), io = reap(pid)
     with open("/proc/self/status", encoding="ascii") as handle:
         floor = next(int(v.split()[1]) for v in handle if v.startswith("VmHWM"))
     result = {
@@ -67,9 +88,9 @@ def main():
         "systemSeconds": round(usage.ru_stime, 3),
         "peakRssKiB": usage.ru_maxrss,
         "floorKiB": floor,
-        "bytesRead": int(io["rchar"]) if "rchar" in io else None,
-        "bytesFromDisk": int(io["read_bytes"]) if "read_bytes" in io else None,
-        "bytesWritten": int(io["wchar"]) if "wchar" in io else None,
+        "bytesRead": io.get("rchar"),
+        "bytesFromDisk": io.get("read_bytes"),
+        "bytesWritten": io.get("wchar"),
     }
     print(json.dumps(result))
 

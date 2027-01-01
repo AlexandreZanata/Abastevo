@@ -30,7 +30,7 @@ from support import (
 from test_checks import CITY, MONTH, World, source, workbook
 from test_replay import Replay
 
-from market_audit import bundle, cli, renavam, replay, synthetic
+from market_audit import bundle, cli, measure, renavam, replay, synthetic
 from market_audit import verify as verify_module
 from market_audit import workbook as reading
 from market_audit.compare import Comparison
@@ -444,6 +444,30 @@ class Measure(Case):
         self.assertGreaterEqual(found["bytesFromDisk"], 0)
         self.assertGreaterEqual(found["bytesWritten"], 70_000)
         self.assertLess(found["bytesWritten"], 80_000)
+
+    def test_the_helper_can_measure_when_only_its_own_counters_are_visible(self):
+        private = self.HIDDEN.replace(
+            "if str(name).endswith('/io')",
+            "if str(name).endswith('/io') and name != '/proc/self/io'",
+        )
+        data = self.root / "input"
+        data.write_bytes(b"x" * 70000)
+        with self.start("/bin/cat", data, before=private) as run:
+            found = json.loads(run.stdout.read())
+        self.assertEqual((run.returncode, found["exit"]), (0, 0))
+        self.assertEqual(found["bytesWritten"], 70000)
+        self.assertGreaterEqual(found["bytesRead"], 70000)
+        self.assertGreaterEqual(found["bytesFromDisk"], 0)
+
+    def test_the_helpers_own_read_is_excluded_from_the_delta(self):
+        samples = [
+            ({}, 0),
+            ({"rchar": 20, "wchar": 1, "read_bytes": 4}, 102),
+            ({"rchar": 122, "wchar": 10, "read_bytes": 3}, 105),
+        ]
+        with patch.object(measure, "counters", side_effect=samples), patch("os.wait4"):
+            _, found = measure.reap(42)
+        self.assertEqual(found, {"rchar": 0, "wchar": 9})
 
     def test_a_counter_that_cannot_be_read_is_not_zero(self):
         with self.start("/bin/true", before=self.HIDDEN) as run:
