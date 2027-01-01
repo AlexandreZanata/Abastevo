@@ -438,10 +438,11 @@ type ActivationPermissions struct {
 	Records                                                  ReadableRecords
 }
 
-// ReadableRecords are the record types that the member reads in the whole
-// organization (IND-013).
+// ReadableRecords are what the member reads in the whole organization: the
+// record types of IND-013, the documents of IND-014 and the findings of IND-019.
 type ReadableRecords struct {
 	Trips, Fuelings, Expenses, WorkOrders bool
+	Documents, Findings                   bool
 }
 
 // Pointers distinguish zero from missing authority or an unknown duration.

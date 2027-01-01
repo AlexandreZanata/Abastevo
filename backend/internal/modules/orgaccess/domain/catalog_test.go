@@ -88,6 +88,25 @@ func TestRegisteredMatrixGapsRemainDeniedWithoutInheritance(t *testing.T) {
 	require(t, d.Owner, "stock.reconcile", d.Denied)
 }
 
+// BR-KPI-011: the overview asks only for kpi.dashboard.read before it answers
+// costs, consumption, usage and availability. Who holds it must read the
+// records behind them; the queues of the overview ask for their own permission.
+func TestWhoReadsTheFiguresReadsTheRecordsBehindThem(t *testing.T) {
+	readers := 0
+	for _, role := range d.SystemCatalog().Roles() {
+		if rule(t, role.Key, "kpi.dashboard.read").Coverage() != d.AssignedScope {
+			continue
+		}
+		readers++
+		for _, key := range []d.Permission{"fleet.asset.read", "trip.trip.read", "fuel.fueling.read", "exp.expense.read"} {
+			require(t, role.Key, key, d.AssignedScope)
+		}
+	}
+	if readers != 5 {
+		t.Fatal("roles that read the figures", readers)
+	}
+}
+
 func TestMatrixFootnotesAndRecordRulesSurviveRoleCombinations(t *testing.T) {
 	require(t, d.Admin, "auth.role.assign", d.AssignedScope, d.CannotAssignOwner, d.RecordRules)
 	require(t, d.Driver, "gps.location.read_live", d.OwnRecords, d.OwnTripsOnly)
