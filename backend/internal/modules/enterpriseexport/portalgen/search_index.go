@@ -103,6 +103,8 @@ type searchFiscalShard struct {
 }
 
 type searchFiscalRow struct {
+	Proceeding       string `json:"p,omitempty"`
+	DueOn            string `json:"due,omitempty"`
 	RecordID         string `json:"r"`
 	CNPJ             string `json:"c"`
 	Status           string `json:"st"`
@@ -477,7 +479,7 @@ func fiscalSearchRows(official *officialDataset, stations map[string]enterprisee
 	for _, record := range official.Records {
 		view := officialView(record, stations, linkStations)
 		row := searchFiscalRow{
-			RecordID: view.RecordID, CNPJ: normalizeCNPJValue(record.SubjectCNPJ),
+			Proceeding: view.Proceeding, DueOn: view.DueOn, RecordID: view.RecordID, CNPJ: normalizeCNPJValue(record.SubjectCNPJ),
 			Status: view.Status, Amount: view.Amount, Date: valueOr(view.DecidedOn, view.AsOf),
 		}
 		if view.StationHref != "" {

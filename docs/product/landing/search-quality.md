@@ -31,3 +31,16 @@ BUC-SEO-76. To add, rename or reorder a header entry, edit the contract, run `go
 B-BR-SEO-77. The site has one breadcrumb, the one of the dealer page: underlined links separated by `/` and the current page in bold, at the same size and distance from the header. The markup is `<nav class="site-crumb">` and the rules are the `chrome:crumb` block of `styles.css`, repeated in `portal.css`. It is always visible, including on the price hub and on forum posts. No page draws its own.
 
 BUC-SEO-77. Open a price page, a guide, a calculator, the AI page, the dealer page and Pauta at 390 and 1280 px. The breadcrumb must have the same font, colour, gap and distance from the bar above it. `site-contract.test.mjs`, `site_chrome_browser.py` and `TestEveryPageDrawsTheSharedBreadcrumb` check it on every page.
+
+### B-BR-SEO-LOOKUP · Public lookup and enforcement
+
+BUC-LOOKUP-1. A reader can switch fuel and area, compare the corresponding
+survey sample and narrow a station search by city and public address. The page
+keeps direct links to the states and national summary without scripting.
+
+BUC-LOOKUP-2. A reader can filter public enforcement records by the source
+status, place, company or CNPJ in pages of ten. Only confirmed links show a
+station. The proceeding and payment due date must come from the same exported
+record. The static directory remains available on script or data failure.
+The publication disclosure preserves the source period, extraction precision,
+association day and the full selectable provenance identifiers.

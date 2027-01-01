@@ -40,7 +40,7 @@ func portalStyles() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return bytes.Join([][]byte{css, inviteCSS, footerCSS, fleetCSS, overviewCSS, journalCSS}, []byte("\n")), nil
+	return bytes.Join([][]byte{css, inviteCSS, footerCSS, fleetCSS, overviewCSS, journalCSS, lookupCSS}, []byte("\n")), nil
 }
 
 //go:embed assets/journal.html
@@ -51,6 +51,9 @@ var journalCSS []byte
 
 //go:embed assets/market-feature.html
 var sharedFleet string
+
+//go:embed assets/lookup.css
+var lookupCSS []byte
 
 //go:embed assets/price-overview.html
 var priceTemplate string
@@ -231,12 +234,18 @@ func (g *generator) playInvite(view routedPage) *playInvitation {
 	locale := g.locales[page.Language]
 	var family string
 	switch {
+	case page.Route == "/consultar/" || page.Route == "/fiscalizacao/":
+		family = "prices"
 	case page.Family == familyStation:
 		family = "station"
 	case strings.HasPrefix(page.Route, locale.route("prices", "", "", "")):
 		family = "prices"
 	default:
 		return nil
+	}
+	campaign := family
+	if page.Route == "/consultar/" || page.Route == "/fiscalizacao/" {
+		campaign = strings.Trim(page.Route, "/")
 	}
 	return &playInvitation{
 		Title:      locale.text("play." + family + ".title"),
@@ -246,7 +255,7 @@ func (g *generator) playInvite(view routedPage) *playInvitation {
 		Benefit:    locale.text("play." + family + ".benefit"),
 		Detail:     locale.text("play.detail"),
 		Action:     locale.text("play.action"),
-		Href:       playURL(family),
+		Href:       playURL(campaign),
 	}
 }
 
@@ -334,6 +343,8 @@ type municipalityLink struct {
 }
 
 type consultarPage struct {
+	Overview                 *priceOverview
+	ParityHref, BulletinHref string
 	pageBase
 	SearchFuels   []searchFuel
 	States        []stateLink
@@ -632,7 +643,7 @@ func Generate(opts Options) (Result, error) {
 	g.languageGroups = map[string][]languageLink{}
 	g.languageNavigation = map[string][]languageLink{}
 	g.tmpl, err = template.New("portal").Funcs(template.FuncMap{
-		"priceData": jsonPriceData, "brl": brl, "brlPtr": brlPtr, "dateBR": dateBR,
+		"calendarDate": calendarDate, "sourceDate": sourceDate, "priceData": jsonPriceData, "brl": brl, "brlPtr": brlPtr, "dateBR": dateBR,
 		"msg":              portalLocale.text,
 		"frequencyLabel":   func(r *gasolineFrequency) string { return r.label(g.locales[defaultPortalLocale]) },
 		"stationFrequency": func(r *gasolineFrequency) *gasolineFrequencyView { return r.view(g.locales[defaultPortalLocale]) },
@@ -843,10 +854,10 @@ func Generate(opts Options) (Result, error) {
 	if err := g.generateDownloads(len(latestSummaries), downloadFiles, manifestLink, release); err != nil {
 		return Result{}, err
 	}
-	if err := g.generateConsultar(latestSummaries, stateStations, searchStates, searchRelease); err != nil {
+	if err := g.prepareOverview(latestSummaries, stateStations); err != nil {
 		return Result{}, err
 	}
-	if err := g.prepareOverview(latestSummaries, stateStations); err != nil {
+	if err := g.generateConsultar(latestSummaries, stateStations, searchStates, searchRelease); err != nil {
 		return Result{}, err
 	}
 	if err := g.generatePrecos(latestSummaries, latestRankings, stations, stateStations); err != nil {

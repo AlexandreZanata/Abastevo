@@ -74,7 +74,7 @@ export interface PrefixShard { schema: string; release: string; key: string; cou
 export interface PriceRow { i: string; n: string; ln?: string; c?: string; m?: string; mn?: string; u?: string; v: number; d?: string; lowWeeks?: number }
 export interface PriceShard { schema: string; release: string; fuel: string; label: string; unit: string; count: number; rows: PriceRow[] }
 
-export interface FiscalRow { r: string; c: string; st: string; a?: string; d?: string; i?: string; n?: string; ln?: string; m?: string; mn?: string; u?: string }
+export interface FiscalRow { p?: string; due?: string; r: string; c: string; st: string; a?: string; d?: string; i?: string; n?: string; ln?: string; m?: string; mn?: string; u?: string }
 export interface FiscalShard { schema: string; release: string; count: number; records: FiscalRow[] }
 
 export type SearchScope =
@@ -450,6 +450,8 @@ function setupFinder(root: Element, doc: Document, store: SearchStore, options: 
   let debounce: ReturnType<typeof setTimeout> | undefined;
 
   const close = (): void => {
+    ++ticket;
+    items = [];
     list.hidden = true;
     list.replaceChildren();
     input.setAttribute('aria-expanded', 'false');
@@ -548,6 +550,7 @@ function setupFinder(root: Element, doc: Document, store: SearchStore, options: 
   };
 
   input.addEventListener('input', () => {
+    ++ticket;
     if (debounce) clearTimeout(debounce);
     debounce = setTimeout(() => {
       void suggest();
@@ -572,6 +575,8 @@ function setupFinder(root: Element, doc: Document, store: SearchStore, options: 
         options.onChange();
       }
     } else if (key === 'Escape') {
+      if (!list.hidden) event.preventDefault();
+      clearTimeout(debounce);
       close();
     }
   });
@@ -589,9 +594,7 @@ function setupFinder(root: Element, doc: Document, store: SearchStore, options: 
       input.value = value.slice(0, MAX_QUERY);
     },
     dismiss: () => {
-      ticket++;
-      if (debounce) clearTimeout(debounce);
-      items = [];
+      clearTimeout(debounce);
       close();
     },
   };
@@ -677,7 +680,7 @@ function stationItem(doc: Document, station: SearchStation, row: StationRow): HT
   appendLegalName(doc, item, station.n, station.ln);
   const meta = doc.createElement('span');
   meta.className = 'muted row-meta';
-  const where = row.inCity ? cityState(station) || station.a : station.a || cityState(station);
+  const where = row.inCity && !row.showAddress ? cityState(station) || station.a : station.a || cityState(station);
   const date = collectionDay(row.price?.row?.d, locale);
   const parts = [where ?? '', row.showAddress && where !== station.a ? localAddress(station.a) : '',
     date ? searchText(locale, 'collected', 'Coleta em {date}', { date }) : '',
@@ -1199,6 +1202,38 @@ function setupPrices(section: HTMLElement, doc: Document, store: SearchStore): v
   void render();
 }
 
+// The short table, static directory and record page refer to the same export.
+function enforcementRow(doc: Document, row: FiscalRow): HTMLTableRowElement {
+  const tr = doc.createElement('tr');
+  const text = <K extends keyof HTMLElementTagNameMap>(tag: K, value: string, css = '') => {
+    const entry = doc.createElement(tag);
+    entry.className = css;
+    entry.textContent = value;
+    return entry;
+  };
+  const linked = row.i && row.n;
+  const company = text('td', '', 'company');
+  const link = text('a', linked || formatCNPJ(row.c));
+  link.href = resultHref(undefined, row.r, '/fiscalizacao/registro/', recordIDPattern);
+  company.append(link);
+  if (linked && row.ln && row.ln !== row.n) company.append(text('small', row.ln, 'legal'));
+  company.append(text('small', linked ? [formatCNPJ(row.c), place(row)].filter(Boolean).join(' · ') : 'Sem vínculo de posto'));
+  const situation = text('td', '', 'situation');
+  situation.append(text('span', row.st, 'phase'), text('small', 'Processo ' + (row.p || '—')));
+  const due = text('td', row.due || '—', 'due');
+  due.dataset.label = 'Vencimento';
+  const cost = text('td', row.a || '—', 'num cost');
+  cost.dataset.label = 'Valor da multa';
+  const go = text('td', '', 'go');
+  go.append(text('span', '›'));
+  go.setAttribute('aria-hidden', 'true');
+  tr.append(company, situation, due, cost, go);
+  tr.addEventListener('click', event => {
+    if (!(event.target as Element).closest('a') && !doc.getSelection()?.toString()) link.click();
+  });
+  return tr;
+}
+
 function setupFiscal(section: HTMLElement, doc: Document, store: SearchStore, runtime: SearchRuntime): void {
   const status = section.querySelector<HTMLElement>('[data-fiscal-status]');
   const results = section.querySelector<HTMLElement>('[data-fiscal-results]');
@@ -1207,6 +1242,14 @@ function setupFiscal(section: HTMLElement, doc: Document, store: SearchStore, ru
   const clear = section.querySelector<HTMLButtonElement>('[data-fiscal-clear]');
   const more = section.querySelector<HTMLButtonElement>('[data-fiscal-more]');
   const directory = doc.querySelector<HTMLElement>('[data-fiscal-directory]');
+  const table = section.querySelector<HTMLElement>('#record-view');
+  const filters = section.querySelector<HTMLElement>('#record-tools');
+  const phase = section.querySelector<HTMLSelectElement>('#status-filter');
+  const prev = section.querySelector<HTMLButtonElement>('#prev');
+  const next = section.querySelector<HTMLButtonElement>('#next');
+  let page = 0;
+  let pages = 1;
+  const perPage = 10;
   if (!status || !results) return;
   let ticket = 0;
   let visible = MAX_TABLE_ROWS;
@@ -1238,17 +1281,43 @@ function setupFiscal(section: HTMLElement, doc: Document, store: SearchStore, ru
     const id = ++ticket;
     const scope = finder.scope();
     const query = finder.query();
-    const key = JSON.stringify([scope,query]);
-    if (selection !== key) { visible = MAX_TABLE_ROWS; selection = key; }
+    const key = JSON.stringify([scope,query,phase?.value]);
+    if (selection !== key) { page = 0; visible = MAX_TABLE_ROWS; selection = key; }
     syncPlaces();
     results.replaceChildren();
-    if (directory) directory.hidden = true;
     if (more) more.hidden = true;
     status.textContent = searchText(locale, 'loading', 'Carregando registros...');
     try {
       const shard = await store.fiscal();
       if (id !== ticket) return;
       const rows = filterFiscal(shard.records, query, scope);
+      if (table && filters && phase && prev && next) {
+        if (phase.options.length === 1) {
+          const types = [...new Set(shard.records.map(row => row.st))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+          phase.append(...types.map(label => option(label, label)));
+        }
+        const filtered = phase.value ? rows.filter(row => row.st === phase.value) : rows;
+        const total = filtered.length;
+        pages = Math.ceil(total / perPage);
+        page = Math.max(0, Math.min(page, pages - 1));
+        const start = page * perPage;
+        const subset = filtered.slice(start, start + perPage);
+        results.replaceChildren(...subset.map(row => enforcementRow(doc, row)));
+        table.querySelector<HTMLElement>('.table-frame')!.hidden = !total;
+        table.querySelector<HTMLElement>('.empty-records')!.hidden = Boolean(total);
+        table.querySelector<HTMLElement>('.pager')!.hidden = pages <= 1;
+        table.querySelector<HTMLElement>('#page-number')!.textContent = `Página ${page + 1} de ${pages}`;
+        prev.disabled = !page;
+        next.disabled = page + 1 >= pages;
+        const interval = total > perPage ? `Exibindo ${start + 1} a ${start + subset.length} de ` : '';
+        status.textContent = interval + total.toLocaleString('pt-BR') + (total === 1 ? ' registro' : ' registros') +
+          (scope ? ' com vínculo confirmado em ' + scope.label : '') + '.';
+        if (clear) clear.disabled = !query && !scope && !phase.value;
+        table.hidden = filters.hidden = false;
+        if (directory) directory.hidden = true;
+        return;
+      }
+      if (directory) directory.hidden = true;
       results.replaceChildren(...rows.slice(0, visible).map((row) => {
         const item = doc.createElement('li');
         const link = doc.createElement('a');
@@ -1285,12 +1354,25 @@ function setupFiscal(section: HTMLElement, doc: Document, store: SearchStore, ru
       if (id !== ticket) return;
       results.replaceChildren();
       if (directory) directory.hidden = false;
+      if (table) table.hidden = true;
+      if (filters) filters.hidden = true;
       status.textContent = searchText(locale, 'unavailable', 'Busca de registros indisponível nesta publicação. A lista paginada abaixo continua disponível.');
     }
   };
+  const turn = (delta: number) => {
+    page = Math.max(0, Math.min(pages - 1, page + delta));
+    void render();
+    filters?.scrollIntoView({ block: 'start' });
+    phase?.focus({ preventScroll: true });
+  };
+  prev?.addEventListener('click', () => turn(-1));
+  next?.addEventListener('click', () => turn(1));
+  phase?.addEventListener('change', () => { interacted = true; void render(); });
   section.querySelector<HTMLElement>('[data-fiscal-form]')?.addEventListener('submit', (event: Event) => {
     event.preventDefault();
+    finder.dismiss();
     interacted = true;
+    page = 0;
     void render();
   });
   state?.addEventListener('change', () => {
@@ -1305,7 +1387,15 @@ function setupFiscal(section: HTMLElement, doc: Document, store: SearchStore, ru
     else finder.setScope(state && VALID_UFS.has(state.value) ? {kind:'uf',uf:state.value,label:`${UF_NAMES[state.value]} (${state.value})`} : null);
     void render();
   });
-  clear?.addEventListener('click', () => { interacted = true; finder.setScope(null); finder.setQuery(''); void render(); });
+  clear?.addEventListener('click', () => {
+    interacted = true;
+    finder.dismiss();
+    finder.setScope(null);
+    finder.setQuery('');
+    if (phase) phase.value = '';
+    void render();
+    section.querySelector<HTMLInputElement>('#fiscal-q')?.focus({ preventScroll: true });
+  });
   more?.addEventListener('click', () => { visible += MAX_TABLE_ROWS; void render(); });
   if (state) state.disabled = true;
   if (city) city.disabled = true;
@@ -1407,6 +1497,29 @@ type OlderStory = {
   Title: string; Language: string; Href: string; Topic: string; TopicLabel: string; Date: string;
   Image?: {Src: string; Srcset: string; Alt: string} | null;
 };
+
+function setupSections(doc: Document, label: string, icon: Element): void {
+  const trail = doc.querySelector('.crumb-row');
+  const nav = doc.querySelector('.portal-nav');
+  const section = doc.createElement('details');
+  if (trail && nav) {
+    section.className = 'section-switch';
+    const summary = doc.createElement('summary');
+    summary.textContent = label;
+    summary.append(icon.cloneNode(true));
+    const links = nav.cloneNode(true) as HTMLElement;
+    links.removeAttribute('id');
+    section.append(summary, links);
+    trail.append(section);
+    doc.addEventListener('click', event => { if (!section.contains(event.target as Node)) section.open = false; });
+  }
+  doc.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && section.open) {
+      section.open = false;
+      section.querySelector('summary')?.focus();
+    }
+  });
+}
 
 function setupForumSearch(doc: Document, fetcher: typeof fetch): void {
   const root = doc.querySelector<HTMLElement>('[data-portal-forum]');
@@ -1545,23 +1658,8 @@ function setupForumSearch(doc: Document, fetcher: typeof fetch): void {
     }
     render();
   });
-  const trail = doc.querySelector('.crumb-row');
-  const nav = doc.querySelector('.portal-nav');
-  const section = doc.createElement('details');
-  if (trail && nav) {
-    section.className = 'section-switch';
-    const summary = doc.createElement('summary');
-    summary.textContent = root.dataset.sections!;
-    summary.append(get('.journal-sort svg:last-child').cloneNode(true));
-    section.append(summary, nav.cloneNode(true));
-    trail.append(section);
-    doc.addEventListener('click', event => { if (!section.contains(event.target as Node)) section.open = false; });
-  }
+  setupSections(doc, root.dataset.sections!, get('.journal-sort svg:last-child'));
   doc.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && section.open) {
-      section.open = false;
-      section.querySelector('summary')?.focus();
-    }
     if (event.key !== '/' || event.altKey || event.ctrlKey || event.metaKey ||
         (event.target as Element)?.closest?.('input,textarea,select,[contenteditable]')) return;
     event.preventDefault();
@@ -1706,6 +1804,13 @@ export function setupPortalChrome(runtime: SearchRuntime = {}): void {
   setupRowsAndPickers(doc, runtime.navigate ?? ((href: string) => location.assign(href)));
   setupDocIndex(doc);
   setupPostShare(doc, runtime.share ?? (typeof navigator === 'undefined' ? undefined : (navigator as ShareTarget)));
+  const lookup = doc.querySelector('main.lookup');
+  if (lookup) {
+    const icon = doc.createElement('span');
+    icon.className = 'ico ico-chevron-down';
+    icon.setAttribute('aria-hidden', 'true');
+    setupSections(doc, 'Seções', icon);
+  }
   if (fetcher) setupForumSearch(doc, fetcher);
 }
 

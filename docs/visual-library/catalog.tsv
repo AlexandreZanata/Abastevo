@@ -15999,3 +15999,231 @@ AV-015479	add	portal	token	--green	backend/internal/modules/enterpriseexport/por
 AV-015480	add	portal	token	--line	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
 AV-015481	add	portal	token	--mint	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
 AV-015482	add	portal	token	--subtle	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015314	move	landing	renderer	setupSections.section	landing/src/search.ts
+AV-015315	move	landing	renderer	setupSections.summary	landing/src/search.ts
+AV-015483	add	landing	renderer	enforcementRow	landing/src/search.ts
+AV-015484	add	landing	renderer	enforcementRow.text	landing/src/search.ts
+AV-015485	add	landing	renderer	enforcementRow.text.entry	landing/src/search.ts
+AV-015486	add	landing	renderer	enforcementRow.tr	landing/src/search.ts
+AV-015487	add	landing	renderer	setupPortalChrome.icon	landing/src/search.ts
+AV-015488	add	landing	renderer	setupSections	landing/src/search.ts
+AV-015489	add	landing	renderer	mountPriceOverview.hint	landing/static/assets/price-overview.js
+AV-015490	add	landing	renderer	mountPriceOverview.updateIcon	landing/static/assets/price-overview.js
+AV-015491	add	portal	css	#detalhes-publicacao	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015492	add	portal	css	.counters dd	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015493	add	portal	css	.counters dt	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015494	add	portal	css	.counters>div	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015495	add	portal	css	.counters>div:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015496	add	portal	css	.counters>div:first-child dd	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015497	add	portal	css	.empty-records	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015498	add	portal	css	.fiscalizacao .publication	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015499	add	portal	css	.fiscalizacao .publication>summary	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015500	add	portal	css	.hub .crumb-row	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015501	add	portal	css	.hub .lookup #buscar-registros	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015502	add	portal	css	.hub .lookup #portal-q	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015503	add	portal	css	.hub .lookup #record-tools select	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015504	add	portal	css	.hub .lookup .fiscal-search :is(input,select)	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015505	add	portal	css	.hub .lookup .fiscal-search :is(input,select,button)	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015506	add	portal	css	.hub .lookup .fiscal-search :is(select,input,button)	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015507	add	portal	css	.hub .lookup .fiscal-search input	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015508	add	portal	css	.hub .lookup .fiscal-search label	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015509	add	portal	css	.hub .lookup .fiscal-search select	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015510	add	portal	css	.hub .lookup .fiscal-search select:disabled	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015511	add	portal	css	.hub .lookup .lookup-filters .section-head	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015512	add	portal	css	.hub .lookup .records .company	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015513	add	portal	css	.hub .lookup .records .situation	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015514	add	portal	css	.hub .lookup .records tbody tr td	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015515	add	portal	css	.hub .lookup .records tbody tr td.company:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015516	add	portal	css	.hub .lookup .records tbody tr td.go:last-child	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015517	add	portal	css	.hub .lookup .region:has(.selected-fuel) select	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015518	add	portal	css	.hub .lookup .results-head	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015519	add	portal	css	.hub .lookup .results-head h2	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015520	add	portal	css	.hub .lookup .show-all	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015521	add	portal	css	.hub .lookup h1	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015522	add	portal	css	.hub .lookup select	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015523	add	portal	css	.hub main.lookup	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015524	add	portal	css	.hub:has(.section-switch)>.portal-nav	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015525	add	portal	css	.lead-copy .period	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015526	add	portal	css	.lead-copy>p:not([data-address-hint])	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015527	add	portal	css	.lookup #record-tools	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015528	add	portal	css	.lookup #record-tools label	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015529	add	portal	css	.lookup #record-tools select	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015530	add	portal	css	.lookup #record-view	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015531	add	portal	css	.lookup #state-list .uf	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015532	add	portal	css	.lookup #state-list a	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015533	add	portal	css	.lookup #state-list b	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015534	add	portal	css	.lookup #state-list small	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015535	add	portal	css	.lookup .app-invite	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015536	add	portal	css	.lookup .block	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015537	add	portal	css	.lookup .button .ico	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015538	add	portal	css	.lookup .counters	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015539	add	portal	css	.lookup .counters dd	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015540	add	portal	css	.lookup .counters dt	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015541	add	portal	css	.lookup .counters>div	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015542	add	portal	css	.lookup .counters>div:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015543	add	portal	css	.lookup .counters>div:last-child	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015544	add	portal	css	.lookup .counters>div:nth-child(odd)	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015545	add	portal	css	.lookup .field-icon .ico	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015546	add	portal	css	.lookup .fiscal-search	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015547	add	portal	css	.lookup .fiscal-search .button	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015548	add	portal	css	.lookup .fiscal-search .button:hover	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015549	add	portal	css	.lookup .fiscal-search .field-icon	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015550	add	portal	css	.lookup .fiscal-search label	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015551	add	portal	css	.lookup .fiscal-search>*	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015552	add	portal	css	.lookup .fiscal-search>*:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015553	add	portal	css	.lookup .fiscalizacao h1	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015554	add	portal	css	.lookup .lead-copy	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015555	add	portal	css	.lookup .lead-copy p.period	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015556	add	portal	css	.lookup .lead-copy>p	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015557	add	portal	css	.lookup .lead-copy>p:not([data-address-hint])	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015558	add	portal	css	.lookup .link-list	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015559	add	portal	css	.lookup .link-list a	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015560	add	portal	css	.lookup .link-list a:hover	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015561	add	portal	css	.lookup .link-list li	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015562	add	portal	css	.lookup .link-module	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015563	add	portal	css	.lookup .lookup-filters .section-head	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015564	add	portal	css	.lookup .lookup-filters [data-fiscal-clear]	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015565	add	portal	css	.lookup .lookup-hero	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015566	add	portal	css	.lookup .lookup-hero .scene	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015567	add	portal	css	.lookup .lookup-hero:not(:has(.scene))	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015568	add	portal	css	.lookup .origins .links-under	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015569	add	portal	css	.lookup .pager	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015570	add	portal	css	.lookup .pager #prev span	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015571	add	portal	css	.lookup .pager button	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015572	add	portal	css	.lookup .pager button .ico	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015573	add	portal	css	.lookup .period	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015574	add	portal	css	.lookup .primary-search	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015575	add	portal	css	.lookup .primary-search .button	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015576	add	portal	css	.lookup .primary-search .button .ico	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015577	add	portal	css	.lookup .primary-search .button:hover	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015578	add	portal	css	.lookup .primary-search .ico-search	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015579	add	portal	css	.lookup .primary-search .search-clear	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015580	add	portal	css	.lookup .primary-search:focus-within	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015581	add	portal	css	.lookup .primary-search>.ico	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015582	add	portal	css	.lookup .publication code	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015583	add	portal	css	.lookup .publication dd	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015584	add	portal	css	.lookup .publication summary	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015585	add	portal	css	.lookup .reading-note	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015586	add	portal	css	.lookup .reading-note p	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015587	add	portal	css	.lookup .records	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015588	add	portal	css	.lookup .records .company a	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015589	add	portal	css	.lookup .records .go	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015590	add	portal	css	.lookup .records .phase	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015591	add	portal	css	.lookup .records tbody	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015592	add	portal	css	.lookup .records tbody tr	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015593	add	portal	css	.lookup .records th:nth-child(1)	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015594	add	portal	css	.lookup .records thead	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015595	add	portal	css	.lookup .records tr	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015596	add	portal	css	.lookup .records tr:last-child	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015597	add	portal	css	.lookup .region .selected-fuel	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015598	add	portal	css	.lookup .region:has(.selected-fuel) svg:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015599	add	portal	css	.lookup .results-controls	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015600	add	portal	css	.lookup .results-controls select	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015601	add	portal	css	.lookup .results-controls select:first-of-type	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015602	add	portal	css	.lookup .results-controls select:last-child	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015603	add	portal	css	.lookup .scene	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015604	add	portal	css	.lookup .scope-chip	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015605	add	portal	css	.lookup .scope-chip button	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015606	add	portal	css	.lookup .selected-fuel	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015607	add	portal	css	.lookup .station-results .link-button	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015608	add	portal	css	.lookup .station-results .link-button:hover	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015609	add	portal	css	.lookup .station-results .row-price	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015610	add	portal	css	.lookup .station-results .station-row	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015611	add	portal	css	.lookup .station-results .station-row .row-meta	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015612	add	portal	css	.lookup .station-results .station-row .row-price	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015613	add	portal	css	.lookup .station-results .station-row .station-legal-name	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015614	add	portal	css	.lookup .station-results .station-row:hover	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015615	add	portal	css	.lookup .station-results .station-row>.row-price	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015616	add	portal	css	.lookup .station-results .station-row>a	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015617	add	portal	css	.lookup .station-results li:has(.link-button)	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015618	add	portal	css	.lookup .station-results:has(.link-button)	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015619	add	portal	css	.lookup .station-results:not(:empty)	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015620	add	portal	css	.lookup .station-results>li	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015621	add	portal	css	.lookup .station-results>li.station-row	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015622	add	portal	css	.lookup .station-results>li:last-child	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015623	add	portal	css	.lookup .station-row .row-meta	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015624	add	portal	css	.lookup .suggestion	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015625	add	portal	css	.lookup .suggestion.active	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015626	add	portal	css	.lookup .suggestion:hover	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015627	add	portal	css	.lookup .suggestions	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015628	add	portal	css	.lookup :is(p,li,ul,h3)	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015629	add	portal	css	.lookup [data-address-controls]	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015630	add	portal	css	.lookup [data-address-controls] input	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015631	add	portal	css	.lookup [data-address-controls] p.muted	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015632	add	portal	css	.lookup [data-address-controls]>p:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015633	add	portal	css	.lookup [data-address-hint]	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015634	add	portal	css	.lookup [data-finder-count]:not(:empty)	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015635	add	portal	css	.lookup [data-finder-status]:not(:empty)	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015636	add	portal	css	.lookup [data-fiscal-clear]	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015637	add	portal	css	.lookup [data-fiscal-clear]:disabled	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015638	add	portal	css	.lookup [data-fiscal-status]	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015639	add	portal	css	.lookup [hidden]	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015640	add	portal	css	.lookup button:disabled	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015641	add	portal	css	.lookup details summary	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015642	add	portal	css	.lookup input::-webkit-search-cancel-button	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015643	add	portal	css	.lookup-filters	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015644	add	portal	css	.lookup-filters .scope-chip	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015645	add	portal	css	.lookup-filters>*	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015646	add	portal	css	.lookup-form	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015647	add	portal	css	.lookup-hero	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015648	add	portal	css	.lookup-hero .scene	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015649	add	portal	css	.lookup.fiscalizacao .lookup-hero	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015650	add	portal	css	.lookup.fiscalizacao .scene	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015651	add	portal	css	.origins .source-url	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015652	add	portal	css	.origins p	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015653	add	portal	css	.origins summary	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015654	add	portal	css	.pager button:disabled	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015655	add	portal	css	.publication .publication-dates	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015656	add	portal	css	.publication dd	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015657	add	portal	css	.publication dl	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015658	add	portal	css	.publication dt	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015659	add	portal	css	.publication p	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015660	add	portal	css	.publication summary	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015661	add	portal	css	.publication summary::-webkit-details-marker	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015662	add	portal	css	.publication summary::after	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015663	add	portal	css	.publication summary:focus-visible	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015664	add	portal	css	.publication-dates dd	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015665	add	portal	css	.publication-dates>div+div	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015666	add	portal	css	.publication-ids	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015667	add	portal	css	.publication-ids code	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015668	add	portal	css	.publication-ids dl	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015669	add	portal	css	.publication-ids dl>div	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015670	add	portal	css	.publication-ids dt	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015671	add	portal	css	.publication-ids summary:hover	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015672	add	portal	css	.publication-ids[open]>summary::after	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015673	add	portal	css	.publication>summary svg	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015674	add	portal	css	.publication>summary:hover	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015675	add	portal	css	.publication[open]>summary::after	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015676	add	portal	css	.reading-note p	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015677	add	portal	css	.reading-note strong	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015678	add	portal	css	.reading-note summary	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015679	add	portal	css	.reading-note>.ico	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015680	add	portal	css	.records .company a	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015681	add	portal	css	.records .cost	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015682	add	portal	css	.records .cost:before	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015683	add	portal	css	.records .due	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015684	add	portal	css	.records .due:before	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015685	add	portal	css	.records .go span	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015686	add	portal	css	.records .legal	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015687	add	portal	css	.records .phase	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015688	add	portal	css	.records small	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015689	add	portal	css	.records th:last-child	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015690	add	portal	css	.records th:nth-child(1)	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015691	add	portal	css	.records th:nth-child(2)	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015692	add	portal	css	.records th:nth-child(3)	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015693	add	portal	css	.records th:nth-child(4)	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015694	add	portal	css	.section-switch	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015695	add	portal	css	.section-switch .ico-chevron-down	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015696	add	portal	css	.section-switch a[aria-current]	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015697	add	portal	css	.section-switch nav	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015698	add	portal	css	.section-switch nav .portal-nav-inner	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015699	add	portal	css	.section-switch nav a	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015700	add	portal	css	.section-switch nav a:hover	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015701	add	portal	css	.section-switch summary	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015702	add	portal	css	.section-switch summary::-webkit-details-marker	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015703	add	portal	css	.section-switch[open] .ico-chevron-down	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015704	add	portal	css	.section-switch[open] summary svg	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015705	add	portal	css	:scope	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-015706	add	portal	template	lookupLinks	backend/internal/modules/enterpriseexport/portalgen/hub_templates.go
+AV-015707	add	portal	template	publication	backend/internal/modules/enterpriseexport/portalgen/hub_templates.go
+AV-015708	add	portal	token	--pad	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css

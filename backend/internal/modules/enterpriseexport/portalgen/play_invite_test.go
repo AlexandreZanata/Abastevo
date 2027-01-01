@@ -75,6 +75,9 @@ func checkPlayInvites(t *testing.T, pages map[string]string, enabled bool) {
 	for path, body := range pages {
 		family, action := "", ""
 		if enabled && strings.Contains(body, `content="`+robotsIndexable+`"`) {
+			if path == "consultar/index.html" || path == "fiscalizacao/index.html" {
+				family, action = strings.TrimSuffix(path, "/index.html"), "Ver na Google Play"
+			}
 			for _, locale := range markets {
 				switch {
 				case strings.HasPrefix(path, locale.prices):
@@ -97,7 +100,9 @@ func checkPlayInvites(t *testing.T, pages map[string]string, enabled bool) {
 			}
 			continue
 		}
-		seen[family+action]++
+		if family == "station" || family == "prices" {
+			seen[family+action]++
+		}
 		matches := links.FindAllStringSubmatch(body, -1)
 		if len(matches) != 1 || strings.Count(body, `class="app-invite"`) != 1 {
 			t.Fatalf("expected a single Play invitation on %s, got %d", path, len(matches))

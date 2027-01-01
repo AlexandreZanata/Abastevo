@@ -17,27 +17,7 @@
       </div>{{end}}
     </div>{{end}}
   </section>
-  {{if $view.Rows}}
-  <section class="block summary" id="resumo" aria-label="Resumo por combustível">
-    <div class="section-row"><div><h2>Resumo por combustível</h2><p>{{if $state}}Preços registrados {{$view.Place}} na semana da pesquisa.{{else}}Valores em reais por unidade, com base na pesquisa da ANP.{{end}}</p></div>
-      <label class="region">{{template "pricePin"}}<select id="region" aria-label="Região do resumo"><option value="BR">Brasil</option>{{range $view.States}}<option value="{{.Code}}"{{if eq .Code $view.UF}} selected{{end}}>{{.Name}} ({{.Code}})</option>{{end}}</select>{{template "priceDown"}}</label>
-    </div>
-    <div class="table-frame summary-frame"><table class="fuels"><caption class="search-label" id="summary-caption" aria-live="polite">Resumo por combustível {{$view.Place}}</caption>
-      <thead><tr><th scope="col"><button data-sort="label">Combustível{{template "priceSwitch"}}</button></th>
-        <th scope="col" class="num"><button data-sort="count">Postos{{template "priceSwitch"}}</button></th>
-        <th scope="col" class="num"><button data-sort="low">Menor preço{{template "priceSwitch"}}</button></th>
-        <th scope="col" class="num"><button data-sort="mean">Média{{template "priceSwitch"}}</button></th>
-        <th scope="col" class="num"><button data-sort="high">Maior preço{{template "priceSwitch"}}</button></th>
-        <th scope="col"><span class="search-label">Abrir</span></th></tr></thead>
-      <tbody>{{range $view.Rows}}<tr data-key="{{.Key}}"{{if .FuelHref}} data-href="{{.FuelHref}}"{{end}}>
-        <td><a class="fuel-name"{{if .FuelHref}} href="{{.FuelHref}}"{{end}}>{{template "priceFuelIcon" .Icon}}<span>{{.Fuel}}<small>por {{unitShort .Unit}}</small></span></a></td>
-        <td class="num" data-field="count">{{group .Stations}}</td><td class="num" data-field="low">{{brl .Min}}</td><td class="num" data-field="mean">{{if .HasMean}}{{brl .Mean}}{{else}}—{{end}}</td><td class="num" data-field="high">{{brl .Max}}</td><td class="endicon">{{template "priceRight"}}</td></tr>{{end}}</tbody>
-    </table></div>
-    <p class="missing" hidden>O traço indica que a pesquisa não publicou uma média para essa amostra.</p>
-    <div class="sum-bottom"><span>{{template "priceInfo"}}Os valores podem ter mudado desde a coleta.</span>{{if $state}}<a id="regional-link" href="/precos/#resumo">Ver resumo nacional {{template "priceArrow"}}</a>{{else}}<a id="regional-link" href="#fonte">Como calculamos a média {{template "priceDown"}}</a>{{end}}</div>
-    <details class="more-detail"><summary>Observações e dispersão da amostra</summary>{{if $state}}{{template "summary" (summaryTable .Summaries .Period)}}{{else}}{{template "summary" (summaryTable .National .Period)}}{{end}}</details>
-    {{if $state}}{{template "parityLine" .Parity}}{{with .Comparison}}<details class="stats"><summary>Comparar com a pesquisa anterior</summary>{{template "comparison" .}}</details>{{end}}{{end}}
-  </section>{{end}}
+  {{template "regionalSummary" .}}
   {{if $state}}{{template "priceTowns" .}}{{end}}
   {{if $view.Search}}<section class="explorer block" data-portal-prices data-prices-state="loading" data-shard-base="/dados/busca/" data-release="{{.SearchRelease}}" {{if $state}}data-uf="{{$view.UF}}" data-place="{{$view.Place}}"{{end}} aria-labelledby="explorar-precos">
     <h2 id="explorar-precos">Preços por posto</h2>
@@ -57,10 +37,7 @@
     <label class="region">{{template "pricePump"}}<select id="fuel-rank" aria-label="Combustível do ranking">{{range .Rankings}}<option value="{{.Code}}">{{fuelLabel .Code}}</option>{{end}}</select>{{template "priceDown"}}</label></div>
     {{range .Rankings}}<div data-ranking="{{.Code}}">{{template "overviewRanking" .}}<button type="button" class="extend" aria-expanded="false" data-total="{{len .Rows}}">Ver mais postos {{template "priceDown"}}</button></div>{{end}}
   </section>{{else}}<p>Sem ranking para esta amostra.</p>{{end}}
-  <section id="fonte" class="block"><h2>Fonte e metodologia</h2>
-    <div class="method"><div><h3>Pesquisa da ANP</h3>{{template "priceSource" .}}</div><div><h3>Como interpretar os preços</h3><p>O Abastevo calcula a média dos preços da amostra. Ela pode diferir da média oficial da ANP. Os valores refletem a data da coleta e podem ter mudado.</p></div></div>
-    <div class="links-under"><a href="/metodologia/#media-da-amostra">Entender o cálculo {{template "priceArrow"}}</a></div>
-  </section>
+  {{template "surveyMethod" .}}
   <div class="resources">
     {{if not $state}}{{if .FuelHubs}}<details><summary>Preço por combustível{{template "priceDown"}}</summary><div>{{range .FuelHubs}}<a href="{{.Href}}">Preço {{if eq .Code "GASOLINE_REGULAR" "GASOLINE_ADDITIVED" "GASOLINE_PREMIUM_GRADE"}}da{{else}}do{{end}} {{.Label}} por estado</a>{{end}}</div></details>{{end}}{{end}}
     {{range .Modules}}{{if .Links}}<section><details><summary><h2>{{.Title}}</h2>{{template "priceDown"}}</summary><div>{{range .Links}}<a href="{{.Href}}">{{.Label}}</a>{{end}}</div></details></section>{{end}}{{end}}
@@ -74,7 +51,7 @@
 <section class="block by-state" id="estados" aria-labelledby="state-title"><div class="section-row">
   <div><h2 id="state-title">Preços por estado</h2><p id="state-help">Compare as médias da pesquisa por estado e no Distrito Federal.</p></div>
   {{if .Overview.Rows}}<label class="region">{{template "pricePump"}}<select id="fuel-state" aria-label="Combustível para comparar estados">{{template "priceFuels" .Overview}}</select>{{template "priceDown"}}</label>{{end}}</div>
-  <ul id="state-list">{{range .States}}<li data-uf="{{.Code}}"><a href="{{.Href}}"><span class="uf">{{.Code}}</span><span>{{.Name}}</span><b>{{.Stations}} {{plural .Stations "posto" "postos"}}</b>{{template "priceRight"}}</a></li>{{end}}</ul>
+  <ul id="state-list">{{range .States}}<li data-uf="{{.Code}}"><a href="{{.Href}}"><span class="uf">{{.Code}}</span><span>{{.Name}}{{if eq $.Route "/consultar/"}}<small>{{group .Stations}} {{plural .Stations "posto" "postos"}} na amostra</small>{{end}}</span><b>{{.Stations}} {{plural .Stations "posto" "postos"}}</b>{{template "priceRight"}}</a></li>{{end}}</ul>
   <p id="state-limits" hidden>O traço indica que não há média publicada para essa combinação de estado e combustível.</p>
   <div class="links-under"><a id="state-more" href="#resumo">Ver comparação detalhada {{template "priceArrow"}}</a>{{if .ParityHref}}<a href="{{.ParityHref}}">Etanol ou gasolina por estado e cidade</a>{{end}}{{if .BulletinHref}}<a href="{{.BulletinHref}}">Boletim da gasolina por estado</a>{{end}}</div>
 </section>{{end}}
@@ -207,3 +184,34 @@
   <path d="M24.42 16.44C24.6 18.87 28.01 20.27 28.01 23.98A4.01 4.2 0 0 1 19.98 23.98C19.98 22.15 20.9 21 21.75 20.09C21.99 21.12 22.48 21.73 23.14 21.91C22.84 19.84 23.27 17.84 24.42 16.44Z" fill="#FFFFFF"/>
 </svg>
 {{else}}{{template "pricePump"}}{{end}}{{end}}
+
+{{define "regionalSummary"}}{{$view := .Overview}}{{$state := ne $view.UF "BR"}}
+  {{if $view.Rows}}
+  <section class="block summary" id="resumo" aria-label="Resumo por combustível">
+    <div class="section-row"><div><h2>Resumo por combustível</h2><p>{{if $state}}Preços registrados {{$view.Place}} na semana da pesquisa.{{else}}Valores em reais por unidade, com base na pesquisa da ANP.{{end}}</p></div>
+      <label class="region">{{template "pricePin"}}<select id="region" aria-label="Região do resumo"><option value="BR">Brasil</option>{{range $view.States}}<option value="{{.Code}}"{{if eq .Code $view.UF}} selected{{end}}>{{.Name}} ({{.Code}})</option>{{end}}</select>{{template "priceDown"}}</label>
+    </div>
+    <div class="table-frame summary-frame"><table class="fuels"><caption class="search-label" id="summary-caption" aria-live="polite">Resumo por combustível {{$view.Place}}</caption>
+      <thead><tr><th scope="col"><button data-sort="label">Combustível{{template "priceSwitch"}}</button></th>
+        <th scope="col" class="num"><button data-sort="count">Postos{{template "priceSwitch"}}</button></th>
+        <th scope="col" class="num"><button data-sort="low">Menor preço{{template "priceSwitch"}}</button></th>
+        <th scope="col" class="num"><button data-sort="mean">Média{{template "priceSwitch"}}</button></th>
+        <th scope="col" class="num"><button data-sort="high">Maior preço{{template "priceSwitch"}}</button></th>
+        <th scope="col"><span class="search-label">Abrir</span></th></tr></thead>
+      <tbody>{{range $view.Rows}}<tr data-key="{{.Key}}"{{if .FuelHref}} data-href="{{.FuelHref}}"{{end}}>
+        <td><a class="fuel-name"{{if .FuelHref}} href="{{.FuelHref}}"{{end}}>{{template "priceFuelIcon" .Icon}}<span>{{.Fuel}}<small>por {{unitShort .Unit}}</small></span></a></td>
+        <td class="num" data-field="count">{{group .Stations}}</td><td class="num" data-field="low">{{brl .Min}}</td><td class="num" data-field="mean">{{if .HasMean}}{{brl .Mean}}{{else}}—{{end}}</td><td class="num" data-field="high">{{brl .Max}}</td><td class="endicon">{{template "priceRight"}}</td></tr>{{end}}</tbody>
+    </table></div>
+    <p class="missing" hidden>O traço indica que a pesquisa não publicou uma média para essa amostra.</p>
+    <div class="sum-bottom"><span>{{template "priceInfo"}}Os valores podem ter mudado desde a coleta.</span>{{if $state}}<a id="regional-link" href="/precos/#resumo">Ver resumo nacional {{template "priceArrow"}}</a>{{else}}<a id="regional-link" href="#fonte">Como calculamos a média {{template "priceDown"}}</a>{{end}}</div>
+    <details class="more-detail"><summary>Observações e dispersão da amostra</summary>{{if $state}}{{template "summary" (summaryTable .Summaries .Period)}}{{else}}{{template "summary" (summaryTable .National .Period)}}{{end}}</details>
+    {{if $state}}{{template "parityLine" .Parity}}{{with .Comparison}}<details class="stats"><summary>Comparar com a pesquisa anterior</summary>{{template "comparison" .}}</details>{{end}}{{end}}
+  </section>{{end}}
+{{end}}
+
+{{define "surveyMethod"}}
+  <section id="fonte" class="block"><h2>Fonte e metodologia</h2>
+    <div class="method"><div><h3>Pesquisa da ANP</h3>{{template "priceSource" .}}</div><div><h3>Como interpretar os preços</h3><p>O Abastevo calcula a média dos preços da amostra. Ela pode diferir da média oficial da ANP. Os valores refletem a data da coleta e podem ter mudado.</p></div></div>
+    <div class="links-under"><a href="/metodologia/#media-da-amostra">Entender o cálculo {{template "priceArrow"}}</a></div>
+  </section>
+{{end}}
