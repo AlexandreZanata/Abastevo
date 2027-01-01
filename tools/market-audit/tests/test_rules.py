@@ -394,6 +394,11 @@ class Labels(unittest.TestCase):
         found = self.match(labels, counts, known=known)
         self.assertEqual(found.rows, {OTHER: (5, 1), CITY: (5, 2)})
 
+    def test_two_labels_and_one_free_place(self):
+        labels = (("A", (5, 1)), ("B", (6, 2)))
+        found = self.match(labels, {CITY: 5})
+        self.assertEqual(found.rows, {CITY: (5, 1)})
+
     def test_one_label_and_two_free_places(self):
         counts = {CITY: 5, OTHER: 6}
         self.assertEqual(self.match((("A", (5, 1)),), counts).rows, {CITY: (5, 1)})
