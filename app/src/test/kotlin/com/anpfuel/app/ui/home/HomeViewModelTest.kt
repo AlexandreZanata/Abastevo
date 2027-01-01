@@ -633,6 +633,26 @@ class HomeViewModelTest {
         assertEquals(false, state.isRefreshing)
     }
 
+    /** BR-005: with no week on the phone the place stays chosen, no price is made up and Home asks for a week. */
+    @Test
+    fun aPhoneWithNoWeekKeepsThePlaceAndHasNoPrice() = runTest(dispatcher) {
+        coEvery { getDataReadinessUseCase.invoke() } returns DataReadinessResult(DataReadinessState.EMPTY, null, null, hasCachedData = false)
+        coEvery { selectLocationUseCase.getPreferredLocation() } returns PreferredLocation(state = state, municipality = municipality)
+        coEvery { listVehiclesUseCase.invoke() } returns emptyList()
+
+        viewModel.load(Locale.US)
+        advanceUntilIdle()
+
+        val shown = viewModel.uiState.value
+        assertEquals(false, shown.isLoading)
+        assertEquals(false, shown.hasCachedData)
+        assertEquals(municipality, shown.municipality)
+        assertEquals(null, shown.error)
+        assertTrue(shown.prices.isEmpty())
+        assertEquals(false, shown.isEmptyMunicipality)
+        io.mockk.coVerify(exactly = 0) { getMunicipalityPricesUseCase.invoke(any(), any(), any()) }
+    }
+
     @Test
     fun refreshWithUnexpectedFailureKeepsCachedPricesVisible() = runTest(dispatcher) {
         stubStaleHome(displayedWeek = surveyWeek, latestWeek = surveyWeek)
