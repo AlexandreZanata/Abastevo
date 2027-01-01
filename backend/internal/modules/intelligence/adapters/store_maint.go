@@ -122,6 +122,14 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 		if err := s.Authority.CheckManagementTx(ctx, tx, scope, actor, member, org, app.PlanPolicy(true), false); err != nil {
 			return err
 		}
+		if in.Claim != nil && in.Action != "INSURANCE_CLAIM" {
+			return app.ErrInvalid
+		}
+		if in.Action == "INSURANCE_CLAIM" {
+			if err := s.Authority.CheckManagementTx(ctx, tx, scope, actor, member, org, app.ClaimPolicy(true), false); err != nil {
+				return err
+			}
+		}
 		if (in.Qualification != nil) != (in.Action == "QUALIFICATION_POLICY") {
 			return app.ErrInvalid
 		}
@@ -138,6 +146,17 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 				return app.ErrInvalid
 			}
 			if err := qintel.New(tx).LockQualification(ctx, qintel.LockQualificationParams{OrgID: org, Asset: in.AssetID}); err != nil {
+				return err
+			}
+		}
+		switch in.Action {
+		case "ENABLE_INSURANCE", "DISABLE_INSURANCE", "INSURANCE_SAVE", "INSURANCE_CLAIM":
+			if err := qintel.New(tx).LockTyreWrites(ctx, org); err != nil {
+				return err
+			}
+		}
+		if in.Action == "CONFIGURE_DOCUMENT_KIND" || in.Action == "RETIRE_DOCUMENT_KIND" || in.Action == "COMPLIANCE_UPSERT" && in.SubjectKind == "ASSET" {
+			if err := qintel.New(tx).LockDocumentKind(ctx, qintel.LockDocumentKindParams{OrgID: org, ItemKind: in.ItemKind}); err != nil {
 				return err
 			}
 		}
@@ -332,6 +351,12 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 				return mapPGErr(err)
 			}
 			out = map[string]any{"licence_control_enabled": enabled}
+		case "CONFIGURE_DOCUMENT_KIND", "RETIRE_DOCUMENT_KIND":
+			value, e := changeDocumentKind(ctx, tx, org, in)
+			if e != nil {
+				return e
+			}
+			out = value
 		case "COMPLIANCE_UPSERT":
 			if !validUUID(in.SubjectID) || strings.TrimSpace(in.ItemKind) == "" {
 				return app.ErrInvalid
@@ -353,6 +378,20 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 				return app.ErrInvalid
 			}
 			lead := in.LeadDays
+			if in.SubjectKind == "ASSET" {
+				choice, e := qintel.New(tx).DocumentKindChoice(ctx, qintel.DocumentKindChoiceParams{OrgID: org, ItemKind: in.ItemKind})
+				if e == nil {
+					if !choice.Enabled {
+						return ErrControlDisabled
+					}
+					if lead > 180 || lead < 0 {
+						return app.ErrInvalid
+					}
+					lead = int(choice.LeadDays)
+				} else if !errors.Is(e, pgx.ErrNoRows) {
+					return e
+				}
+			}
 			if lead <= 0 {
 				lead = 30
 			} else if lead > 180 {
@@ -397,7 +436,19 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 				return mapPGErr(err)
 			}
 			out = map[string]any{"compliance_item_id": in.ComplianceItemID, "state": string(plan.StateSkipped), "revision": revision}
+		case "ENABLE_INSURANCE", "DISABLE_INSURANCE":
+			if in.PlanID != "" {
+				return app.ErrInvalid
+			}
+			value, e := changeWorkshopControl(ctx, tx, org, in.Action)
+			if e != nil {
+				return e
+			}
+			out = value
 		case "INSURANCE_SAVE":
+			if err := guardLegacyEntry(ctx, tx, org, "insurance"); err != nil {
+				return err
+			}
 			id := in.PolicyID
 			if id == "" {
 				id, _ = s.NewID()
@@ -411,6 +462,18 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 			exp, err := parseDay(in.ExpiryDay)
 			if err != nil {
 				return app.ErrInvalid
+			}
+			if exp.Before(vf) || !insuranceLabel(in.PolicyNumber, 80) || !insuranceLabel(in.InsurerName, 160) {
+				return app.ErrInvalid
+			}
+			if len(in.AssetIDs) == 0 {
+				choice, err := workshopControl(ctx, qintel.New(tx), org, "insurance")
+				if err != nil {
+					return err
+				}
+				if choice == "true" {
+					return app.ErrInvalid
+				}
 			}
 			if err := requireRecords(ctx, tx, org, assetRecords, in.AssetIDs...); err != nil {
 				return err
@@ -428,6 +491,10 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 			}
 			out = map[string]any{"policy_id": id, "state": "ACTIVE"}
 		case "INSURANCE_CLAIM":
+			out = map[string]any{"policy_id": in.PolicyID, "claim_state": in.ClaimState}
+			if err := coveredClaim(ctx, tx, org, in, out); err != nil {
+				return err
+			}
 			if err := requireRecords(ctx, tx, org, insuranceRecords, in.PolicyID); err != nil {
 				return err
 			}
@@ -440,7 +507,6 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 				org, in.PolicyID, in.ClaimState, optText(in.IncidentReportID)); err != nil {
 				return mapPGErr(err)
 			}
-			out = map[string]any{"policy_id": in.PolicyID, "claim_state": in.ClaimState}
 		default:
 			return app.ErrInvalid
 		}
@@ -450,6 +516,9 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 		}
 		if in.PlanID != "" {
 			targetID = in.PlanID
+		}
+		if in.Claim != nil {
+			targetID = in.IncidentReportID
 		}
 		if err := commandSave(ctx, tx, org, "maint.plan.save", in.OperationID, targetID, reqHash, out); err != nil {
 			return err
@@ -641,6 +710,11 @@ func (s *Store) ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor
 			}
 			out = append(out, w)
 		}
+		if !mineOnly && !forReview {
+			if err := componentLines(ctx, tx, org, out); err != nil {
+				return nil, err
+			}
+		}
 		selectors, err := workOrderSelectors(ctx, tx, org, quoted)
 		if err != nil {
 			return nil, err
@@ -704,12 +778,23 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 		if err := s.Authority.CheckManagementTx(ctx, tx, scope, actor, member, org, app.WorkOrderPolicy(true), false); err != nil {
 			return err
 		}
-		if (in.Tyre != nil) != (in.Action == "TYRE_EVENT") {
+		if (in.Tyre != nil) != (in.Action == "TYRE_EVENT") || (in.ComponentEvent != nil) != (in.Action == "COMPONENT_EVENT") {
 			return app.ErrInvalid
 		}
-		if in.Action == "TYRE_EVENT" || in.Action == "ENABLE_TYRES" || in.Action == "COMPONENT_SAVE" {
+		switch in.Action {
+		case "ENABLE_TYRES", "DISABLE_TYRES", "ENABLE_COMPONENTS", "DISABLE_COMPONENTS", "ENABLE_PARTS", "DISABLE_PARTS", "PART_MOVEMENT", "TYRE_EVENT", "COMPONENT_EVENT", "COMPONENT_SAVE":
 			if err := qintel.New(tx).LockTyreWrites(ctx, org); err != nil {
 				return err
+			}
+		case "COMPLETE":
+			for _, line := range in.Lines {
+				if line.PartCode == "" {
+					continue
+				}
+				if err := qintel.New(tx).LockTyreWrites(ctx, org); err != nil {
+					return err
+				}
+				break
 			}
 		}
 		if raw, hit, err := commandCheck(ctx, tx, org, "maint.wo.save", in.OperationID, reqHash); err != nil {
@@ -735,16 +820,13 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 			}
 		}
 		switch in.Action {
-		case "ENABLE_TYRES":
-			pilot, err := qintel.New(tx).TyrePilot(ctx, org)
-			if err != nil {
-				return err
+		case "ENABLE_TYRES", "DISABLE_TYRES", "ENABLE_COMPONENTS", "DISABLE_COMPONENTS", "ENABLE_PARTS", "DISABLE_PARTS":
+			value, e := changeWorkshopControl(ctx, tx, org, in.Action)
+			if e != nil {
+				return e
 			}
-			if pilot {
-				return ErrControlDisabled
-			}
-			out = map[string]any{"tyres_enabled": true}
-		case "TYRE_EVENT":
+			out = value
+		case "TYRE_EVENT", "COMPONENT_EVENT":
 			res, e := s.recordTyre(ctx, tx, org, in)
 			if e != nil {
 				return e
@@ -784,16 +866,10 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				}
 			}
 			out = map[string]any{"component_id": compID, "serial_number": in.SerialNumber, "state": in.ComponentState}
-		case "ENABLE_PARTS":
-			pilot, err := qintel.New(tx).TyrePilot(ctx, org)
-			if err != nil {
+		case "PART_MOVEMENT":
+			if err := guardLegacyEntry(ctx, tx, org, "parts"); err != nil {
 				return err
 			}
-			if pilot {
-				return ErrControlDisabled
-			}
-			out = map[string]any{"parts_enabled": true}
-		case "PART_MOVEMENT":
 			res, err := s.receivePart(ctx, tx, org, in)
 			if err != nil {
 				return err
@@ -1137,7 +1213,7 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 		if id, ok := out["work_order_id"].(string); ok {
 			target = id
 		}
-		if in.Action == "TYRE_EVENT" {
+		if in.Action == "TYRE_EVENT" || in.Action == "COMPONENT_EVENT" {
 			target = out["component_id"].(string)
 		}
 		if in.Action == "QUOTE" {

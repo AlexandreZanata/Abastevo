@@ -79711,6 +79711,9 @@ components:
       additionalProperties: false
       properties:
         asset_id: {type: string}
+        insurance: {type: boolean, description: Exclusive lookup of insurance_enabled and policies.}
+        include_claims: {type: boolean, description: Only with insurance. Requires organization-wide check.incident.manage for covered incidents and claim metadata.}
+        document_kinds: {type: boolean, description: Exclusive lookup of configured document kinds and asset expiries.}
     EnterpriseF6PlanSaveRequest:
       type: object
       additionalProperties: false
@@ -79729,7 +79732,24 @@ components:
         schema_version: {type: integer, enum: [1]}
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         revision: {type: integer, minimum: 1}
-        action: {type: string}
+        action:
+          type: string
+          description: >-
+            CONFIGURE_DOCUMENT_KIND creates or revises item_kind with lead_days and optional blocking.
+            RETIRE_DOCUMENT_KIND removes its restrictions. Include revision on edits and retirement.
+            ENABLE_INSURANCE and DISABLE_INSURANCE switch policy tracking for the company.
+            INSURANCE_SAVE registers a covered period. INSURANCE_CLAIM records an incident decision.
+        insurance_claim:
+          type: object
+          description: >-
+            Required for INSURANCE_CLAIM after activation. Send policy_id and incident_report_id.
+            OPEN requires the number and opening date. SETTLED and DENIED require the same fields and the closing date.
+          additionalProperties: false
+          required: [claim_number, opened_on]
+          properties:
+            claim_number: {type: string, minLength: 1, maxLength: 80}
+            opened_on: {type: string, format: date}
+            settled_on: {type: string, format: date}
         plan_id: {type: string}
         occurrence_id:
           type: string
@@ -79798,7 +79818,7 @@ components:
       properties:
         work_order_id:
           allOf: [{$ref: '#/components/schemas/EnterpriseUUID'}]
-          description: Restrict the authorized page to this order. All other filters still apply. Cannot be combined with tyre_serial.
+          description: Restrict the authorized page to this order. All other filters still apply. Cannot be combined with tyre_serial, component_serial or part_code.
         asset_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         supplier_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         state: {type: string, enum: [DRAFT, REQUESTED, QUOTED, APPROVED, SCHEDULED, IN_EXECUTION, COMPLETED, CLOSED, REJECTED, CANCELLED]}
@@ -79806,6 +79826,7 @@ components:
         period_end: {type: string, format: date}
         limit: {type: integer, minimum: 1, maximum: 200}
         cursor: {type: string}
+        component_serial: {type: string, maxLength: 120, description: Exclusive manager lookup for a non-tyre component. Empty to check activation.}
         tyre_serial: {type: string, maxLength: 120, description: Exclusive manager lookup. An empty label asks for activation status.}
         part_code: {type: string, maxLength: 64, description: Exclusive manager lookup for a stock item. An empty code asks for activation status.}
     EnterpriseF6QuoteComparison:
@@ -79848,6 +79869,36 @@ components:
         valid_until: {type: string, format: date}
         recorded_at: {type: string, format: date-time}
         offer: {$ref: '#/components/schemas/EnterpriseF6WorkshopOffer'}
+    EnterpriseF6ComponentHistory:
+      type: object
+      additionalProperties: false
+      required: [enabled, serial_number, revision, asset_id, state, position, events, cost_cents]
+      properties:
+        enabled: {type: boolean}
+        serial_number: {type: string}
+        component_kind: {type: string, enum: [TYRE, BATTERY, PART, OTHER]}
+        usage_status: {type: string, enum: [COMPUTED, INSUFFICIENT_DATA], description: A number is reported only when all installation intervals have independent readings in the same unit.}
+        usage_s: {type: integer, minimum: 0, description: Total operating seconds from the assets' hour meters.}
+        component_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        revision: {type: integer, minimum: 0}
+        asset_id: {type: string}
+        state: {type: string, enum: ['', INSTALLED, REMOVED, SCRAPPED]}
+        position: {type: string}
+        distance_m: {type: integer, minimum: 0, description: Absent if any installation lacks independent readings.}
+        cost_cents: {type: integer, minimum: 0}
+        events:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, cost_cents, asset_id, work_order_id, position, at]
+            properties:
+              kind: {type: string, enum: [INSTALL, ROTATE, TRANSFER, REMOVE, RETREAD, SCRAP]}
+              cost_cents: {type: integer, minimum: 0}
+              asset_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+              work_order_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+              position: {type: string}
+              at: {type: string, format: date-time}
     EnterpriseF6WorkOrderList:
       type: object
       additionalProperties: false
@@ -79867,33 +79918,8 @@ components:
             value_centavos: {type: integer, format: int64, minimum: 0}
             revision: {type: integer, minimum: 0}
         next_cursor: {type: string}
-        tyre:
-          type: object
-          additionalProperties: false
-          required: [enabled, serial_number, revision, asset_id, state, position, events, cost_cents]
-          properties:
-            enabled: {type: boolean}
-            serial_number: {type: string}
-            component_id: {$ref: '#/components/schemas/EnterpriseUUID'}
-            revision: {type: integer, minimum: 0}
-            asset_id: {type: string}
-            state: {type: string, enum: ['', INSTALLED, REMOVED, SCRAPPED]}
-            position: {type: string}
-            distance_m: {type: integer, minimum: 0, description: Absent if any installation lacks independent readings.}
-            cost_cents: {type: integer, minimum: 0}
-            events:
-              type: array
-              items:
-                type: object
-                additionalProperties: false
-                required: [kind, cost_cents, asset_id, work_order_id, position, at]
-                properties:
-                  kind: {type: string, enum: [INSTALL, ROTATE, TRANSFER, REMOVE, RETREAD, SCRAP]}
-                  cost_cents: {type: integer, minimum: 0}
-                  asset_id: {$ref: '#/components/schemas/EnterpriseUUID'}
-                  work_order_id: {$ref: '#/components/schemas/EnterpriseUUID'}
-                  position: {type: string}
-                  at: {type: string, format: date-time}
+        tyre: {$ref: '#/components/schemas/EnterpriseF6ComponentHistory'}
+        component: {$ref: '#/components/schemas/EnterpriseF6ComponentHistory'}
         data_mode: {type: string, enum: [SYNTHETIC, PILOT]}
         work_orders:
           type: array
@@ -79941,6 +79967,22 @@ components:
         after_the_fact: {type: boolean}
         revision: {type: integer, minimum: 1}
         lines: {type: array, items: {type: object}}
+        component_lines:
+          type: array
+          description: Immutable workshop movements for the order. Analytical costs only. Absent on approval and personal requests.
+          items:
+            type: object
+            required: [component_id, component_kind, serial_number, kind, asset_id, work_order_id, position, cost_cents, at]
+            properties:
+              component_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+              component_kind: {type: string, enum: [TYRE, BATTERY, PART, OTHER]}
+              serial_number: {type: string}
+              kind: {type: string, enum: [INSTALL, ROTATE, TRANSFER, REMOVE, RETREAD, SCRAP]}
+              asset_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+              work_order_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+              position: {type: string}
+              cost_cents: {type: integer, minimum: 0}
+              at: {type: string, format: date-time}
         quotes:
           type: array
           maxItems: 60
@@ -79958,6 +80000,14 @@ components:
       required: [schema_version, operation_id, action]
       properties:
         comparison: {$ref: '#/components/schemas/EnterpriseF6QuoteComparison'}
+        component_event:
+          type: object
+          additionalProperties: false
+          description: COMPONENT_EVENT after ENABLE_COMPONENTS. Requires component_kind (BATTERY, PART or OTHER), serial_number, asset_id and work_order_id. Further movements require component_id and revision.
+          required: [kind, cost_cents]
+          properties:
+            kind: {type: string, enum: [INSTALL, ROTATE, TRANSFER, REMOVE, SCRAP]}
+            cost_cents: {type: integer, minimum: 0, maximum: 1000000000000}
         tyre:
           type: object
           description: TYRE_EVENT after ENABLE_TYRES. Requires serial_number, asset_id and work_order_id. Later events include component_id and current revision.
@@ -79969,7 +80019,7 @@ components:
         schema_version: {type: integer, enum: [1]}
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         revision: {type: integer, minimum: 1}
-        action: {type: string}
+        action: {type: string, description: Per-company opt-ins are ENABLE_TYRES and DISABLE_TYRES / ENABLE_COMPONENTS and DISABLE_COMPONENTS / ENABLE_PARTS and DISABLE_PARTS. Changes preserve history.}
         work_order_id: {type: string}
         asset_id: {type: string}
         kind: {type: string, description: 'CREATE: PREVENTIVE or CORRECTIVE, the default. INSPECTION is only read on older orders.'}

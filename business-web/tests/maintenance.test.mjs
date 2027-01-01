@@ -368,3 +368,93 @@ test('BR-MAINT-045 no receipt retry after acknowledgement, and an empty amount i
    part_unit:'UNIT',part_delta_milli:1200,part_amount_centavos:0});
  await c.retry();assert.equal(writes,1);assert.equal(c.retryable,false);
 });
+
+test('BR-MAINT-043/044 tracked components preserve order identity and distinguish hours from kilometres', async()=>{
+ const event={position:'BASE',asset_id:asset,work_order_id:id,kind:'INSTALL',cost_cents:1999,at:'2026-01-01T00:00:00Z'};
+ const component={enabled:true,serial_number:'BAT 1',component_kind:'BATTERY',component_id:uuid(72),position:'BASE',asset_id:asset,
+  state:'INSTALLED',usage_status:'COMPUTED',usage_s:3600,cost_cents:1999,revision:1,events:[event]};
+ const {c,calls}=fixture((p,b)=>b.component_serial?{...mode,component}:b.component_event?
+  {...mode,replayed:false,result:{work_order_id:id,component_id:component.component_id,revision:2}}:
+  order({...row,component_lines:[{...event,component_kind:'BATTERY',component_id:component.component_id,serial_number:'BAT 1'}]}));
+ await c.list('orders');
+ assert.equal(c.state.orders[0].components[0].serial,'BAT 1');
+ await c.component(' bat   1 ');
+ assert.equal(c.state.component.usage_s,3600);
+ assert.equal(c.state.component.distance_m,undefined);
+ await c.moveComponent(id,'BATTERY','REMOVE','','0,00',op);
+ assert.deepEqual(calls[2][1].component_event,{kind:'REMOVE',cost_cents:0});
+ assert.equal(calls[2][1].revision,1);
+ assert.equal(calls[2][1].component_kind,'BATTERY');
+ assert.equal(calls[3][1].component_serial,'BAT 1');
+ c.select(finance);
+ await c.component('BAT 1');
+ assert.equal(c.state.component,undefined);
+ assert.equal(calls.length,4);
+});
+test('BR-MAINT-046 the company can disable tracking and a pilot cannot enable it', async()=>{
+ const {c,calls}=fixture((p,b)=>b.action?{...mode,result:{components_enabled:false},replayed:false}:b.component_serial?
+  {...mode,component:{enabled:false,serial_number:'B',state:'',position:'',asset_id:'',revision:0,cost_cents:0,events:[]}}:order(row));
+ await c.list('orders');
+ await c.component('B',{action:'DISABLE_COMPONENTS',operation_id:op});
+ assert.equal(c.state.component.enabled,false);
+ assert.equal(calls[1][1].action,'DISABLE_COMPONENTS');
+ c.select({...auth,organization:{...auth.organization,dataMode:'PILOT'}});
+ await c.list('orders');
+ const n=calls.length;
+ await c.component('B',{action:'ENABLE_COMPONENTS',operation_id:op});
+ assert.equal(calls.length,n);
+});
+
+test('BR-MAINT-039 the manager configures a document once and chooses the asset for a renewal', async()=>{
+ let kinds=[];
+ const {c,calls}=fixture((p,b)=>{
+  if(p.endsWith('assets/list'))return {items:[vehicle],next_cursor:''};
+  if(b.action==='CONFIGURE_DOCUMENT_KIND'){
+   kinds=[{item_kind:'INSPECTION',lead_days:8,blocking:true,enabled:true,revision:1}];
+   return {...mode,replayed:false,result:kinds[0]};
+  }
+  if(b.action==='COMPLIANCE_UPSERT')return {...mode,replayed:false,result:{compliance_item_id:uuid(65),state:'DUE'}};
+  if(b.document_kinds)return {...mode,document_kinds:kinds,compliance:[]};
+  return {...mode,plans:[]};
+ });
+ await c.list('plans');
+ await c.vehicles();
+ await c.documents();
+ await c.configureKind('INSPECTION','8',true,0,op);
+ assert.equal(c.state.documents.kinds[0].days,8);
+ assert.equal(calls.at(-2)[1].blocking,true);
+ await c.renew('INSPECTION',asset,'2027-10-03',uuid(66));
+ assert.equal(calls.at(-2)[1].subject_id,asset);
+ const n=calls.length;
+ await c.renew('INSPECTION',uuid(70),'2027-10-03',uuid(67));
+ assert.equal(calls.length,n);
+ c.select(finance);
+ await c.documents();
+ assert.equal(c.state.documents,undefined);
+});
+
+test('BR-MAINT-041 only incident managers can open a claim for a covered incident',async()=>{
+ const report=uuid(31);
+ const handler=(p,b)=>{
+  if(b.action==='INSURANCE_CLAIM')return {...mode,replayed:false,result:{policy_id:id,claim_state:'OPEN'}};
+  if(b.insurance)return {...mode,insurance_enabled:true,policies:[{policy_id:id,policy_number:'Synthetic',insurer_name:'Synthetic',asset_ids:[asset],
+   valid_from:'2027-01-01',expiry_day:'2027-11-30',state:'UPCOMING',...(b.include_claims?{incidents:[{incident_report_id:report,day:'2027-01-10',asset_id:asset,claim_state:'NONE'}]}:{})}]};
+  return {...mode,plans:[]};
+ };
+ const {c,calls}=fixture(handler);
+ await c.list('plans');await c.insurance();
+ assert.equal(c.state.policies.length,1);
+ assert.equal(c.state.policies[0].incidents.length,0);
+ const n=calls.length;
+ await c.claim(id,report,'OPEN','ABC','2027-01-10',op);
+ assert.equal(calls.length,n);
+ c.select({...auth,permissions:[...auth.permissions,'check.incident.manage']});
+ await c.list('plans');await c.insurance();
+ assert.equal(calls.at(-1)[1].include_claims,true);
+ const before=calls.length;
+ await c.claim(id,report,'OPEN','ABC','2027-01-09',op);
+ await c.claim(id,uuid(33),'OPEN','ABC','2027-01-10',op);
+ assert.equal(calls.length,before);
+ await c.claim(id,report,'OPEN','ABC','2027-01-10',op);
+ assert.deepEqual(calls.at(-2)[1].insurance_claim,{claim_number:'ABC',opened_on:'2027-01-10'});
+});

@@ -28,7 +28,7 @@ var pilotPrivate = map[string]bool{
 	// driver qualification or delivery even when its component keys are
 	// also used by unrelated, non-identifying workflows.
 	"alert_id": true, "binding_token": true, "truck": true, "restriction": true, "delivery": true,
-	"tyre": true, "comparison": true, "qualification": true, "courses": true,
+	"tyre": true, "component_event": true, "insurance_claim": true, "claim_number": true, "opened_on": true, "settled_on": true, "comparison": true, "qualification": true, "courses": true,
 	"work_phone": true, "work_email": true, "contact": true, "document": true, "plate": true, "serial_number": true, "device_code": true,
 	"invoice_document_id": true, "document_id": true, "photo_on_not_ok": true, "is_cover_photo": true,
 	"licence_category": true, "licence_categories": true, "licence_expiry_day": true, "licence_enabled": true, "policy_number": true, "insurer_name": true,

@@ -117,6 +117,14 @@ type PlanView struct {
 	Revision             int64    `json:"revision"`
 }
 
+type DocumentKind struct {
+	Kind     string `json:"item_kind"`
+	Enabled  bool   `json:"enabled"`
+	LeadDays int    `json:"lead_days"`
+	Blocking bool   `json:"blocking"`
+	Revision int64  `json:"revision"`
+}
+
 type ComplianceView struct {
 	ID              string `json:"id"`
 	SubjectKind     string `json:"subject_kind"`
@@ -133,6 +141,8 @@ type ComplianceView struct {
 }
 
 type SavePlanInput struct {
+	Claim        *InsuranceClaim `json:"insurance_claim,omitempty"`
+	KindRevision int64           `json:"kind_revision,omitempty"`
 	// The item that stops applying and, in OccurrenceRevision, its revision.
 	ComplianceItemID   string         `json:"compliance_item_id,omitempty"`
 	OccurrenceID       string         `json:"occurrence_id,omitempty"`
@@ -218,6 +228,7 @@ type OrderHistory struct {
 	Limit                                                         int
 }
 type WorkOrderView struct {
+	ComponentLines     []ComponentLine      `json:"component_lines,omitempty"`
 	Comparison         *QuoteComparison     `json:"comparison,omitempty"`
 	CreatedAt          time.Time            `json:"created_at,omitzero"`
 	ID                 string               `json:"id"`
@@ -273,6 +284,7 @@ type WorkOrderQuote struct {
 }
 
 type SaveWorkOrderInput struct {
+	ComponentEvent     *TyreCommand         `json:"component_event,omitempty"`
 	Tyre               *TyreCommand         `json:"tyre,omitempty"`
 	Comparison         *QuoteComparison     `json:"comparison,omitempty"`
 	OperationID        string               `json:"operation_id"`
@@ -723,7 +735,9 @@ type ManagementRepository interface {
 	SaveAssetDocument(ctx context.Context, scope kernel.OrgScope, actor Actor, member, assetID string, in AssetDocumentInput) (AssetDocumentView, bool, error)
 
 	ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, forReview, mineOnly bool, page OrderHistory) ([]WorkOrderView, error)
-	Tyre(ctx context.Context, scope kernel.OrgScope, actor Actor, member, serial string) (TyreHistory, error)
+	TrackedComponent(ctx context.Context, scope kernel.OrgScope, actor Actor, member, serial string, tyre bool) (TyreHistory, error)
+	DocumentKinds(ctx context.Context, scope kernel.OrgScope, actor Actor, member string) ([]DocumentKind, error)
+	Insurance(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, claims bool) (InsuranceDesk, error)
 	Part(ctx context.Context, scope kernel.OrgScope, actor Actor, member, code string) (PartBalance, error)
 	SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, in SaveWorkOrderInput) (map[string]any, bool, error)
 	ReviewWorkOrder(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, in ReviewWorkOrderInput) (WorkOrderView, bool, error)
@@ -883,3 +897,17 @@ func (s Service) SaveConsolidation(ctx context.Context, scope kernel.OrgScope, a
 }
 
 var _ = plan.StateUpcoming
+
+func (s Service) Insurance(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, claims bool) (InsuranceDesk, error) {
+	if !s.ready() {
+		return InsuranceDesk{}, ErrUnavailable
+	}
+	return s.Repository.Insurance(ctx, scope, actor, member, claims)
+}
+
+func (s Service) DocumentKinds(ctx context.Context, scope kernel.OrgScope, actor Actor, member string) ([]DocumentKind, error) {
+	if !s.ready() {
+		return nil, ErrUnavailable
+	}
+	return s.Repository.DocumentKinds(ctx, scope, actor, member)
+}

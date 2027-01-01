@@ -1,7 +1,8 @@
+import { mountMaintenanceExpiries } from './maintenanceexpiries.js';
 import { type CompanyTransport } from './api.js';
 import { dateTime, instant, money } from './format.js';
 import { controls } from './privatepanel.js';
-import { Maintenance, serviceCalendar, workshopOffer, PART_UNITS, stockLine, TYRE_EVENTS, TYRE_STATES, ACTIONS, DUE, KINDS, LINES, NEW_KINDS, OCCURRENCES, USES, STATES, TABS, type Fields, type OrderFields } from './maintenance.js';
+import { Maintenance, serviceCalendar, workshopOffer, PART_UNITS, stockLine, COMPONENT_KINDS, TYRE_EVENTS, TYRE_STATES, ACTIONS, DUE, KINDS, LINES, NEW_KINDS, OCCURRENCES, USES, STATES, TABS, type Fields, type OrderFields } from './maintenance.js';
 import { KIND, supplierLabel } from './suppliers.js';
 import { approvalsHelp } from './reviewqueue.js';
 
@@ -11,7 +12,8 @@ const assetLabel = (v: State['vehicles'][number]) => [v.name, v.fleet_number, v.
 const tabs = { plans: 'Planos preventivos', orders: 'Ordens de serviço', review: 'Revisar orçamentos' };
 const yesNo = { no: 'Não', yes: 'Sim' };
 export function mountMaintenance(doc: Document, browser: Window, api: CompanyTransport, lost: (message: string) => void) {
-  const { make, area, form, button, input, select, options, panel, title, status, retry, update } = controls(doc, 'maintenance');
+  const ui=controls(doc,'maintenance');
+  const { make, area, form, button, input, select, options, panel, title, status, retry, update } = ui;
   title.textContent = 'Manutenção da frota';
   const tools = area(panel, 'state-actions');
   const menu = (Object.keys(tabs) as Array<keyof typeof tabs>).map(key =>
@@ -132,6 +134,10 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     const value = input(grid,'part-value','Valor total da entrada (R$)');
     quantity.inputMode=value.inputMode='decimal';
     button(receive,'save-part','Registrar entrada');
+    button(balance,'disable-parts','Desativar estoque de peças',()=>{
+      if(ask('Desativar o estoque de peças e preservar os saldos da empresa'))void c.part(item.code,{
+        action:'DISABLE_PARTS',operation_id:browser.crypto.randomUUID()});
+    });
     receive.onsubmit = event => {
       event.preventDefault();
       if (item===c.state.part && partCode.value.trim()===item.code &&
@@ -140,64 +146,93 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
       }
     };
   }
-  const tyres=make(panel,'details','tyres');
-  make(tyres,'summary','','Pneus · histórico e custo por km');
-  const findTyre=form(tyres,'find-tyre');
-  const serial=input(findTyre,'serial','Identificação do pneu');
-  serial.maxLength=120;
-  button(findTyre,'search-tyre','Consultar ou cadastrar pneu');
-  findTyre.onsubmit=e=>{e.preventDefault();if(serial.value.trim())void c.tyre(serial.value);};
-  const tyreInfo=area(tyres);
-  let priorTyre:State['tyre'];
-  function drawTyre(state:State){
-    tyres.hidden=state.tab!=='orders'||!c.has(TABS.orders);
-    if (!state.authority){tyres.open=false;serial.value='';}
-    if (state.authority&&priorTyre===state.tyre&&priorOrders===state.orders&&calendarVehicles===state.vehicles) return;
-    tyreInfo.replaceChildren();
-    const h=priorTyre=state.tyre;
-    if(!h)return;
-    serial.value=h.serial;
-    if(!h.enabled){
-      make(tyreInfo,'p','','Ative o histórico por pneu para registrar movimentações nas ordens da empresa. Os custos aqui são analíticos e não criam despesas.');
-      if(c.active)button(tyreInfo,'enable-tyres','Ativar controle de pneus',()=>{
-        if(ask('Ativar o controle individual de pneus'))void c.tyre(h.serial,{action:'ENABLE_TYRES',operation_id:browser.crypto.randomUUID()});
-      });
-      return;
-    }
-    make(tyreInfo,'h3','',[h.serial,h.state?TYRE_STATES[h.state]:'Primeira instalação',h.position].filter(Boolean).join(' · '));
-    const label=(asset:string)=>state.vehicles.some(v=>v.id===asset)?assetName(asset):'Ativo · '+asset.slice(-8);
-    if(h.events.length){
-      const km=h.distance_m===undefined?null:h.distance_m/1000;
-      make(tyreInfo,'p','',[money(h.cost),km===null?'Leituras insuficientes':km.toLocaleString('pt-BR')+' km',
-        km? (h.cost/100/km).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:4})+'/km':'Sem custo por km'].join(' · '),'ops-result');
-      const log=make(tyreInfo,'ol','','','record-list');
-      for(const e of h.events.slice().reverse()){
-        const work=state.orders.find(v=>v.id===e.work);
-        make(log,'li','',[dateTime(e.at),TYRE_EVENTS[e.kind],label(e.asset),e.position,work?'OS nº '+work.number:'OS · '+e.work.slice(-8),money(e.cost)].filter(Boolean).join(' · '));
+  const drawExpiries=mountMaintenanceExpiries(ui,browser,()=>c,ask,assetLabel);
+  // Tyres and serialized components share the search and movement flow.
+  // Distinct histories keep a search in one section out of the other.
+  function trackedPanel(key:'tyre'|'component') {
+    const tyre=key==='tyre', item=tyre?'pneu':'componente', plural=tyre?'pneus':'componentes';
+    const region=make(panel,'details',key+'s');
+    make(region,'summary','',tyre?'Pneus · histórico e custo por km':'Componentes · baterias e peças identificadas');
+    const find=form(region,'find-'+key,'inline-form');
+    const serial=input(find,tyre?'serial':'component-serial','Identificação do '+item);
+    serial.maxLength=120;
+    button(find,'search-'+key,'Consultar ou cadastrar '+item);
+    find.onsubmit=e=>{e.preventDefault();if(serial.value.trim())void c[key](serial.value);};
+    const info=area(region);
+    info.setAttribute('aria-live','polite');
+    const normalized=()=>serial.value.trim().replace(/\s+/g,' ').toUpperCase();
+    serial.oninput=()=>{info.hidden=normalized()!==c.state[key]?.serial;};
+    let prior:State['tyre'];
+    return (state:State)=>{
+      region.hidden=state.tab!=='orders'||!c.has(TABS.orders)||state.authority?.organization.dataMode==='PILOT';
+      if(!state.authority){region.open=false;serial.value='';}
+      if(state.authority&&prior===state[key]&&priorOrders===state.orders&&calendarVehicles===state.vehicles)return;
+      info.replaceChildren();
+      const h=prior=state[key];
+      if(!h)return;
+      serial.value=h.serial;
+      info.hidden=false;
+      const action=(h.enabled?'Desativar':'Ativar')+' controle de '+plural;
+      const switchControl=()=>{
+        if(c.active)button(area(info,'state-actions'),(h.enabled?'disable-':'enable-')+key+'s',action,()=>{
+          if(ask(action+(h.enabled?' e preservar o histórico da empresa':'')))void c[key](h.serial,{
+            action:(h.enabled?'DISABLE_':'ENABLE_')+(tyre?'TYRES':'COMPONENTS'),operation_id:browser.crypto.randomUUID()});
+        });
+      };
+      if(!h.enabled){
+        make(info,'p','','Ative o histórico por '+item+' para registrar movimentações nas ordens da empresa. Os custos aqui são analíticos e não criam despesas.');
+        switchControl();return;
       }
-    }
-    if(!c.active||h.state==='SCRAPPED')return;
-    const move=form(tyreInfo,'move-tyre'),grid=area(move,'field-grid');
-    const kinds=h.state==='INSTALLED'?['ROTATE','TRANSFER','REMOVE']:h.state?['INSTALL','RETREAD','SCRAP']:['INSTALL'];
-    const event=select(grid,'movement','Movimentação',Object.fromEntries(Object.entries(TYRE_EVENTS).filter(([k])=>kinds.includes(k))));
-    const work=select(grid,'tyre-order','Ordem de serviço e veículo',{});
-    const slot=input(grid,'position','Nova posição no veículo');slot.maxLength=64;
-    const cost=input(grid,'tyre-cost','Custo desta movimentação (R$)');cost.inputMode='decimal';cost.value='0,00';
-    const note=make(move,'p','','','field-help');
-    const submit=button(move,'save-tyre','Registrar movimentação');
-    const refresh=()=>{
-      slot.parentElement!.hidden=slot.disabled=!['ROTATE','TRANSFER','INSTALL'].includes(event.value);
-      const eligible=state.orders.filter(v=>!['CLOSED','REJECTED','CANCELLED'].includes(v.state)&&
-        (event.value==='INSTALL'||(event.value==='TRANSFER'?v.asset!==h.asset:v.asset===h.asset)));
-      options(work,{'':'Selecione a ordem',...Object.fromEntries(eligible.map(v=>[v.id,'OS nº '+v.number+' · '+label(v.asset)+' · '+v.description]))});
-      work.value='';
-      submit.disabled=!eligible.length;
-      note.textContent=eligible.length?'O custo entra apenas na análise do pneu. O lançamento financeiro permanece na ordem.':
-        'Nenhuma ordem compatível nesta consulta. Abra uma ordem ou ajuste os filtros abaixo.';
+      const kind=h.type&&h.type!=='TYRE'?COMPONENT_KINDS[h.type]:'';
+      make(info,'h3','',[h.serial,kind,h.state?TYRE_STATES[h.state]:'Primeira instalação',h.position].filter(Boolean).join(' · '));
+      const label=(asset:string)=>state.vehicles.some(v=>v.id===asset)?assetName(asset):'Ativo · '+asset.slice(-8);
+      if(h.events.length){
+        const km=h.distance_m===undefined?null:h.distance_m/1000;
+        const hours=h.usage_s===undefined?null:h.usage_s/3600;
+        const cost=(n:number)=> (h.cost/100/n).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:4});
+        make(info,'p','',[money(h.cost),km===null&&hours===null?'Leituras insuficientes':'',
+          km===null?'':km.toLocaleString('pt-BR')+' km',km?cost(km)+'/km':'',
+          hours===null?'':hours.toLocaleString('pt-BR')+' h',hours?cost(hours)+'/h':''].filter(Boolean).join(' · '),'ops-result');
+        const log=make(info,'ol','','','record-list');
+        for(const e of h.events.slice().reverse()){
+          const work=state.orders.find(v=>v.id===e.work);
+          make(log,'li','',[dateTime(e.at),e.kind==='ROTATE'&&!tyre?'Mudar posição':TYRE_EVENTS[e.kind],label(e.asset),e.position,
+            work?'OS nº '+work.number:'OS · '+e.work.slice(-8),money(e.cost)].filter(Boolean).join(' · '));
+        }
+      }
+      if(!c.active||h.state==='SCRAPPED'){switchControl();return;}
+      const move=form(info,'move-'+key),grid=area(move,'field-grid');
+      const type=!tyre&&!h.type?select(grid,'component-kind','Tipo de componente',COMPONENT_KINDS):null;
+      const kinds=h.state==='INSTALLED'?['ROTATE','TRANSFER','REMOVE']:h.state?['INSTALL',...(tyre?['RETREAD']:[]),'SCRAP']:['INSTALL'];
+      const events=tyre?TYRE_EVENTS:{...TYRE_EVENTS,ROTATE:'Mudar posição'};
+      const event=select(grid,tyre?'movement':'component-movement','Movimentação',Object.fromEntries(Object.entries(events).filter(([k])=>kinds.includes(k))));
+      const work=select(grid,key+'-order','Ordem de serviço e veículo',{});
+      const slot=input(grid,tyre?'position':'component-position','Nova posição no veículo');slot.maxLength=64;
+      const cost=input(grid,key+'-cost','Custo desta movimentação (R$)');cost.inputMode='decimal';cost.value='0,00';
+      const note=make(move,'p','','','field-help');
+      const submit=button(move,'save-'+key,'Registrar movimentação');
+      const refresh=()=>{
+        slot.required=['ROTATE','TRANSFER','INSTALL'].includes(event.value);
+        slot.parentElement!.hidden=!slot.required;
+        const eligible=state.orders.filter(v=>!['CLOSED','REJECTED','CANCELLED'].includes(v.state)&&
+          (event.value==='INSTALL'||(event.value==='TRANSFER'?v.asset!==h.asset:v.asset===h.asset)));
+        options(work,{'':'Selecione a ordem',...Object.fromEntries(eligible.map(v=>[v.id,'OS nº '+v.number+' · '+label(v.asset)+' · '+v.description]))});
+        work.value='';
+        submit.hidden=!eligible.length;
+        note.textContent=eligible.length?'O custo entra apenas na análise do '+item+'. O lançamento financeiro permanece na ordem.':
+          'Nenhuma ordem compatível nesta consulta. Abra uma ordem ou ajuste os filtros abaixo.';
+      };
+      event.onchange=refresh;refresh();
+      move.onsubmit=e=>{
+        e.preventDefault();
+        if(!work.value||normalized()!==h.serial||!ask('Registrar a movimentação do '+item+' '+h.serial))return;
+        if(tyre)void c.moveTyre(work.value,event.value,slot.value,cost.value,browser.crypto.randomUUID());
+        else void c.moveComponent(work.value,h.type??type!.value,event.value,slot.value,cost.value,browser.crypto.randomUUID());
+      };
+      switchControl();
     };
-    event.onchange=refresh;refresh();
-    move.onsubmit=e=>{e.preventDefault();if(work.value&&ask('Registrar a movimentação do pneu '+h.serial))void c.moveTyre(work.value,event.value,slot.value,cost.value,browser.crypto.randomUUID());};
   }
+  const drawTyre=trackedPanel('tyre'),drawComponent=trackedPanel('component');
   const history = form(panel,'order-history');
   const orderFilters = area(history,'field-grid');
   const assetFilter = select(orderFilters,'filter-asset','Veículo ou equipamento',{'':'Todos os ativos'},false);
@@ -528,6 +563,14 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     if (v.state === 'QUOTED' && (!v.selector || v.quoteRequired)) make(detail, 'p', '', 'Registre uma nova cotação para permitir a aprovação.');
     if (v.approvals && !v.quoteRequired) make(detail, 'p', '', approvalsHelp(v.approvals));
     if (v.approved !== undefined) make(detail, 'p', '', 'Valor aprovado de ' + money(v.approved));
+    if(v.components.length){
+      make(detail,'h4','','Movimentações de componentes');
+      make(detail,'p','','Histórico de uso. Os custos desta lista não são somados à nota da oficina.','field-help');
+      const log=make(detail,'ol','','','record-list');
+      for(const line of v.components)make(log,'li','',[line.type,line.serial,
+        line.kind==='ROTATE'&&line.type!=='Pneu'?'Mudar posição':TYRE_EVENTS[line.kind],line.position,
+        dateTime(line.at),money(line.cost)].filter(Boolean).join(' · '));
+    }
     for (const line of v.issued) {
       make(detail,'p','','Estoque · '+line.code+' · '+quantityLabel(line.quantity,line.unit)+' · '+money(line.cost));
     }
@@ -599,6 +642,8 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     }
     drawPart(state);
     drawTyre(state);
+    drawComponent(state);
+    drawExpiries(state);
     older.hidden = !state.older;
     history.hidden = !state.authority || !state.tab || state.tab==='plans';
     if (!state.authority || priorOrders !== state.orders || calendarVehicles !== state.vehicles) {

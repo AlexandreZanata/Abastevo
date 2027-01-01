@@ -189,7 +189,7 @@ function parseOrder(raw: unknown) {
   // BR-MAINT-022: who is missing, while the quote waits for more than one person.
   check(v.approvals === undefined || v.state === 'QUOTED');
   const approvals = parseApprovals(v.approvals, 'IN_REVIEW');
-  return { issued:issuedParts(v.lines), comparison:comparison(v.comparison), quotes: quotes(v.quotes), approvals, id: v.id, created: v.created_at, number: v.number, revision: v.revision, asset: v.asset_id, state: v.state, kind: v.kind, description: v.description,
+  return { components:componentLines(v.component_lines,v.id,v.asset_id),issued:issuedParts(v.lines), comparison:comparison(v.comparison), quotes: quotes(v.quotes), approvals, id: v.id, created: v.created_at, number: v.number, revision: v.revision, asset: v.asset_id, state: v.state, kind: v.kind, description: v.description,
     requester: v.requester_membership_id, selector: v.selector_membership_id, quoteRequired: v.quote_required, hold: v.hold_open, quote: v.selected_quote_cents, until: v.quote_valid_until, approved: v.approved_cents,
     tolerance: v.tolerance_percent, paid: v.paid_cents, parts: v.parts_cents, service: v.service_cents, discount: v.discount_cents,
     mismatch: v.arithmetic_mismatch, supplier: v.supplier_id, invoice: v.invoice_document_id, required: v.invoice_required, reason: v.reason,
@@ -236,24 +236,83 @@ export function serviceEstimate(data: unknown, target: number, remainingM?: numb
 }
 
 export const TYRE_EVENTS={INSTALL:'Instalar',ROTATE:'Fazer rodízio',TRANSFER:'Transferir',REMOVE:'Retirar',RETREAD:'Recapar',SCRAP:'Descartar'};
+export const COMPONENT_KINDS={BATTERY:'Bateria',PART:'Peça identificada',OTHER:'Outro componente'};
+const TRACKED_KINDS={...COMPONENT_KINDS,TYRE:'Pneu'};
+function parseEvent(raw:unknown) {
+  const e=record(raw);
+  check(known(TYRE_EVENTS,e.kind) && isUuid(e.work_order_id) && isUuid(e.asset_id) && instant(e.at) && amount(e.cost_cents) && typeof e.position==='string');
+  return {kind:e.kind,work:e.work_order_id,asset:e.asset_id,at:e.at,cost:e.cost_cents,position:e.position};
+}
+function componentLines(raw:unknown, order:string, asset:string) {
+  if(raw===undefined)return [];
+  check(Array.isArray(raw));
+  return raw.map(item=>{
+    const line=record(item), event=parseEvent(line);
+    check(event.work===order && event.asset===asset && isUuid(line.component_id) && known(TRACKED_KINDS,line.component_kind) &&
+      typeof line.serial_number==='string' && label(line.serial_number,120));
+    return {...event,serial:line.serial_number,type:TRACKED_KINDS[line.component_kind]};
+  });
+}
 export const TYRE_STATES={INSTALLED:'Instalado',REMOVED:'Retirado',SCRAPPED:'Descartado'};
 function parseTyre(raw:unknown) {
   const v=record(raw);
   check(typeof v.enabled==='boolean' && typeof v.serial_number==='string' && amount(v.revision) &&
     amount(v.cost_cents) && (v.distance_m===undefined||amount(v.distance_m)) &&
     Array.isArray(v.events) && v.events.length===v.revision && typeof v.position==='string');
-  const events=v.events.map(raw=>{
-    const e=record(raw);
-    check(known(TYRE_EVENTS,e.kind) && isUuid(e.work_order_id) && isUuid(e.asset_id) && instant(e.at) && amount(e.cost_cents) && typeof e.position==='string');
-    return {kind:e.kind,work:e.work_order_id,asset:e.asset_id,at:e.at,cost:e.cost_cents,position:e.position};
-  });
+  const events=v.events.map(parseEvent);
+  const type=known(TRACKED_KINDS,v.component_kind)?v.component_kind:undefined;
+  const measured=v.distance_m!==undefined || v.usage_s!==undefined;
+  check((v.usage_s===undefined || amount(v.usage_s)) &&
+    (v.usage_status===undefined || v.usage_status===(measured?'COMPUTED':'INSUFFICIENT_DATA')));
   const state=known(TYRE_STATES,v.state)?v.state:undefined;
   check(v.revision ? state&&isUuid(v.asset_id)&&isUuid(v.component_id) : !state&&!v.component_id);
   return {enabled:v.enabled,serial:v.serial_number,id:v.component_id,asset:v.asset_id,state,revision:v.revision,events,
-    position:v.position,cost:v.cost_cents,distance_m:v.distance_m};
+    position:v.position,cost:v.cost_cents,distance_m:v.distance_m,usage_s:v.usage_s,type};
 }
 type HistoryFilter = Partial<Record<'state'|'asset_id'|'supplier_id'|'period_start'|'period_end',string>>;
+function parseDocuments(raw:Row){
+  check(Array.isArray(raw.document_kinds)&&Array.isArray(raw.compliance));
+  const kinds=raw.document_kinds.map(item=>{
+    const k=record(item);
+    check(typeof k.item_kind==='string'&&label(k.item_kind,64)&&positive(k.lead_days)&&k.lead_days<=180&&
+      typeof k.blocking==='boolean'&&typeof k.enabled==='boolean'&&positive(k.revision));
+    return {kind:k.item_kind,days:k.lead_days,blocking:k.blocking,enabled:k.enabled,revision:k.revision};
+  });
+  const records=raw.compliance.map(item=>{
+    const e=record(item);
+    check(e.subject_kind==='ASSET'&&isUuid(e.subject_id)&&isUuid(e.id)&&typeof e.item_kind==='string'&&
+      day(e.expiry_day)&&known(DUE,e.state)&&positive(e.revision));
+    return {id:e.id,asset:e.subject_id,kind:e.item_kind,day:e.expiry_day,state:e.state,revision:e.revision};
+  });
+  return {kinds,records};
+}
+function parsePolicies(raw:unknown,claims:boolean) {
+  check(Array.isArray(raw));
+  return raw.map(value=>{
+    const p=record(value),assets=p.asset_ids,entries=p.incidents??[];
+    check(isUuid(p.policy_id)&&typeof p.policy_number==='string'&&typeof p.insurer_name==='string'&&
+      day(p.valid_from)&&day(p.expiry_day)&&known(DUE,p.state)&&Array.isArray(assets)&&assets.every(isUuid)&&
+      Array.isArray(entries)&&(claims||!entries.length));
+    const incidents=entries.map(item=>{
+      const r=record(item);
+      check(isUuid(r.incident_report_id)&&day(r.day)&&isUuid(r.asset_id)&&assets.includes(r.asset_id)&&
+        known({NONE:0,OPEN:0,SETTLED:0,DENIED:0},r.claim_state));
+      let claim;
+      if(r.claim_state!=='NONE'){
+        const c=record(r.insurance_claim);
+        check(typeof c.claim_number==='string'&&day(c.opened_on)&&(r.claim_state==='OPEN'||day(c.settled_on)));
+        claim={number:c.claim_number,opened:c.opened_on,settled:day(c.settled_on)?c.settled_on:''};
+      }
+      return {id:r.incident_report_id,day:r.day,asset:r.asset_id,state:r.claim_state,claim};
+    });
+    return {id:p.policy_id,number:p.policy_number,insurer:p.insurer_name,from:p.valid_from,to:p.expiry_day,state:p.state,assets,incidents};
+  });
+}
 interface State {
+  policies?:ReturnType<typeof parsePolicies>;
+  documents?:ReturnType<typeof parseDocuments>;
+  insurance?:boolean;
+  component?:ReturnType<typeof parseTyre>;
   part?: ReturnType<typeof parsePart>;
   tyre?: ReturnType<typeof parseTyre>;
   history: HistoryFilter; older: string;
@@ -367,7 +426,7 @@ export class Maintenance extends CompanyPanel<State> {
     check(orders.length <= 200 && new Set([...plans, ...orders].map(v => v.id)).size === rows.length);
     const older = raw.next_cursor ?? '';
     check(typeof older === 'string' && older.length <= 2048 && (!older || older !== cursor && orders.length > 0));
-    return { plans, orders, tab, history, older, part:undefined };
+    return { plans, orders, tab, history, older, part:undefined,component:undefined,tyre:undefined,insurance:undefined,policies:undefined,documents:undefined };
   }
   async part(code:string, command?:Row) {
     if(this.locked || !this.has(TABS.orders) || this.state.tab!=='orders' || this.state.authority?.organization.dataMode==='PILOT' ||
@@ -380,7 +439,7 @@ export class Maintenance extends CompanyPanel<State> {
         const ack=await this.api.privatePost(path+'save',{...command,schema_version:1},signal);
         check(isDataMode(ack.data_mode) && typeof ack.replayed==='boolean');
         const result=record(ack.result);
-        check(command.action==='ENABLE_PARTS'?result.parts_enabled===true:
+        check(command.action==='ENABLE_PARTS'||command.action==='DISABLE_PARTS'?result.parts_enabled===(command.action==='ENABLE_PARTS'):
           result.part_code===code && amount(result.quantity_milli) && amount(result.value_centavos));
         received();check(!signal.aborted);
       }
@@ -403,37 +462,143 @@ export class Maintenance extends CompanyPanel<State> {
     await this.part(item.code,{action:'PART_MOVEMENT',operation_id:operation,part_code:item.code,
       part_name:name,part_unit:unit,part_delta_milli:quantity,part_amount_centavos:value});
   }
-  async tyre(serial:string, command?:Row) {
-    if (this.locked || !this.has(TABS.orders) || this.state.tab!=='orders' || command&&!this.active) return;
+  async documents(command?:Row) {
+    if(this.locked||!this.has(TABS.plans)||this.state.tab!=='plans'||command&&!this.active)return;
+    await this.run(async(base,signal,received)=>{
+      const path=base+route('plans');
+      if(command){
+        const ack=await this.api.privatePost(path+'save',{schema_version:1,...command},signal);
+        check(isDataMode(ack.data_mode)&&typeof ack.replayed==='boolean');
+        const result=record(ack.result);
+        if(command.action==='COMPLIANCE_UPSERT'||command.action==='COMPLIANCE_SKIP'){
+          check(isUuid(result.compliance_item_id)&&known(DUE,result.state));
+        }else{
+          check(result.item_kind===command.item_kind&&result.revision===Number(command.revision??0)+1&&
+            result.enabled===(command.action==='CONFIGURE_DOCUMENT_KIND'));
+        }
+        received();check(!signal.aborted);
+      }
+      const result=await this.api.privatePost(path+'list',{document_kinds:true},signal);
+      check(isDataMode(result.data_mode));
+      return {documents:parseDocuments(result),message:command?'Registro confirmado. Vencimentos atualizados.':'Vencimentos consultados.'};
+    },!!command);
+  }
+  async configureKind(kind:string,lead:string,blocking:boolean,revision:number,operation:string,retire=false){
+    kind=kind.trim();
+    const current=this.state.documents?.kinds.find(v=>v.kind===kind);
+    if(!this.state.documents||!isUuid(operation)||!label(kind,64)||!/^[1-9]\d{0,2}$/.test(lead)||Number(lead)>180||
+       (current?.revision??0)!==revision||retire&&!current?.enabled){
+      this.message('Confira o tipo e o prazo de 1 a 180 dias. Para alterar um tipo existente, selecione Editar.');
+      return;
+    }
+    await this.documents({action:retire?'RETIRE_DOCUMENT_KIND':'CONFIGURE_DOCUMENT_KIND',item_kind:kind,
+      ...(revision?{revision}:{}),lead_days:Number(lead),blocking:!retire&&blocking,operation_id:operation});
+  }
+  async renew(kind:string,asset:string,expiry:string,operation:string){
+    if(!isUuid(operation)||!day(expiry)||!this.state.vehicles.some(v=>v.state==='ACTIVE'&&v.id===asset)||
+      !this.state.documents?.kinds.some(k=>k.enabled&&k.kind===kind))return;
+    await this.documents({action:'COMPLIANCE_UPSERT',item_kind:kind,subject_kind:'ASSET',subject_id:asset,expiry_day:expiry,operation_id:operation});
+  }
+  async skipDocument(id:string,reason:string,operation:string){
+    const record=this.state.documents?.records.find(r=>r.id===id);
+    if(!record||!isUuid(operation)||!label(reason,500)||record.state==='DONE'||record.state==='SKIPPED')return;
+    await this.documents({action:'COMPLIANCE_SKIP',compliance_item_id:id,revision:record.revision,reason:reason.trim(),operation_id:operation});
+  }
+  insurance(enabled?:boolean,operation?:string) {
+    if(enabled===undefined)return this.#insurance();
+    if(isUuid(operation))return this.#insurance({action:enabled?'ENABLE_INSURANCE':'DISABLE_INSURANCE',operation_id:operation});
+  }
+  policy(insurer:string,number:string,from:string,to:string,assets:string[],operation:string) {
+    if(!this.state.insurance||!isUuid(operation)||!this.has('fleet.asset.read'))return;
+    if(!label(insurer,160)||!label(number,80)||!day(from)||!day(to)||from>to||!assets.length||
+      !assets.every(id=>this.state.vehicles.some(v=>v.id===id&&v.state==='ACTIVE'))){
+      this.message('Confira seguradora, número, veículos e período de cobertura.');return;
+    }
+    return this.#insurance({action:'INSURANCE_SAVE',operation_id:operation,insurer_name:insurer.trim(),
+      policy_number:number.trim(),valid_from:from,expiry_day:to,asset_ids:assets});
+  }
+  claim(id:string,report:string,state:'OPEN'|'SETTLED'|'DENIED',number:string,date:string,operation:string) {
+    if(!this.state.insurance||!isUuid(operation)||!this.whole('check.incident.manage'))return;
+    const r=this.state.policies?.find(p=>p.id===id)?.incidents.find(i=>i.id===report);
+    if(!r||!day(date)||date<r.day||!label(number,80)||
+      (state==='OPEN'?r.state!=='NONE':r.state!=='OPEN'||!r.claim||r.claim.number!==number||date<r.claim.opened)){
+      this.message('Confira a ocorrência, o número e a data do sinistro.');return;
+    }
+    return this.#insurance({action:'INSURANCE_CLAIM',operation_id:operation,policy_id:id,incident_report_id:report,
+      claim_state:state,insurance_claim:{claim_number:number.trim(),opened_on:r.claim?.opened??date,...(state==='OPEN'?{}:{settled_on:date})}});
+  }
+  async #insurance(command?:Row) {
+    if(this.locked || !this.has(TABS.plans) || this.state.tab!=='plans' || this.state.authority?.organization.dataMode==='PILOT' ||
+       (command&&!this.active))return;
+    await this.run(async(base,signal,received)=>{
+      const path=base+route('plans');
+      if(command){
+        const ack=await this.api.privatePost(path+'save',{schema_version:1,...command},signal);
+        const result=record(ack.result);
+        check(isDataMode(ack.data_mode)&&typeof ack.replayed==='boolean');
+        if(command.action==='INSURANCE_SAVE')check(isUuid(result.policy_id));
+        else if(command.action==='INSURANCE_CLAIM')check(result.policy_id===command.policy_id&&result.claim_state===command.claim_state);
+        else check(result.insurance_enabled===(command.action==='ENABLE_INSURANCE'));
+        received();check(!signal.aborted);
+      }
+      const claims=this.whole('check.incident.manage');
+      const response=await this.api.privatePost(path+'list',{insurance:true,...(claims?{include_claims:true}:{})},signal);
+      check(isDataMode(response.data_mode) && typeof response.insurance_enabled==='boolean');
+      return {insurance:response.insurance_enabled,policies:parsePolicies(response.policies,claims),
+        message:response.insurance_enabled?'Controle de seguros ativo.':'Controle de seguros desativado.'};
+    },!!command);
+  }
+  tyre(serial:string, command?:Row){ return this.#tracked('tyre',serial,command); }
+  component(serial:string,command?:Row){return this.#tracked('component',serial,command);}
+  async #tracked(key:'tyre'|'component',serial:string,command?:Row) {
+    if (this.locked || !this.has(TABS.orders) || this.state.tab!=='orders' || command&&!this.active ||
+        this.state.authority?.organization.dataMode==='PILOT') return;
     const normalized=serial.trim().replace(/\s+/g,' ').toUpperCase();
-    if(normalized && !label(normalized,120)) return;
+    if(normalized && !label(normalized,120)) {this.message('Confira a identificação do item.');return;}
+    const control=key==='tyre'?'TYRES':'COMPONENTS';
     await this.run(async(base,signal,received)=>{
       const path=base+route('orders');
       if(command) {
         const response=await this.api.privatePost(path+'save',{...command,schema_version:1},signal);
         check(isDataMode(response.data_mode)&&typeof response.replayed==='boolean');
         const result=record(response.result);
-        check(command.action==='ENABLE_TYRES'?result.tyres_enabled===true:
+        check(command.action==='ENABLE_'+control||command.action==='DISABLE_'+control?
+          result[control.toLowerCase()+'_enabled']===(command.action==='ENABLE_'+control):
           isUuid(result.component_id)&&result.work_order_id===command.work_order_id&&result.revision===Number(command.revision??0)+1);
         received();check(!signal.aborted);
       }
-      const response=await this.api.privatePost(path+'list',{tyre_serial:normalized},signal);
+      const response=await this.api.privatePost(path+'list',{[key+'_serial']:normalized},signal);
       check(isDataMode(response.data_mode));
-      const tyre=parseTyre(response.tyre);
-      check(tyre.serial===normalized);
-      return {tyre,message:!tyre.enabled?'Controle individual desativado.':command?'Registro confirmado. Histórico atualizado.':
-        tyre.state?'Histórico confirmado.':'Identificação livre para a primeira instalação.'};
+      const item=parseTyre(response[key]);
+      check(item.serial===normalized && (!item.state || (key==='component'?known(COMPONENT_KINDS,item.type):!item.type||item.type==='TYRE')));
+      const orders=command?.work_order_id && item.type ? this.state.orders.map(order=>{
+        const lines=item.events.filter(e=>e.work===order.id);
+        if(!lines.length)return order;
+        return {...order,components:[...order.components.filter(l=>l.serial!==item.serial),
+          ...lines.map(e=>({...e,serial:item.serial,type:TRACKED_KINDS[item.type!]}))]};
+      }) : this.state.orders;
+      return {[key]:item,orders,message:!item.enabled?'Controle individual desativado.':command?'Registro confirmado. Histórico atualizado.':
+        item.state?'Histórico confirmado.':'Identificação livre para a primeira instalação.'};
     },!!command);
   }
-  async moveTyre(work:string,kind:string,position:string,cost:string,operation:string) {
-    const h=this.state.tyre, order=this.state.orders.find(v=>v.id===work);
+  moveTyre(work:string,kind:string,position:string,cost:string,operation:string) {
+    return this.#moveTracked('tyre',work,'TYRE',kind,position,cost,operation);
+  }
+  moveComponent(work:string,type:string,kind:string,position:string,cost:string,operation:string) {
+    return this.#moveTracked('component',work,type,kind,position,cost,operation);
+  }
+  async #moveTracked(key:'tyre'|'component',work:string,type:string,kind:string,position:string,cost:string,operation:string) {
+    const h=this.state[key], order=this.state.orders.find(v=>v.id===work);
     if(!h?.enabled||!order||!known(TYRE_EVENTS,kind)||!h.serial||!isUuid(operation)||h.state==='SCRAPPED')return;
+    if(key==='component' && (!known(COMPONENT_KINDS,type) || kind==='RETREAD' || (h.type && h.type!==type)))return;
     let cents;
     try { cents=scaled(cost,100,1e12); }
     catch {this.message('Informe o custo em reais, com até duas casas decimais.');return;}
     const slot=['INSTALL','ROTATE','TRANSFER'].includes(kind)?position.trim():'';
     if(slot && !label(slot,64))return;
-    await this.tyre(h.serial,{action:'TYRE_EVENT',operation_id:operation,tyre:{kind,cost_cents:cents},serial_number:h.serial,
+    const event={kind,cost_cents:cents};
+    await this.#tracked(key,h.serial,{...(key==='tyre'?{action:'TYRE_EVENT',tyre:event}:
+      {action:'COMPONENT_EVENT',component_kind:type,component_event:event}),operation_id:operation,serial_number:h.serial,
       ...(isUuid(h.id)?{component_id:h.id,revision:h.revision}:{}),work_order_id:work,asset_id:order.asset,position:slot});
   }
   async moreOrders() {

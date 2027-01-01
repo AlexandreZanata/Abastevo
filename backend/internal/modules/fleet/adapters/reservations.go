@@ -301,10 +301,16 @@ func (s *AssetStore) openHold(ctx context.Context, tx pgx.Tx, scope kernel.OrgSc
 		return nil, nil
 	}
 	held, err := s.MaintenanceHolds.MaintenanceHoldsDBTX(ctx, tx, scope, asset, now)
-	if err != nil || len(held.Holds) == 0 {
+	if err != nil {
 		return nil, err
 	}
-	return &held.Holds[0], nil
+	if len(held.Holds) > 0 {
+		return &held.Holds[0], nil
+	}
+	if len(held.Documents) > 0 {
+		return nil, app.NewReservationConflict(held.Documents[0].Period.From, nil)
+	}
+	return nil, nil
 }
 
 // windowConflict reports the earliest CONFIRMED window or block overlapping
@@ -770,6 +776,7 @@ func (s *AssetStore) availabilityFacts(ctx context.Context, db syncapp.DBTX, sco
 	}
 	facts.Uses, facts.Holds = append([]fleet.UseFact(nil), uses.Uses...), append([]fleet.HoldFact(nil), holds.Holds...)
 	facts.Overdue = append([]fleet.OverdueServiceFact(nil), holds.Overdue...)
+	facts.Blocks = append(facts.Blocks, holds.Documents...)
 	// EMP-FLEET-011 (§6.2 row 2): an attached implement is in use through
 	// the trips of the powered asset it is attached to at the instant.
 	if fleet.Kind(stored.Kind) == fleet.Implement {

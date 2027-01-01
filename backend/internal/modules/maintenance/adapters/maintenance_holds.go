@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/intelligence"
 	fleetapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
 	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
@@ -89,6 +90,22 @@ func (MaintenanceHolds) MaintenanceHoldsDBTX(ctx context.Context, db syncapp.DBT
 	})
 	if err != nil {
 		return fleetapp.HoldAnswer{}, fleetapp.ErrUnavailable
+	}
+	// BR-MAINT-039: a document block is not a maintenance visit. It is
+	// derived at read time so renewal, removal and policy changes apply immediately.
+	documents, err := q.New(db).ExpiredDocumentBlocks(ctx, q.ExpiredDocumentBlocksParams{OrgID: scope.OrgID().String(), AssetID: asset, AtTime: pgtype.Timestamptz{Time: at.UTC(), Valid: true}})
+	if err != nil {
+		return fleetapp.HoldAnswer{}, fleetapp.ErrUnavailable
+	}
+	for _, doc := range documents {
+		if !doc.StartedAt.Valid {
+			return fleetapp.HoldAnswer{}, fleetapp.ErrUnavailable
+		}
+		period, e := fleet.NewAssignmentPeriod(doc.StartedAt.Time.UTC(), nil)
+		if e != nil {
+			return fleetapp.HoldAnswer{}, fleetapp.ErrUnavailable
+		}
+		out.Documents = append(out.Documents, fleet.BlockFact{ID: doc.ID, Reason: fleet.DocumentBlock, Period: period})
 	}
 	return out, nil
 }

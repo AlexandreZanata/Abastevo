@@ -1,7 +1,3 @@
--- name: PartsEnabled :one
-SELECT EXISTS (SELECT 1 FROM org_f6_commands WHERE org_id=sqlc.arg(org_id)::text::uuid
- AND entity_id=org_id AND scope_kind='maint.wo.save' AND result_json->>'parts_enabled'='true') AS enabled;
-
 -- name: PartByCode :one
 SELECT name,unit,quantity_milli,value_centavos,revision FROM org_parts_stock_items
 WHERE org_id=sqlc.arg(org_id)::text::uuid AND code=sqlc.arg(code)::text;

@@ -330,7 +330,10 @@ func (v *movementRecordRequest) UnmarshalJSON(raw []byte) error {
 }
 
 type planListRequest struct {
-	AssetID string `json:"asset_id"`
+	IncludeClaims bool   `json:"include_claims,omitempty"`
+	DocumentKinds bool   `json:"document_kinds,omitempty"`
+	Insurance     bool   `json:"insurance,omitempty"`
+	AssetID       string `json:"asset_id"`
 }
 
 func (planListRequest) Credentials() orgapi.Session { return orgapi.Session{} }
@@ -345,51 +348,52 @@ func (v *planListRequest) UnmarshalJSON(raw []byte) error {
 }
 
 type planSaveRequest struct {
-	ComplianceItemID   string             `json:"compliance_item_id,omitempty"`
-	OccurrenceID       string             `json:"occurrence_id,omitempty"`
-	ServiceMeterID     string             `json:"service_meter_id,omitempty"`
-	Qualification      *app.Qualification `json:"qualification,omitempty"`
-	SchemaVersion      int                `json:"schema_version"`
-	OperationID        string             `json:"operation_id"`
-	Revision           *int64             `json:"revision"`
-	Action             string             `json:"action"`
-	PlanID             string             `json:"plan_id"`
-	AssetID            string             `json:"asset_id"`
-	Name               string             `json:"name"`
-	DistanceIntervalM  *int64             `json:"distance_interval_m"`
-	DistanceLeadM      *int64             `json:"distance_lead_m"`
-	HourIntervalS      *int64             `json:"hour_interval_s"`
-	HourLeadS          *int64             `json:"hour_lead_s"`
-	TimeIntervalDays   *int               `json:"time_interval_days"`
-	TimeIntervalMonths *int               `json:"time_interval_months"`
-	TimeLeadDays       *int               `json:"time_lead_days"`
-	BaselineDay        string             `json:"baseline_day"`
-	BaselineOdometerM  *int64             `json:"baseline_odometer_m"`
-	BaselineHourS      *int64             `json:"baseline_hour_s"`
-	EvalDay            string             `json:"eval_day"`
-	CurrentOdometerM   *int64             `json:"current_odometer_m"`
-	CurrentHourS       *int64             `json:"current_hour_s"`
-	WindowStartDay     string             `json:"window_start_day"`
-	WindowStartOdoM    *int64             `json:"window_start_odom"`
-	ReadingRevision    int64              `json:"reading_revision"`
-	RebaseRule         string             `json:"rebase_rule"`
-	Blocking           bool               `json:"blocking"`
-	Reason             string             `json:"reason"`
-	SubjectKind        string             `json:"subject_kind"`
-	SubjectID          string             `json:"subject_id"`
-	ItemKind           string             `json:"item_kind"`
-	ExpiryDay          string             `json:"expiry_day"`
-	LeadDays           int                `json:"lead_days"`
-	DocumentID         string             `json:"document_id"`
-	LicenceCategory    string             `json:"licence_category"`
-	LicenceEnabled     *bool              `json:"licence_enabled"`
-	PolicyID           string             `json:"policy_id"`
-	PolicyNumber       string             `json:"policy_number"`
-	InsurerName        string             `json:"insurer_name"`
-	ValidFrom          string             `json:"valid_from"`
-	AssetIDs           []string           `json:"asset_ids"`
-	IncidentReportID   string             `json:"incident_report_id"`
-	ClaimState         string             `json:"claim_state"`
+	Claim              *app.InsuranceClaim `json:"insurance_claim,omitempty"`
+	ComplianceItemID   string              `json:"compliance_item_id,omitempty"`
+	OccurrenceID       string              `json:"occurrence_id,omitempty"`
+	ServiceMeterID     string              `json:"service_meter_id,omitempty"`
+	Qualification      *app.Qualification  `json:"qualification,omitempty"`
+	SchemaVersion      int                 `json:"schema_version"`
+	OperationID        string              `json:"operation_id"`
+	Revision           *int64              `json:"revision"`
+	Action             string              `json:"action"`
+	PlanID             string              `json:"plan_id"`
+	AssetID            string              `json:"asset_id"`
+	Name               string              `json:"name"`
+	DistanceIntervalM  *int64              `json:"distance_interval_m"`
+	DistanceLeadM      *int64              `json:"distance_lead_m"`
+	HourIntervalS      *int64              `json:"hour_interval_s"`
+	HourLeadS          *int64              `json:"hour_lead_s"`
+	TimeIntervalDays   *int                `json:"time_interval_days"`
+	TimeIntervalMonths *int                `json:"time_interval_months"`
+	TimeLeadDays       *int                `json:"time_lead_days"`
+	BaselineDay        string              `json:"baseline_day"`
+	BaselineOdometerM  *int64              `json:"baseline_odometer_m"`
+	BaselineHourS      *int64              `json:"baseline_hour_s"`
+	EvalDay            string              `json:"eval_day"`
+	CurrentOdometerM   *int64              `json:"current_odometer_m"`
+	CurrentHourS       *int64              `json:"current_hour_s"`
+	WindowStartDay     string              `json:"window_start_day"`
+	WindowStartOdoM    *int64              `json:"window_start_odom"`
+	ReadingRevision    int64               `json:"reading_revision"`
+	RebaseRule         string              `json:"rebase_rule"`
+	Blocking           bool                `json:"blocking"`
+	Reason             string              `json:"reason"`
+	SubjectKind        string              `json:"subject_kind"`
+	SubjectID          string              `json:"subject_id"`
+	ItemKind           string              `json:"item_kind"`
+	ExpiryDay          string              `json:"expiry_day"`
+	LeadDays           int                 `json:"lead_days"`
+	DocumentID         string              `json:"document_id"`
+	LicenceCategory    string              `json:"licence_category"`
+	LicenceEnabled     *bool               `json:"licence_enabled"`
+	PolicyID           string              `json:"policy_id"`
+	PolicyNumber       string              `json:"policy_number"`
+	InsurerName        string              `json:"insurer_name"`
+	ValidFrom          string              `json:"valid_from"`
+	AssetIDs           []string            `json:"asset_ids"`
+	IncidentReportID   string              `json:"incident_report_id"`
+	ClaimState         string              `json:"claim_state"`
 }
 
 func (planSaveRequest) Credentials() orgapi.Session { return orgapi.Session{} }
@@ -433,6 +437,7 @@ func (v *assetDocSaveRequest) UnmarshalJSON(raw []byte) error {
 }
 
 type workOrderSaveRequest struct {
+	ComponentEvent       *app.TyreCommand         `json:"component_event,omitempty"`
 	Tyre                 *app.TyreCommand         `json:"tyre"`
 	Comparison           *app.QuoteComparison     `json:"comparison,omitempty"`
 	SchemaVersion        int                      `json:"schema_version"`
@@ -799,9 +804,38 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 		if err != nil {
 			return nil, mappedError(err)
 		}
+		if in.IncludeClaims && !in.Insurance {
+			return nil, orgapi.Malformed
+		}
+		if in.Insurance {
+			if in.AssetID != "" || in.DocumentKinds {
+				return nil, orgapi.Malformed
+			}
+			desk, err := service.Insurance(ctx, p.Scope, actor, p.MembershipID, in.IncludeClaims)
+			if err != nil {
+				return nil, mappedError(err)
+			}
+			return map[string]any{"plans": []app.PlanView{}, "compliance": []app.ComplianceView{}, "data_mode": "SYNTHETIC", "insurance_enabled": desk.Enabled, "policies": desk.Policies}, nil
+		}
 		plans, comp, err := service.ListPlans(ctx, p.Scope, actor, p.MembershipID, in.AssetID)
 		if err != nil {
 			return nil, mappedError(err)
+		}
+		if in.DocumentKinds {
+			if in.AssetID != "" {
+				return nil, orgapi.Malformed
+			}
+			kinds, err := service.DocumentKinds(ctx, p.Scope, actor, p.MembershipID)
+			if err != nil {
+				return nil, mappedError(err)
+			}
+			assets := make([]app.ComplianceView, 0, len(comp))
+			for _, item := range comp {
+				if item.SubjectKind == "ASSET" {
+					assets = append(assets, item)
+				}
+			}
+			return map[string]any{"plans": []app.PlanView{}, "document_kinds": kinds, "compliance": assets, "data_mode": "SYNTHETIC"}, nil
 		}
 		return map[string]any{"plans": plans, "compliance": comp, "data_mode": "SYNTHETIC"}, nil
 	}); err != nil {
@@ -817,7 +851,12 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 		if (in.OccurrenceID != "" || in.ComplianceItemID != "") && in.Revision != nil {
 			occurrenceRevision = *in.Revision
 		}
+		var kindRevision int64
+		if (in.Action == "CONFIGURE_DOCUMENT_KIND" || in.Action == "RETIRE_DOCUMENT_KIND") && in.Revision != nil {
+			kindRevision = *in.Revision
+		}
 		res, replayed, err := service.SavePlan(ctx, p.Scope, actor, p.MembershipID, app.SavePlanInput{
+			KindRevision:     kindRevision,
 			ComplianceItemID: in.ComplianceItemID, OccurrenceID: in.OccurrenceID, OccurrenceRevision: occurrenceRevision, ServiceMeterID: in.ServiceMeterID,
 			Qualification: in.Qualification, OperationID: in.OperationID, Action: in.Action, PlanID: in.PlanID, AssetID: in.AssetID, Name: in.Name,
 			DistanceIntervalM: in.DistanceIntervalM, DistanceLeadM: in.DistanceLeadM, HourIntervalS: in.HourIntervalS, HourLeadS: in.HourLeadS,
@@ -828,7 +867,7 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 			SubjectKind: in.SubjectKind, SubjectID: in.SubjectID, ItemKind: in.ItemKind, ExpiryDay: in.ExpiryDay, LeadDays: in.LeadDays,
 			DocumentID: in.DocumentID, LicenceCategory: in.LicenceCategory, LicenceEnabled: in.LicenceEnabled,
 			PolicyID: in.PolicyID, PolicyNumber: in.PolicyNumber, InsurerName: in.InsurerName, ValidFrom: in.ValidFrom,
-			AssetIDs: in.AssetIDs, IncidentReportID: in.IncidentReportID, ClaimState: in.ClaimState,
+			AssetIDs: in.AssetIDs, IncidentReportID: in.IncidentReportID, ClaimState: in.ClaimState, Claim: in.Claim,
 		})
 		if err != nil {
 			return nil, mappedError(err)
@@ -875,7 +914,7 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 		res, replayed, err := service.SaveWorkOrder(ctx, p.Scope, actor, p.MembershipID, app.SaveWorkOrderInput{
 			OperationID: in.OperationID, Action: in.Action, WorkOrderID: in.WorkOrderID, AssetID: in.AssetID, Kind: in.Kind,
 			OriginKind: in.OriginKind, OriginID: in.OriginID, SupplierID: in.SupplierID, Description: in.Description,
-			Tyre: in.Tyre, Comparison: in.Comparison, SelectedQuoteCents: in.SelectedQuoteCents, QuoteValidUntil: in.QuoteValidUntil, DirectLimitCents: in.DirectLimitCents,
+			ComponentEvent: in.ComponentEvent, Tyre: in.Tyre, Comparison: in.Comparison, SelectedQuoteCents: in.SelectedQuoteCents, QuoteValidUntil: in.QuoteValidUntil, DirectLimitCents: in.DirectLimitCents,
 			TolerancePercent: in.TolerancePercent, InvoiceRequired: in.InvoiceRequired, InvoiceDocumentID: in.InvoiceDocumentID,
 			Lines: in.Lines, DiscountCents: in.DiscountCents, PaidCents: in.PaidCents, ScheduledAt: in.ScheduledAt,
 			AfterTheFact: in.AfterTheFact, Reason: in.Reason, Revision: in.Revision,

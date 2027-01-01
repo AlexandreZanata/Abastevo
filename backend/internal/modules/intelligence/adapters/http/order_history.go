@@ -12,6 +12,7 @@ import (
 )
 
 type orderHistoryRequest struct {
+	Component   *string `json:"component_serial,omitempty"`
 	Part        *string `json:"part_code,omitempty"`
 	Tyre        *string `json:"tyre_serial,omitempty"`
 	Limit       int     `json:"limit,omitempty"`
@@ -35,8 +36,8 @@ func orderHistory(ctx context.Context, p orgapi.Principal, gateway orgapi.Gatewa
 	if e != nil {
 		return nil, mappedError(e)
 	}
-	if in.Tyre != nil || in.Part != nil {
-		if review || (in.Tyre != nil && in.Part != nil) || in.Limit != 0 || in.Cursor+in.WorkOrderID+in.AssetID+in.SupplierID+in.State+in.Start+in.End != "" {
+	if in.Tyre != nil || in.Part != nil || in.Component != nil {
+		if review || (in.Tyre != nil && in.Part != nil) || (in.Component != nil && (in.Part != nil || in.Tyre != nil)) || in.Limit != 0 || in.Cursor+in.WorkOrderID+in.AssetID+in.SupplierID+in.State+in.Start+in.End != "" {
 			return nil, orgapi.Malformed
 		}
 		if in.Part != nil {
@@ -46,11 +47,15 @@ func orderHistory(ctx context.Context, p orgapi.Principal, gateway orgapi.Gatewa
 			}
 			return map[string]any{"part": part, "data_mode": "SYNTHETIC", "work_orders": []app.WorkOrderView{}}, nil
 		}
-		tyre, err := service.Tyre(ctx, p.Scope, actor, p.MembershipID, *in.Tyre)
+		key, serial := "tyre", in.Tyre
+		if in.Component != nil {
+			key, serial = "component", in.Component
+		}
+		tyre, err := service.TrackedComponent(ctx, p.Scope, actor, p.MembershipID, *serial, in.Tyre != nil)
 		if err != nil {
 			return nil, mappedError(err)
 		}
-		return map[string]any{"tyre": tyre, "data_mode": "SYNTHETIC", "work_orders": []app.WorkOrderView{}}, nil
+		return map[string]any{key: tyre, "data_mode": "SYNTHETIC", "work_orders": []app.WorkOrderView{}}, nil
 	}
 	if in.Limit == 0 {
 		in.Limit = 200

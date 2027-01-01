@@ -17,22 +17,26 @@ import (
 
 // The projection and the immutable work-order receipts must agree. Never
 // manufacture an installation date for a component from the legacy editor.
-func tyreHistory(ctx context.Context, tx pgx.Tx, org, serial string) (app.TyreHistory, error) {
+func tyreHistory(ctx context.Context, tx pgx.Tx, org, serial string, tyre bool) (app.TyreHistory, error) {
 	db := q.New(tx)
 	h := app.TyreHistory{Serial: serial, Events: []app.TyreEntry{}}
-	enabled, err := db.TyreEnabled(ctx, org)
-	h.Enabled = enabled
-	if err != nil || !enabled || serial == "" {
+	control := "components"
+	if tyre {
+		control = "tyres"
+	}
+	choice, err := workshopControl(ctx, db, org, control)
+	h.Enabled = choice == "true"
+	if err != nil || !h.Enabled || serial == "" {
 		return h, err
 	}
 	rows, err := db.TyreComponent(ctx, q.TyreComponentParams{OrgID: org, Serial: serial})
 	if err != nil || len(rows) == 0 {
 		return h, err
 	}
-	if len(rows) != 1 || rows[0].Kind != "TYRE" {
+	if len(rows) != 1 || (rows[0].Kind == "TYRE") != tyre {
 		return h, app.ErrConflict
 	}
-	h.ID = rows[0].ID
+	h.ID, h.ComponentKind = rows[0].ID, rows[0].Kind
 	events, err := db.TyreEvents(ctx, q.TyreEventsParams{OrgID: org, ComponentID: h.ID})
 	if err != nil {
 		return h, err
@@ -43,7 +47,7 @@ func tyreHistory(ctx context.Context, tx pgx.Tx, org, serial string) (app.TyreHi
 			return h, app.ErrUnavailable
 		}
 	}
-	if h.Revision != rows[0].Revision {
+	if h.Revision != rows[0].Revision || h.State != rows[0].State || h.Position != rows[0].Position || h.AssetID != rows[0].AssetID {
 		return h, app.ErrConflict
 	}
 	return h, nil
@@ -54,14 +58,25 @@ type TyreUsage interface {
 	UsageRangesTx(context.Context, pgx.Tx, kernel.OrgScope, string, meter.Kind, []fleet.MeterWindow) ([]fleet.MeterUsage, error)
 }
 
-func (s *Store) Tyre(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member, serial string) (app.TyreHistory, error) {
+func (s *Store) TrackedComponent(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member, serial string, tyre bool) (app.TyreHistory, error) {
 	org := scope.OrgID().String()
 	return withOrgReadTx(ctx, s, scope, actor, member, org, app.WorkOrderPolicy(false), false, func(tx pgx.Tx) (app.TyreHistory, error) {
-		h, err := tyreHistory(ctx, tx, org, serial)
-		if err != nil || h.ID == "" || s.Usage == nil {
+		h, err := tyreHistory(ctx, tx, org, serial, tyre)
+		if err != nil || h.ID == "" {
 			return h, err
 		}
-		h.Metres, err = tyreMetres(ctx, tx, s.Usage, scope, h.Spans(time.Now().UTC()))
+		h.UsageStatus = "INSUFFICIENT_DATA"
+		if s.Usage == nil {
+			return h, nil
+		}
+		windows := h.Spans(time.Now().UTC())
+		h.Metres, err = tyreMetres(ctx, tx, s.Usage, scope, windows)
+		if err == nil && !tyre {
+			h.Seconds, err = componentUsage(ctx, tx, s.Usage, scope, windows, meter.HourMeter)
+		}
+		if h.Metres != nil || h.Seconds != nil {
+			h.UsageStatus = "COMPUTED"
+		}
 		if err == nil {
 			err = s.Authority.CheckManagementTx(ctx, tx, scope, actor, member, org, app.WorkOrderPolicy(false), false)
 		}
@@ -73,6 +88,12 @@ func (s *Store) Tyre(ctx context.Context, scope kernel.OrgScope, actor app.Actor
 }
 
 func tyreMetres(ctx context.Context, tx pgx.Tx, port TyreUsage, scope kernel.OrgScope, spans []app.UsageInterval) (*int64, error) {
+	return componentUsage(ctx, tx, port, scope, spans, meter.Odometer)
+}
+
+// Keep the two physical units separate. A missing interval invalidates the
+// entire total for that meter rather than silently treating the gap as zero.
+func componentUsage(ctx context.Context, tx pgx.Tx, port TyreUsage, scope kernel.OrgScope, spans []app.UsageInterval, kind meter.Kind) (*int64, error) {
 	byAsset := map[string][]fleet.MeterWindow{}
 	var assets []string
 	for _, span := range spans {
@@ -89,7 +110,7 @@ func tyreMetres(ctx context.Context, tx pgx.Tx, port TyreUsage, scope kernel.Org
 	var total int64
 	for _, asset := range assets {
 		windows := byAsset[asset]
-		figures, err := port.UsageRangesTx(ctx, tx, scope, asset, meter.Odometer, windows)
+		figures, err := port.UsageRangesTx(ctx, tx, scope, asset, kind, windows)
 		if errors.Is(err, fleet.ErrNotFound) {
 			return nil, nil
 		}
@@ -100,7 +121,7 @@ func tyreMetres(ctx context.Context, tx pgx.Tx, port TyreUsage, scope kernel.Org
 			return nil, app.ErrUnavailable
 		}
 		for i, u := range figures {
-			if u.AssetID != asset || u.Kind != meter.Odometer || !u.From.Equal(windows[i].From) || !u.To.Equal(windows[i].To) {
+			if u.AssetID != asset || u.Kind != kind || !u.From.Equal(windows[i].From) || !u.To.Equal(windows[i].To) {
 				return nil, app.ErrUnavailable
 			}
 			if !u.Known() || u.Start == nil || u.End == nil || u.Start.ReadingID == u.End.ReadingID || u.Usage < 0 || u.Usage > 9007199254740991-total {
@@ -113,16 +134,33 @@ func tyreMetres(ctx context.Context, tx pgx.Tx, port TyreUsage, scope kernel.Org
 }
 
 func (s *Store) recordTyre(ctx context.Context, tx pgx.Tx, org string, in app.SaveWorkOrderInput) (map[string]any, error) {
+	tyre := in.Action == "TYRE_EVENT"
+	event, key, kind := in.ComponentEvent, "component_event", in.ComponentKind
+	if tyre {
+		if kind != "" && kind != "TYRE" {
+			return nil, app.ErrInvalid
+		}
+		event, key, kind = in.Tyre, "tyre", "TYRE"
+	} else if kind != "BATTERY" && kind != "PART" && kind != "OTHER" {
+		return nil, app.ErrInvalid
+	}
 	serial := app.TyreLabel(in.SerialNumber, 120)
 	slot := app.TyreLabel(in.Position, 64)
 	if serial == "" || in.Position != "" && slot == "" || !validUUID(in.WorkOrderID) || !validUUID(in.AssetID) || in.MeterValue != nil {
 		return nil, app.ErrInvalid
 	}
-	h, err := tyreHistory(ctx, tx, org, serial)
+	h, err := tyreHistory(ctx, tx, org, serial, tyre)
 	if err != nil {
 		return nil, err
 	}
-	if !h.Enabled || h.ID != in.ComponentID || h.ID == "" && in.Revision != nil || h.ID != "" && (in.Revision == nil || h.Revision != *in.Revision) {
+	if !h.Enabled {
+		return nil, ErrControlDisabled
+	}
+	if h.ComponentKind != "" && h.ComponentKind != kind {
+		return nil, app.ErrConflict
+	}
+	h.ComponentKind = kind
+	if h.ID != in.ComponentID || h.ID == "" && in.Revision != nil || h.ID != "" && (in.Revision == nil || h.Revision != *in.Revision) {
 		return nil, app.ErrConflict
 	}
 	db := q.New(tx)
@@ -130,7 +168,7 @@ func (s *Store) recordTyre(ctx context.Context, tx pgx.Tx, org string, in app.Sa
 	if err != nil {
 		return nil, mapPGErr(err)
 	}
-	e := app.TyreEntry{Kind: in.Tyre.Kind, CostCents: in.Tyre.CostCents, AssetID: in.AssetID, Position: slot, WorkOrderID: in.WorkOrderID, At: at.Time.UTC()}
+	e := app.TyreEntry{Kind: event.Kind, CostCents: event.CostCents, AssetID: in.AssetID, Position: slot, WorkOrderID: in.WorkOrderID, At: at.Time.UTC()}
 	if err := h.Apply(e); err != nil {
 		return nil, err
 	}
@@ -147,10 +185,10 @@ func (s *Store) recordTyre(ctx context.Context, tx pgx.Tx, org string, in app.Sa
 		if h.ID, err = s.NewID(); err != nil {
 			return nil, err
 		}
-		err = db.InstallTyre(ctx, q.InstallTyreParams{OrgID: org, ComponentID: h.ID, Op: in.OperationID, AssetID: h.AssetID, Serial: serial, Slot: slot, AtTime: at, OrderID: in.WorkOrderID})
+		err = db.InstallTrackedComponent(ctx, q.InstallTrackedComponentParams{ComponentKind: kind, OrgID: org, ComponentID: h.ID, Op: in.OperationID, AssetID: h.AssetID, Serial: serial, Slot: slot, AtTime: at, OrderID: in.WorkOrderID})
 	} else {
 		var n int64
-		n, err = db.UpdateTyre(ctx, q.UpdateTyreParams{OrgID: org, ComponentID: h.ID, Expected: *in.Revision, AssetID: h.AssetID, Slot: slot, Status: h.State, EventKind: e.Kind, AtTime: at, OrderID: in.WorkOrderID})
+		n, err = db.UpdateTrackedComponent(ctx, q.UpdateTrackedComponentParams{ComponentKind: kind, OrgID: org, ComponentID: h.ID, Expected: *in.Revision, AssetID: h.AssetID, Slot: slot, Status: h.State, EventKind: e.Kind, AtTime: at, OrderID: in.WorkOrderID})
 		if err == nil && n != 1 {
 			return nil, app.ErrConflict
 		}
@@ -158,17 +196,21 @@ func (s *Store) recordTyre(ctx context.Context, tx pgx.Tx, org string, in app.Sa
 	if err != nil {
 		return nil, mapPGErr(err)
 	}
-	return map[string]any{"tyre": e, "serial_number": serial, "component_id": h.ID, "work_order_id": in.WorkOrderID, "revision": h.Revision, "state": h.State}, nil
+	return map[string]any{key: e, "component_kind": kind, "serial_number": serial, "component_id": h.ID, "work_order_id": in.WorkOrderID, "revision": h.Revision, "state": h.State}, nil
 }
 
 // The caller holds LockTyreWrites through the legacy or tracked change.
 // Reinstallation must use the stored position, independent of request hints.
-func allowLegacyTyreInstall(ctx context.Context, db *q.Queries, org, asset, slot string) error {
-	enabled, err := db.TyreEnabled(ctx, org)
+func allowLegacyInstall(ctx context.Context, db *q.Queries, org, asset, slot, kind string) error {
+	control := "components"
+	if kind == "TYRE" {
+		control = "tyres"
+	}
+	choice, err := workshopControl(ctx, db, org, control)
 	if err != nil {
 		return err
 	}
-	if enabled {
+	if choice != "" {
 		return app.ErrConflict
 	}
 	if slot == "" || !validUUID(asset) {
@@ -206,37 +248,32 @@ func legacyComponent(ctx context.Context, tx pgx.Tx, org string, in *app.SaveWor
 		if in.ComponentID != "" {
 			return app.ErrNotFound
 		}
-		if in.ComponentKind == "TYRE" {
-			in.SerialNumber = serial
-			if in.Position != "" && validUUID(in.AssetID) {
-				in.Position = app.TyreLabel(in.Position, 64)
-				if in.Position == "" {
-					return app.ErrInvalid
-				}
+		in.SerialNumber = serial
+		if in.Position != "" && validUUID(in.AssetID) {
+			in.Position = app.TyreLabel(in.Position, 64)
+			if in.Position == "" {
+				return app.ErrInvalid
 			}
-			return allowLegacyTyreInstall(ctx, db, org, in.AssetID, in.Position)
 		}
-		return nil
+		return allowLegacyInstall(ctx, db, org, in.AssetID, in.Position, in.ComponentKind)
 	}
 	if in.ComponentID == "" {
 		return app.ErrConflict
 	}
-	if rows[0].Kind == "TYRE" {
-		events, err := db.TyreEvents(ctx, q.TyreEventsParams{OrgID: org, ComponentID: in.ComponentID})
-		if err != nil {
-			return err
-		}
-		stored := rows[0]
-		if len(events) > 0 || stored.State == "SCRAPPED" {
+	events, err := db.TyreEvents(ctx, q.TyreEventsParams{OrgID: org, ComponentID: in.ComponentID})
+	if err != nil {
+		return err
+	}
+	stored := rows[0]
+	if len(events) > 0 || stored.State == "SCRAPPED" {
+		return app.ErrConflict
+	}
+	if in.ComponentState == "INSTALLED" {
+		slot := app.TyreLabel(stored.Position, 64)
+		if stored.State != "REMOVED" || stored.Position != "" && slot == "" {
 			return app.ErrConflict
 		}
-		if in.ComponentState == "INSTALLED" {
-			slot := app.TyreLabel(stored.Position, 64)
-			if stored.State != "REMOVED" || stored.Position != "" && slot == "" {
-				return app.ErrConflict
-			}
-			return allowLegacyTyreInstall(ctx, db, org, stored.AssetID, slot)
-		}
+		return allowLegacyInstall(ctx, db, org, stored.AssetID, slot, stored.Kind)
 	}
 	return nil
 }

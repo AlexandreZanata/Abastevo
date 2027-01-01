@@ -269,7 +269,45 @@ Modular evolution (lighter level):
 
 **UC-MAINT-10 — Record a component or a stock part on a work order (evolution).** Actor: member with `maint.workorder.manage`, with the capability on. Main flow: on a work-order line choose the component and the position, or the stock item and quantity → on completion the component's installation is opened or closed with the asset's reading, or the part leaves stock at its average cost. Alternatives: the component is installed elsewhere → `CONFLICT`; stock quantity insufficient → `VALIDATION_FAILED`, the line can be entered as a purchased part instead. Result: component history and stock follow from work orders, with no separate entry.
 
-**Parts in the workshop panel.** A work-order manager can opt the company into stock tracking with `ENABLE_PARTS`. An exact `part_code` on the work-order list reads that company's balance instead of orders. An empty code checks whether tracking is enabled. An incoming `PART_MOVEMENT` requires a positive quantity in thousandths of the same unit and an explicit total in centavos, including zero for a free receipt. Existing receipt clients can still record incoming stock before activation. Receipts create no expense. A negative receipt cannot issue stock.
+**Company controls.** Under work orders, `ENABLE_TYRES`, `ENABLE_COMPONENTS` and
+`ENABLE_PARTS` apply separately. Plan managers use `ENABLE_INSURANCE`.
+Each control starts off, has a matching `DISABLE_` action and retains history
+through deactivation. Older clients may continue their previous entries
+before an explicit decision. An opt-out prevents new installations, stock
+movements and insurance entries. It never cancels an earlier command
+receipt. Ordinary invoice lines remain available.
+
+**Component lines.** Use `component_serial` to look up a battery, part or
+other serialized item and `tyre_serial` for a tyre. A `COMPONENT_EVENT` on
+an executing work order records the asset, component, revision, position
+and analytical cost. Serial and installed-position checks span all kinds.
+The order shows these events separately from its invoiced lines. A missing
+reading in any installation interval suppresses the total for that meter.
+Distance in metres and elapsed use in seconds are independent. No complete
+unit yields `INSUFFICIENT_DATA`. Only a tyre can be retreaded.
+
+**Asset documents.** Plan managers create or revise a document kind with
+`CONFIGURE_DOCUMENT_KIND`, choosing a warning window from 1 to 180 days.
+Inspection and licensing are examples only. An opt-in block applies from
+the day after expiry in the asset unit's zone, never before registration
+or the decision. Fleet availability and reservations use the current
+restriction. Renewal ends it. Skipping a mistaken renewal can expose the
+earlier expiry again. `RETIRE_DOCUMENT_KIND` removes the restriction
+without deleting registrations. A record with no configured kind retains
+its existing warning period and cannot block an asset.
+
+**Policies and incidents.** Once enabled, a policy must cover at least
+one company asset. Record a renewal as another period to preserve earlier
+coverage. The panel evaluates the expiry with a 30-day warning. Claim
+details require company-wide incident authority in addition to plan
+management. The incident's local day and asset must fall within coverage.
+Open one claim per incident with its number and opening day. Closing it
+as settled or denied requires the same number and opening day plus a
+closing day. A second decision conflicts. No incident narrative or third
+party is copied. SCR-MAINT-08 and BR-MAINT-042 govern amounts, including
+deductibles. The policy form and the claim command accept none.
+
+**Parts in the workshop panel.** A work-order manager can opt the company into stock tracking with `ENABLE_PARTS`. An exact `part_code` on the work-order list reads that company's balance instead of orders. An empty code checks whether tracking is enabled. An incoming `PART_MOVEMENT` requires a positive quantity in thousandths of the same unit and an explicit total in centavos, including zero for a free receipt. Existing receipt clients can still record incoming stock before the company makes its first choice. Receipts create no expense. A negative receipt cannot issue stock.
 
 For an issue, add a `PART` line to `COMPLETE` with `part_code`, `part_unit`, `quantity_milli` and the confirmed `line_total_cents`, omitting the unit price. Combine the quantity for each code in one line. The server locks the balances and computes the proportional cost, rounded half up to centavos. If the confirmed cost has changed, the entire completion fails with `CONFLICT`. Reload the balance before confirming again. Restarting a completed job keeps previously issued lines and their costs. Enter only newly consumed stock on the next completion.
 

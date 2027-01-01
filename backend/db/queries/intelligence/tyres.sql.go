@@ -11,29 +11,31 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const InstallTyre = `-- name: InstallTyre :exec
+const InstallTrackedComponent = `-- name: InstallTrackedComponent :exec
 INSERT INTO org_fleet_components(org_id,id,operation_id,asset_id,kind,serial_number,position,state,installed_at,work_order_id)
 VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,$4::text::uuid,
- 'TYRE',$5::text,$6::text,'INSTALLED',$7::timestamptz,$8::text::uuid)
+ $5::text,$6::text,$7::text,'INSTALLED',$8::timestamptz,$9::text::uuid)
 `
 
-type InstallTyreParams struct {
-	OrgID       string             `json:"org_id"`
-	ComponentID string             `json:"component_id"`
-	Op          string             `json:"op"`
-	AssetID     string             `json:"asset_id"`
-	Serial      string             `json:"serial"`
-	Slot        string             `json:"slot"`
-	AtTime      pgtype.Timestamptz `json:"at_time"`
-	OrderID     string             `json:"order_id"`
+type InstallTrackedComponentParams struct {
+	OrgID         string             `json:"org_id"`
+	ComponentID   string             `json:"component_id"`
+	Op            string             `json:"op"`
+	AssetID       string             `json:"asset_id"`
+	ComponentKind string             `json:"component_kind"`
+	Serial        string             `json:"serial"`
+	Slot          string             `json:"slot"`
+	AtTime        pgtype.Timestamptz `json:"at_time"`
+	OrderID       string             `json:"order_id"`
 }
 
-func (q *Queries) InstallTyre(ctx context.Context, arg InstallTyreParams) error {
-	_, err := q.db.Exec(ctx, InstallTyre,
+func (q *Queries) InstallTrackedComponent(ctx context.Context, arg InstallTrackedComponentParams) error {
+	_, err := q.db.Exec(ctx, InstallTrackedComponent,
 		arg.OrgID,
 		arg.ComponentID,
 		arg.Op,
 		arg.AssetID,
+		arg.ComponentKind,
 		arg.Serial,
 		arg.Slot,
 		arg.AtTime,
@@ -103,22 +105,10 @@ func (q *Queries) TyreComponent(ctx context.Context, arg TyreComponentParams) ([
 	return items, nil
 }
 
-const TyreEnabled = `-- name: TyreEnabled :one
-SELECT EXISTS (SELECT 1 FROM org_f6_commands WHERE org_id=$1::text::uuid
- AND entity_id=org_id AND scope_kind='maint.wo.save' AND result_json->>'tyres_enabled'='true') AS enabled
-`
-
-func (q *Queries) TyreEnabled(ctx context.Context, orgID string) (bool, error) {
-	row := q.db.QueryRow(ctx, TyreEnabled, orgID)
-	var enabled bool
-	err := row.Scan(&enabled)
-	return enabled, err
-}
-
 const TyreEvents = `-- name: TyreEvents :many
-SELECT (result_json->'tyre')::text AS entry FROM org_f6_commands
+SELECT COALESCE(result_json->'tyre',result_json->'component_event')::text AS entry FROM org_f6_commands
 WHERE org_id=$1::text::uuid AND entity_id=$2::text::uuid
- AND scope_kind='maint.wo.save' AND result_json ? 'tyre'
+ AND scope_kind='maint.wo.save' AND (result_json ? 'tyre' OR result_json ? 'component_event')
 ORDER BY (result_json->>'revision')::bigint
 `
 
@@ -180,7 +170,7 @@ func (q *Queries) TyrePilot(ctx context.Context, orgID string) (bool, error) {
 }
 
 const TyrePositionTaken = `-- name: TyrePositionTaken :one
-SELECT EXISTS (SELECT 1 FROM org_fleet_components WHERE org_id=$1::text::uuid AND kind='TYRE' AND state='INSTALLED'
+SELECT EXISTS (SELECT 1 FROM org_fleet_components WHERE org_id=$1::text::uuid AND state='INSTALLED'
  AND asset_id=$2::text::uuid AND upper(btrim(regexp_replace(position,'[[:space:]]+',' ','g')))=$3::text) AS taken
 `
 
@@ -200,10 +190,10 @@ func (q *Queries) TyrePositionTaken(ctx context.Context, arg TyrePositionTakenPa
 const UpdateLegacyComponent = `-- name: UpdateLegacyComponent :execrows
 UPDATE org_fleet_components
 SET state=$3,
- installed_at=CASE WHEN kind='TYRE' AND $3='INSTALLED' THEN clock_timestamp() ELSE installed_at END,
- installed_meter_value=CASE WHEN kind='TYRE' AND $3='INSTALLED' THEN $4::bigint ELSE installed_meter_value END,
- removed_at=CASE WHEN kind='TYRE' AND $3='INSTALLED' THEN NULL ELSE clock_timestamp() END,
- removed_meter_value=CASE WHEN kind='TYRE' AND $3='INSTALLED' THEN NULL ELSE $4::bigint END,
+ installed_at=CASE WHEN $3='INSTALLED' THEN clock_timestamp() ELSE installed_at END,
+ installed_meter_value=CASE WHEN $3='INSTALLED' THEN $4::bigint ELSE installed_meter_value END,
+ removed_at=CASE WHEN $3='INSTALLED' THEN NULL ELSE clock_timestamp() END,
+ removed_meter_value=CASE WHEN $3='INSTALLED' THEN NULL ELSE $4::bigint END,
  reason=$5,revision=revision+1,updated_at=clock_timestamp()
 WHERE org_id=$1::uuid AND id=$2::uuid AND ($6::bigint IS NULL OR revision=$6)
 `
@@ -217,7 +207,7 @@ type UpdateLegacyComponentParams struct {
 	Column6 int64       `json:"column_6"`
 }
 
-// A legacy tyre can only return to its own original position while tracking
+// A legacy component can only return to its own original position while tracking
 // is off. Clear the old removal instant when opening a new installation.
 func (q *Queries) UpdateLegacyComponent(ctx context.Context, arg UpdateLegacyComponentParams) (int64, error) {
 	result, err := q.db.Exec(ctx, UpdateLegacyComponent,
@@ -234,29 +224,30 @@ func (q *Queries) UpdateLegacyComponent(ctx context.Context, arg UpdateLegacyCom
 	return result.RowsAffected(), nil
 }
 
-const UpdateTyre = `-- name: UpdateTyre :execrows
+const UpdateTrackedComponent = `-- name: UpdateTrackedComponent :execrows
 UPDATE org_fleet_components SET asset_id=$1::text::uuid,
  position=$2::text,state=$3::text,revision=revision+1,
  installed_at=CASE WHEN $4::text IN ('TRANSFER','INSTALL') THEN $5::timestamptz ELSE installed_at END,
  removed_at=CASE WHEN $3::text='INSTALLED' THEN NULL WHEN $4::text='REMOVE' THEN $5::timestamptz ELSE removed_at END,
  work_order_id=$6::text::uuid,updated_at=$5::timestamptz
-WHERE org_id=$7::text::uuid AND id=$8::text::uuid AND revision=$9::bigint AND kind='TYRE'
+WHERE org_id=$7::text::uuid AND id=$8::text::uuid AND revision=$9::bigint AND kind=$10::text
 `
 
-type UpdateTyreParams struct {
-	AssetID     string             `json:"asset_id"`
-	Slot        string             `json:"slot"`
-	Status      string             `json:"status"`
-	EventKind   string             `json:"event_kind"`
-	AtTime      pgtype.Timestamptz `json:"at_time"`
-	OrderID     string             `json:"order_id"`
-	OrgID       string             `json:"org_id"`
-	ComponentID string             `json:"component_id"`
-	Expected    int64              `json:"expected"`
+type UpdateTrackedComponentParams struct {
+	AssetID       string             `json:"asset_id"`
+	Slot          string             `json:"slot"`
+	Status        string             `json:"status"`
+	EventKind     string             `json:"event_kind"`
+	AtTime        pgtype.Timestamptz `json:"at_time"`
+	OrderID       string             `json:"order_id"`
+	OrgID         string             `json:"org_id"`
+	ComponentID   string             `json:"component_id"`
+	Expected      int64              `json:"expected"`
+	ComponentKind string             `json:"component_kind"`
 }
 
-func (q *Queries) UpdateTyre(ctx context.Context, arg UpdateTyreParams) (int64, error) {
-	result, err := q.db.Exec(ctx, UpdateTyre,
+func (q *Queries) UpdateTrackedComponent(ctx context.Context, arg UpdateTrackedComponentParams) (int64, error) {
+	result, err := q.db.Exec(ctx, UpdateTrackedComponent,
 		arg.AssetID,
 		arg.Slot,
 		arg.Status,
@@ -266,6 +257,7 @@ func (q *Queries) UpdateTyre(ctx context.Context, arg UpdateTyreParams) (int64, 
 		arg.OrgID,
 		arg.ComponentID,
 		arg.Expected,
+		arg.ComponentKind,
 	)
 	if err != nil {
 		return 0, err

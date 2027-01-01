@@ -42,7 +42,7 @@ func TestPilotDeniesEquipmentIdentifiersAndTrackerReceipts(t *testing.T) {
 }
 
 func TestPilotProtectsDriverActionsAndOperationalMetadata(t *testing.T) {
-	for _, body := range []string{`{"truck":{}}`, `{"tyre":{}}`, `{"comparison":{}}`, `{"qualification":{"category":"D"}}`, `{"courses":["TEST"]}`, `{"binding_token":"abc"}`, `{"alert_id":"x"}`, `{"waypoints":[{"delivery":{"reference":"x"}}]}`, `{"waypoints":[{"restriction":{"source":"x"}}]}`} {
+	for _, body := range []string{`{"truck":{}}`, `{"tyre":{}}`, `{"component_event":{}}`, `{"insurance_claim":{}}`, `{"comparison":{}}`, `{"qualification":{"category":"D"}}`, `{"courses":["TEST"]}`, `{"binding_token":"abc"}`, `{"alert_id":"x"}`, `{"waypoints":[{"delivery":{"reference":"x"}}]}`, `{"waypoints":[{"restriction":{"source":"x"}}]}`} {
 		if PilotBodyOK([]byte(body)) {
 			t.Fatal("pilot accepted sensitive operational data")
 		}

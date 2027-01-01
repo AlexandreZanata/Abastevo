@@ -336,6 +336,8 @@ type HoldAnswer struct {
 	Holds   []fleet.HoldFact
 	// Overdue are the overdue services of the plans that block their asset.
 	Overdue []fleet.OverdueServiceFact
+	// Documents are derived from the company's explicit expiry policy.
+	Documents []fleet.BlockFact
 }
 
 // MaintenanceHoldPort answers open maintenance holds of the asset at an

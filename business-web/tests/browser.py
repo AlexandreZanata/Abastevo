@@ -2269,6 +2269,23 @@ def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver
     available = base + "/fleet/assets/" + asset + "/availability/read"
     assert context.request.post(available, headers=headers, data={}).json()["availability"] == "IN_MAINTENANCE"
     open_section(page, "maintenance")
+    # Serialized parts have their own analytical lines and never add a
+    # second charge to the workshop invoice.
+    field("components").locator("summary").click()
+    field("component-serial").fill("BAT-SYN")
+    field("search-component").click()
+    field("enable-components").click()
+    field("component-kind").select_option("BATTERY")
+    field("component-order").select_option(work_order)
+    field("component-position").fill("Caixa A")
+    field("component-cost").fill("19,99")
+    field("save-component").click()
+    expect(field("components")).to_contain_text("Leituras insuficientes")
+    expect(field("components")).to_contain_text("CAIXA A")
+    field("disable-components").click()
+    field("enable-components").click()
+    expect(field("components")).to_contain_text("CAIXA A")
+    field("components").locator("summary").click()
     # A free part still leaves stock, without changing the approved invoice.
     field("parts").locator("summary").click()
     field("part-code").fill("FILTER-SYN")
@@ -2292,6 +2309,8 @@ def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver
     assert result["result"]["recognized_expense_cents"] == 48000
     open_section(page, "maintenance")
     field("list").locator("button").click()
+    expect(field("detail")).to_contain_text("BAT-SYN")
+    expect(field("detail")).to_contain_text("19,99")
     expect(field("action")).to_have_count(0)
     with psycopg.connect(dsn) as db:
         db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))

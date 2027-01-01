@@ -16250,3 +16250,11 @@ AV-015726	add	business-web	renderer	mountOperationsPanel.missing	business-web/sr
 AV-015727	add	business-web	renderer	mountOperationsPanel.showMissing	business-web/src/operationspanel.ts
 AV-015728	add	business-web	renderer	mountEmployeeAccess.caption	business-web/src/panel.ts
 AV-015729	add	business-web	renderer	mountEmployeeAccess.scan	business-web/src/panel.ts
+AV-014074	move	business-web	renderer	mountMaintenance.trackedPanel	business-web/src/maintenancepanel.ts
+AV-014075	move	business-web	renderer	mountMaintenance.trackedPanel.refresh	business-web/src/maintenancepanel.ts
+AV-015730	add	android	compose	filterSummary	app/src/main/kotlin/com/anpfuel/app/ui/occurrence/OccurrenceExplorerScreen.kt
+AV-015731	add	android	compose	subjectName	app/src/main/kotlin/com/anpfuel/app/ui/occurrence/OccurrenceExplorerScreen.kt
+AV-015732	add	business-web	renderer	mountMaintenanceExpiries	business-web/src/maintenanceexpiries.ts
+AV-015733	add	business-web	renderer	mountMaintenanceExpiries.drawDocuments	business-web/src/maintenanceexpiries.ts
+AV-015734	add	business-web	renderer	mountMaintenanceExpiries.drawInsurance	business-web/src/maintenanceexpiries.ts
+AV-015735	add	business-web	renderer	mountMaintenance.trackedPanel.switchControl	business-web/src/maintenancepanel.ts

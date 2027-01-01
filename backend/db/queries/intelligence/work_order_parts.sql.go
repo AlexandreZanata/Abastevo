@@ -138,18 +138,6 @@ func (q *Queries) PartByCode(ctx context.Context, arg PartByCodeParams) (PartByC
 	return i, err
 }
 
-const PartsEnabled = `-- name: PartsEnabled :one
-SELECT EXISTS (SELECT 1 FROM org_f6_commands WHERE org_id=$1::text::uuid
- AND entity_id=org_id AND scope_kind='maint.wo.save' AND result_json->>'parts_enabled'='true') AS enabled
-`
-
-func (q *Queries) PartsEnabled(ctx context.Context, orgID string) (bool, error) {
-	row := q.db.QueryRow(ctx, PartsEnabled, orgID)
-	var enabled bool
-	err := row.Scan(&enabled)
-	return enabled, err
-}
-
 const ReceivePart = `-- name: ReceivePart :one
 INSERT INTO org_parts_stock_items(org_id,id,operation_id,code,name,unit,quantity_milli,value_centavos,work_order_id,last_movement_kind)
 VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,$4::text,

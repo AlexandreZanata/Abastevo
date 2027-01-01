@@ -17,7 +17,8 @@ func (s *Store) Part(ctx context.Context, scope kernel.OrgScope, actor app.Actor
 	org := scope.OrgID().String()
 	return withOrgReadTx(ctx, s, scope, actor, member, org, app.WorkOrderPolicy(false), false, func(tx pgx.Tx) (app.PartBalance, error) {
 		db := q.New(tx)
-		enabled, err := db.PartsEnabled(ctx, org)
+		choice, err := workshopControl(ctx, db, org, "parts")
+		enabled := choice == "true"
 		out := app.PartBalance{Enabled: enabled, Code: code}
 		if err != nil || !enabled || code == "" {
 			return out, err
@@ -78,7 +79,8 @@ func issueOrderParts(ctx context.Context, tx pgx.Tx, org, order string, lines []
 		return nil
 	}
 	db := q.New(tx)
-	enabled, err := db.PartsEnabled(ctx, org)
+	choice, err := workshopControl(ctx, db, org, "parts")
+	enabled := choice == "true"
 	if err != nil {
 		return err
 	}
