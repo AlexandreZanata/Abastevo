@@ -308,7 +308,7 @@ func TestExpenseFuelingProjectionStoresOneCostPerFueling(t *testing.T) {
 		t.Fatal("second cost stored", n)
 	}
 	// The month counts the fueling once: 97 350 including pending, 0 approved.
-	day := orgtime.FormatInstant(declared)[:8] + "01"
+	day := declared.In(time.FixedZone("synthetic", -4*3600)).Format("2006-01-") + "01"
 	month, _ := time.Parse("2006-01-02", day)
 	end := month.AddDate(0, 1, 0).Format("2006-01-02")
 	pending := x.recordedTotals(t, []string{cost}, expense.BasisIncludesPending, day, end)
