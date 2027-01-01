@@ -148,9 +148,9 @@ their own validators land.
   or by deleting the account;
   `expired` follows the evidence/policy window; a newer accepted correction
   supersedes an older open one for the same station+field; `frozen` is a review
-  hold for flip-flopping. Every transition is audited. A decision after a
-  cancellation, a duplicate reviewer decision or a foreign-owner action fails
-  closed.
+  hold for flip-flopping. Every transition is audited; the row of a
+  cancellation names nobody. A decision after a cancellation, a duplicate
+  reviewer decision or a foreign-owner action fails closed.
 - **COR-07 — Privacy, retention and erasure.** Owner reads are private and
   never list who suggested what to the public. Evidence follows the existing
   24-hour private-media rules and EXIF stripping; expired evidence cannot be

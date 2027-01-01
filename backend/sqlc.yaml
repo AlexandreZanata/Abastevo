@@ -304,6 +304,7 @@ sql:
       - db/migrations/000035_suggestion_decisions.sql
       - db/migrations/000140_admin_sessions_audit.sql
       - db/migrations/000144_station_corrections.sql
+      - db/migrations/000747_station_correction_cancel_audit.sql
       - db/migrations/000053_prepared_run_membership.sql
       - db/migrations/000102_directory_source_identity_history_index.sql
       - db/migrations/000146_station_source_facts.sql
