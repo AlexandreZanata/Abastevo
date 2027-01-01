@@ -62,6 +62,8 @@ func AuditDefinitions() []audit.Definition {
 		{"find.run.completed", "findingrun"},
 		{findingRunAudit, "findingrun"},
 		{findingEscalationAudit, "organization"},
+		{serviceOverdueAudit, "organization"},
+		{missingReadingAudit, "organization"},
 		{scheduleSavedAudit, scheduleTarget},
 		{reportPausedAudit, scheduleTarget},
 		{reportSkippedAudit, scheduleTarget},

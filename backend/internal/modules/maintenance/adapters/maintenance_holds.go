@@ -9,6 +9,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -61,6 +62,29 @@ func (MaintenanceHolds) MaintenanceHoldsDBTX(ctx context.Context, db syncapp.DBT
 		out.Holds = append(out.Holds, fact)
 	}
 	if err := rows.Err(); err != nil {
+		return fleetapp.HoldAnswer{}, fleetapp.ErrUnavailable
+	}
+	rows.Close()
+	// BR-MAINT-013: an overdue service stops the asset only by the choice of the
+	// organization. The state is the one that the evaluation stored.
+	late, err := db.Query(ctx, `
+		SELECT o.id::text, o.overdue_at
+		FROM org_maintenance_plans p
+		JOIN org_maintenance_occurrences o ON o.org_id = p.org_id AND o.plan_id = p.id
+		WHERE p.org_id = $1::uuid AND p.asset_id = $2::uuid AND p.state = 'ACTIVE' AND p.blocking
+		  AND o.state = 'OVERDUE' AND o.overdue_at <= $3::timestamptz
+		ORDER BY o.overdue_at, o.id LIMIT 20`,
+		scope.OrgID().String(), asset, at.UTC(),
+	)
+	if err != nil {
+		return fleetapp.HoldAnswer{}, fleetapp.ErrUnavailable
+	}
+	out.Overdue, err = pgx.CollectRows(late, func(row pgx.CollectableRow) (fleet.OverdueServiceFact, error) {
+		var fact fleet.OverdueServiceFact
+		err := row.Scan(&fact.ID, &fact.From)
+		return fact, err
+	})
+	if err != nil {
 		return fleetapp.HoldAnswer{}, fleetapp.ErrUnavailable
 	}
 	return out, nil

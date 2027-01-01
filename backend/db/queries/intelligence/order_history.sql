@@ -11,7 +11,9 @@ SELECT COALESCE((SELECT (c.result_json->'comparison')::text FROM org_f6_commands
  w.parts_cents,w.service_cents,w.discount_cents,w.paid_cents,w.arithmetic_mismatch,
  COALESCE(w.expense_id::text,'')::text AS expense_id,w.hold_open,w.after_the_fact,
  w.revision,w.lines_json,w.reason,w.invoice_required,COALESCE(w.invoice_document_id::text,'')::text AS invoice_document_id,
- COALESCE(w.supplier_id::text,'')::text AS supplier_id,w.created_at
+ COALESCE(w.supplier_id::text,'')::text AS supplier_id,w.created_at,
+ (w.origin_kind='PREVENTIVE_OCCURRENCE' AND w.state NOT IN ('CLOSED','REJECTED','CANCELLED') AND EXISTS (SELECT 1 FROM org_maintenance_occurrences c
+  WHERE (c.org_id,c.id)=(w.org_id,w.origin_id) AND c.recalculated_at>w.created_at))::boolean AS occurrence_recalculated
 FROM org_work_orders w JOIN organizations o USING (org_id)
 WHERE w.org_id= sqlc.arg(org_id)::text::uuid
  AND (NOT sqlc.arg(mine_only)::boolean OR w.requester_membership_id= sqlc.arg(member_id)::text::uuid)

@@ -222,7 +222,12 @@ func companyMaintenanceContract() Contract {
 	return Contract{
 		Module: "company-maintenance", Label: "Empresas: manutenção, checklists e ocorrências",
 		Paths: []string{"/v1/orgs/{org_id}/maintenance", "/v1/orgs/{org_id}/checklists", "/v1/orgs/{org_id}/incidents"},
+		Jobs:  []string{"org-maintenance-evaluation"},
 		Checks: []Check{{
+			Name: "services-stopped", Rule: "BR-MAINT-007", Level: Degraded, Every: time.Hour,
+			Says:  "As manutenções preventivas pararam de ser recalculadas. As empresas deixam de ser avisadas de uma manutenção vencida.",
+			Count: unfinished("org-maintenance-evaluation", 3),
+		}, {
 			// Only a refused or cancelled order gives the vehicle back by itself: after a
 			// repair a person returns it; org_work_orders_asset_hold.
 			Name: "hold-after-close", Rule: "BR-MAINT-034", Level: Degraded, Every: time.Hour, EachCompany: true,

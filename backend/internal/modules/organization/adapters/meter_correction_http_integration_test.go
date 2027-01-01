@@ -5,6 +5,7 @@ package adapters_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -264,8 +265,9 @@ VALUES($1,$2,$3,$4,$5,$6,0,'America/Cuiaba',-14400,$7,'WEB_SESSION',$8,$9,repeat
 	next["occurrence_id"] = closed["next_occurrence_id"]
 	call("next projection", path, next, 200)
 	active := call("active plan", "/v1/orgs/"+org+"/maintenance/plans/list", map[string]any{"asset_id": asset}, 200)["plans"].([]any)[0].(map[string]any)
-	if active["remaining_m"] != float64(10000000) {
-		t.Fatal("forecast retained the previous odometer baseline")
+	// The next service counts from this one, and no reading came after it yet.
+	if active["due_odometer_m"] != float64(194190000) || active["remaining_m"] != nil || fmt.Sprint(active["insufficient_triggers"]) != "[DISTANCE]" {
+		t.Fatal("forecast retained the previous odometer baseline", active)
 	}
 	t.Logf("actual meter correction HTTP request assertions: %d", requests)
 }

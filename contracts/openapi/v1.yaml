@@ -31984,7 +31984,8 @@ paths:
         identifier and period (no person, purpose or note). missing_sources names the sources that could not be
         consulted; until maintenance holds exist, MAINTENANCE_HOLD, so the answer never claims their absence (trips
         are the ACTIVE_USE source since EMP-TRIP-002). BLOCKED also comes from a BLOCKING checklist run (kind
-        CHECKLIST_RUN, from its declared completion until its release; EMP-CHECK-002). Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server
+        CHECKLIST_RUN, from its declared completion until its release; EMP-CHECK-002) and, while it lasts, from an overdue service of a
+        maintenance plan that the organization marked as blocking (kind MAINTENANCE_OVERDUE; BR-MAINT-013). Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server
         rechecks current fleet.asset.read and same-organization membership; a SELF grant covers an asset assigned to
         the member at the server instant (EMP-FLEET-006). Responses are private no-store.
       security:
@@ -40822,7 +40823,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseMaintenancePlansList
       summary: List preventive maintenance plans and compliance expiry items
-      description: Lists preventive maintenance plans, open occurrences, and expiry items under maint.plan.manage. The state of an expiry item is the one of the current day in the unit of the vehicle or employee (UPCOMING, DUE or OVERDUE), DONE when an item of the same subject and kind expires later, or SKIPPED.
+      description: Lists preventive maintenance plans, open occurrences, and expiry items under maint.plan.manage. The state of an expiry item is the one of the current day in the unit of the vehicle or employee (UPCOMING, DUE or OVERDUE), DONE when an item of the same subject and kind expires later, or SKIPPED. The state of an open occurrence is computed on the current day in the unit of the vehicle from the valid readings of its meters, never from a value of a request. `insufficient_triggers` names the usage triggers (DISTANCE, HOURS) without a valid reading after the last service, which decide nothing, and `missing_reading` is true after 30 days without a reading. `projected_due_day` is an estimate from the last reading.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -40874,7 +40875,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseMaintenancePlansSave
       summary: Save preventive plan, compliance item, or insurance policy
-      description: Saves preventive plans, occurrence transitions, document/licence compliance expiries, and fleet insurance under fresh maint.plan.manage. Every asset, employee, document, policy and incident report that the command names is a record of the organization; an unknown one is not found and nothing is stored.
+      description: Saves preventive plans, occurrence transitions, document/licence compliance expiries, and fleet insurance under fresh maint.plan.manage. The current meter values and the evaluation day of a request only have to be valid, because the state comes from the meter history of the vehicle and its local day. In COMPLETE_OCCURRENCE and SKIP_OCCURRENCE they are the values and the day of the service. Every asset, employee, document, policy and incident report that the command names is a record of the organization; an unknown one is not found and nothing is stored.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -55998,6 +55999,7 @@ components:
           - MAINTENANCE_HOLD
           - BLOCK
           - CHECKLIST_RUN
+          - MAINTENANCE_OVERDUE
           - RESERVATION
         lifecycle_state:
           type: string
@@ -79637,6 +79639,9 @@ components:
         after_the_fact: {type: boolean}
         revision: {type: integer, minimum: 1}
         lines: {type: array, items: {type: object}}
+        occurrence_recalculated:
+          type: boolean
+          description: True while the order is open and the preventive occurrence from which it came went back to an earlier state after the order was created (BR-MAINT-008). The order is kept.
     EnterpriseF6WorkOrderSaveRequest:
       type: object
       additionalProperties: false

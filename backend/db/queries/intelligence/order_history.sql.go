@@ -174,7 +174,9 @@ SELECT COALESCE((SELECT (c.result_json->'comparison')::text FROM org_f6_commands
  w.parts_cents,w.service_cents,w.discount_cents,w.paid_cents,w.arithmetic_mismatch,
  COALESCE(w.expense_id::text,'')::text AS expense_id,w.hold_open,w.after_the_fact,
  w.revision,w.lines_json,w.reason,w.invoice_required,COALESCE(w.invoice_document_id::text,'')::text AS invoice_document_id,
- COALESCE(w.supplier_id::text,'')::text AS supplier_id,w.created_at
+ COALESCE(w.supplier_id::text,'')::text AS supplier_id,w.created_at,
+ (w.origin_kind='PREVENTIVE_OCCURRENCE' AND w.state NOT IN ('CLOSED','REJECTED','CANCELLED') AND EXISTS (SELECT 1 FROM org_maintenance_occurrences c
+  WHERE (c.org_id,c.id)=(w.org_id,w.origin_id) AND c.recalculated_at>w.created_at))::boolean AS occurrence_recalculated
 FROM org_work_orders w JOIN organizations o USING (org_id)
 WHERE w.org_id= $2::text::uuid
  AND (NOT $1::boolean OR w.requester_membership_id= $3::text::uuid)
@@ -206,36 +208,37 @@ type WorkOrderHistoryParams struct {
 }
 
 type WorkOrderHistoryRow struct {
-	Comparison         string             `json:"comparison"`
-	ID                 string             `json:"id"`
-	Number             pgtype.Int8        `json:"number"`
-	AssetID            string             `json:"asset_id"`
-	Kind               string             `json:"kind"`
-	OriginKind         string             `json:"origin_kind"`
-	OriginID           string             `json:"origin_id"`
-	Description        string             `json:"description"`
-	State              string             `json:"state"`
-	RequesterID        string             `json:"requester_id"`
-	ReviewerID         string             `json:"reviewer_id"`
-	SelectedQuoteCents pgtype.Int8        `json:"selected_quote_cents"`
-	QuoteValidUntil    pgtype.Date        `json:"quote_valid_until"`
-	ApprovedCents      pgtype.Int8        `json:"approved_cents"`
-	TolerancePercent   int32              `json:"tolerance_percent"`
-	PartsCents         int64              `json:"parts_cents"`
-	ServiceCents       int64              `json:"service_cents"`
-	DiscountCents      int64              `json:"discount_cents"`
-	PaidCents          pgtype.Int8        `json:"paid_cents"`
-	ArithmeticMismatch bool               `json:"arithmetic_mismatch"`
-	ExpenseID          string             `json:"expense_id"`
-	HoldOpen           bool               `json:"hold_open"`
-	AfterTheFact       bool               `json:"after_the_fact"`
-	Revision           int64              `json:"revision"`
-	LinesJson          []byte             `json:"lines_json"`
-	Reason             string             `json:"reason"`
-	InvoiceRequired    bool               `json:"invoice_required"`
-	InvoiceDocumentID  string             `json:"invoice_document_id"`
-	SupplierID         string             `json:"supplier_id"`
-	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	Comparison             string             `json:"comparison"`
+	ID                     string             `json:"id"`
+	Number                 pgtype.Int8        `json:"number"`
+	AssetID                string             `json:"asset_id"`
+	Kind                   string             `json:"kind"`
+	OriginKind             string             `json:"origin_kind"`
+	OriginID               string             `json:"origin_id"`
+	Description            string             `json:"description"`
+	State                  string             `json:"state"`
+	RequesterID            string             `json:"requester_id"`
+	ReviewerID             string             `json:"reviewer_id"`
+	SelectedQuoteCents     pgtype.Int8        `json:"selected_quote_cents"`
+	QuoteValidUntil        pgtype.Date        `json:"quote_valid_until"`
+	ApprovedCents          pgtype.Int8        `json:"approved_cents"`
+	TolerancePercent       int32              `json:"tolerance_percent"`
+	PartsCents             int64              `json:"parts_cents"`
+	ServiceCents           int64              `json:"service_cents"`
+	DiscountCents          int64              `json:"discount_cents"`
+	PaidCents              pgtype.Int8        `json:"paid_cents"`
+	ArithmeticMismatch     bool               `json:"arithmetic_mismatch"`
+	ExpenseID              string             `json:"expense_id"`
+	HoldOpen               bool               `json:"hold_open"`
+	AfterTheFact           bool               `json:"after_the_fact"`
+	Revision               int64              `json:"revision"`
+	LinesJson              []byte             `json:"lines_json"`
+	Reason                 string             `json:"reason"`
+	InvoiceRequired        bool               `json:"invoice_required"`
+	InvoiceDocumentID      string             `json:"invoice_document_id"`
+	SupplierID             string             `json:"supplier_id"`
+	CreatedAt              pgtype.Timestamptz `json:"created_at"`
+	OccurrenceRecalculated bool               `json:"occurrence_recalculated"`
 }
 
 // A later single-supplier quote supersedes the active comparison too.
@@ -293,6 +296,7 @@ func (q *Queries) WorkOrderHistory(ctx context.Context, arg WorkOrderHistoryPara
 			&i.InvoiceDocumentID,
 			&i.SupplierID,
 			&i.CreatedAt,
+			&i.OccurrenceRecalculated,
 		); err != nil {
 			return nil, err
 		}

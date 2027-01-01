@@ -109,7 +109,11 @@ type PlanView struct {
 	ProjectedDueDay    string `json:"projected_due_day,omitempty"`
 	DecidingTrigger    string `json:"deciding_trigger,omitempty"`
 	ReadingRevision    int64  `json:"reading_revision,omitempty"`
-	Revision           int64  `json:"revision"`
+	// InsufficientTriggers are the usage triggers (DISTANCE, HOURS) whose use
+	// since the last service is not known, so the others decide (BR-MAINT-009).
+	InsufficientTriggers []string `json:"insufficient_triggers,omitempty"`
+	MissingReading       bool     `json:"missing_reading,omitempty"`
+	Revision             int64    `json:"revision"`
 }
 
 type ComplianceView struct {
@@ -239,6 +243,9 @@ type WorkOrderView struct {
 	AfterTheFact       bool                 `json:"after_the_fact"`
 	Revision           int64                `json:"revision"`
 	Lines              []WorkOrderLineInput `json:"lines,omitempty"`
+	// OccurrenceRecalculated says that the service from which this order came
+	// went back to an earlier state after it (BR-MAINT-008).
+	OccurrenceRecalculated bool `json:"occurrence_recalculated,omitempty"`
 }
 
 type SaveWorkOrderInput struct {

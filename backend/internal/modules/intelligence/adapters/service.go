@@ -6,6 +6,7 @@ import (
 	"time"
 
 	qintel "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/intelligence"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/plan"
 	"github.com/jackc/pgx/v5"
 )
@@ -24,6 +25,10 @@ type openService struct {
 func lockService(ctx context.Context, tx pgx.Tx, org, planID string) (openService, error) {
 	o := openService{plan: planID}
 	var state string
+	// The company before its services, the order of every other writer.
+	if _, err := qintel.New(tx).LockFindingCompany(ctx, org); err != nil {
+		return o, err
+	}
 	err := tx.QueryRow(ctx, qintel.LockServiceOccurrence, org, planID).
 		Scan(&o.asset, &o.spec.DistanceIntervalM, &o.spec.DistanceLeadM, &o.spec.HourIntervalS, &o.spec.HourLeadS,
 			&o.spec.TimeIntervalDays, &o.spec.TimeIntervalMonths, &o.spec.TimeLeadDays, &o.spec.BaselineDay, &o.spec.BaselineOdometerM, &o.spec.BaselineHourS, &o.spec.Rebase,
@@ -43,7 +48,8 @@ type serviceEnd struct {
 // that moment (BR-MAINT-010, BR-MAINT-011). Without a reading in the command
 // it is the last valid one of the asset, and the due value only when the asset
 // has none.
-func (s *Store) endService(ctx context.Context, tx pgx.Tx, org string, open openService, end serviceEnd) (map[string]any, error) {
+func (s *Store) endService(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, open openService, end serviceEnd) (map[string]any, error) {
+	org := scope.OrgID().String()
 	if end.odometerM == nil && open.dueM != nil || end.hourS == nil && open.dueS != nil {
 		readings, err := qintel.New(tx).LatestServiceReadings(ctx, qintel.LatestServiceReadingsParams{OrgID: org, AssetID: open.asset})
 		if err != nil {
@@ -97,13 +103,17 @@ func (s *Store) endService(ctx context.Context, tx pgx.Tx, org string, open open
 		org, next, open.plan, open.asset, open.sequence+1, dueM, dueS, dueDay); err != nil {
 		return nil, mapPGErr(err)
 	}
+	if _, err := s.refreshService(ctx, tx, scope, open.plan, serviceCreated); err != nil {
+		return nil, err
+	}
 	return map[string]any{"closed_occurrence_id": open.id, "closed_state": string(end.state), "next_occurrence_id": next, "next_due_odometer_m": dueM, "next_due_hour_s": dueS}, nil
 }
 
 // endServiceOfOrder closes the service that a completed work order did, on the
 // day of the asset. A service that already ended stays as it is, so an order
 // that goes back for rework opens no other one.
-func (s *Store) endServiceOfOrder(ctx context.Context, tx pgx.Tx, org, asset, occurrence string) error {
+func (s *Store) endServiceOfOrder(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, asset, occurrence string) error {
+	org := scope.OrgID().String()
 	planID, err := qintel.New(tx).PlanOfAssetService(ctx, qintel.PlanOfAssetServiceParams{OrgID: org, AssetID: asset, OccurrenceID: occurrence})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -131,6 +141,6 @@ func (s *Store) endServiceOfOrder(ctx context.Context, tx pgx.Tx, org, asset, oc
 	if err != nil {
 		return err
 	}
-	_, err = s.endService(ctx, tx, org, open, serviceEnd{state: plan.StateDone, day: day})
+	_, err = s.endService(ctx, tx, scope, open, serviceEnd{state: plan.StateDone, day: day})
 	return err
 }

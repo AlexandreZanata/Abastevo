@@ -88,8 +88,11 @@ type PlanEvalInput struct {
 	OccurrenceDueDay *time.Time
 	CurrentOdoM      *int64
 	CurrentHourS     *int64
-	WindowStartDay   *time.Time
-	WindowStartOdoM  *int64
+	// ReadingDay is the day of the last reading, from which a projection counts
+	// (BR-MAINT-012); without it, EvalDay is that day.
+	ReadingDay      *time.Time
+	WindowStartDay  *time.Time
+	WindowStartOdoM *int64
 }
 
 type PlanEvalResult struct {
@@ -175,8 +178,11 @@ func Evaluate(in PlanEvalInput) (PlanEvalResult, error) {
 		}
 		advance(st, TriggerDistance)
 		if rem > 0 && in.WindowStartDay != nil && in.WindowStartOdoM != nil {
-			winDate := time.Date(in.WindowStartDay.Year(), in.WindowStartDay.Month(), in.WindowStartDay.Day(), 0, 0, 0, 0, time.UTC)
-			elapsedDays := int64(evalDate.Sub(winDate) / (24 * time.Hour))
+			winDate, readDate := time.Date(in.WindowStartDay.Year(), in.WindowStartDay.Month(), in.WindowStartDay.Day(), 0, 0, 0, 0, time.UTC), evalDate
+			if in.ReadingDay != nil {
+				readDate = time.Date(in.ReadingDay.Year(), in.ReadingDay.Month(), in.ReadingDay.Day(), 0, 0, 0, 0, time.UTC)
+			}
+			elapsedDays := int64(readDate.Sub(winDate) / (24 * time.Hour))
 			winUsage := *in.CurrentOdoM - *in.WindowStartOdoM
 			if elapsedDays >= ProjectionMinDays && elapsedDays <= ProjectionMaxDays && winUsage > 0 {
 				num := new(big.Int).Mul(big.NewInt(rem), big.NewInt(elapsedDays))
@@ -184,7 +190,7 @@ func Evaluate(in PlanEvalInput) (PlanEvalResult, error) {
 				ceilDays := new(big.Int).Add(num, new(big.Int).Sub(den, big.NewInt(1)))
 				ceilDays.Quo(ceilDays, den)
 				if ceilDays.IsInt64() {
-					proj := evalDate.AddDate(0, 0, int(ceilDays.Int64()))
+					proj := readDate.AddDate(0, 0, int(ceilDays.Int64()))
 					out.ProjectedDueDay = &proj
 				}
 			}

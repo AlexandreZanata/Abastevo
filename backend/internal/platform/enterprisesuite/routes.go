@@ -863,6 +863,7 @@ func Register(router chi.Router, o Options) error {
 // writes use a dedicated route-class admission, not a catalog permission.
 func registerNotices(router chi.Router, o Options, cookies companyweb.Handler, gateway orgapi.Gateway, roles *accesspg.Store, allowance identity.OperationQuota) (*notifypg.Store, error) {
 	definitions := append(slices.Clone(o.NoticeKinds), orgpg.ClosureNoticeKind(), orgpg.CompleteExportNoticeKind(), intelpg.FindingNoticeKind(), expensepg.ReimbursementNoticeKind(), expensepg.AdvanceNoticeKind(), accesspg.DelegationNoticeKind(), reviewpg.DecisionNoticeKind())
+	definitions = append(definitions, intelpg.ServiceNoticeKinds()...)
 	if o.ScheduledWork {
 		definitions = append(definitions, intelpg.FindingOverdueNoticeKind())
 		definitions = append(definitions, intelpg.ReportNoticeKinds()...)

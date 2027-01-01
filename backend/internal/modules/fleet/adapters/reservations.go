@@ -746,6 +746,7 @@ func (s *AssetStore) availabilityFacts(ctx context.Context, db syncapp.DBTX, sco
 		missing = append(missing, app.MaintenanceHoldSource)
 	}
 	facts.Uses, facts.Holds = append([]fleet.UseFact(nil), uses.Uses...), append([]fleet.HoldFact(nil), holds.Holds...)
+	facts.Overdue = append([]fleet.OverdueServiceFact(nil), holds.Overdue...)
 	// EMP-FLEET-011 (§6.2 row 2): an attached implement is in use through
 	// the trips of the powered asset it is attached to at the instant.
 	if fleet.Kind(stored.Kind) == fleet.Implement {

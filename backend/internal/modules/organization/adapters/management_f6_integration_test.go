@@ -246,11 +246,11 @@ func TestManagementF6EndToEndFlow(t *testing.T) {
 		"schema_version": 1, "operation_id": onboardingID(t), "action": "SAVE",
 		"asset_id": assetID, "name": "Troca Oleo 10k",
 		"distance_interval_m": 10000000, "distance_lead_m": 1000000,
-		"baseline_day": "2026-11-01", "baseline_odometer_m": 10000000, "eval_day": "2026-11-18",
-		"current_odometer_m": 19500000, "rebase_rule": "ACTUAL", "blocking": true,
+		"baseline_day": "2026-11-01", "baseline_odometer_m": 500000, "eval_day": "2026-11-18",
+		"current_odometer_m": 500000, "rebase_rule": "ACTUAL", "blocking": true,
 	}, 200, "", "", nil)["result"].(map[string]any)
 	if planRes["state"] != "DUE" {
-		t.Fatal("expected preventive plan occurrence DUE", planRes)
+		t.Fatal("the reading of the meter did not make the service DUE", planRes)
 	}
 
 	// Disable licence expiry control -> CONTROL_DISABLED

@@ -334,6 +334,8 @@ type HoldAnswer struct {
 	private
 	Sourced bool
 	Holds   []fleet.HoldFact
+	// Overdue are the overdue services of the plans that block their asset.
+	Overdue []fleet.OverdueServiceFact
 }
 
 // MaintenanceHoldPort answers open maintenance holds of the asset at an
