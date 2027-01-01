@@ -502,7 +502,7 @@ The panel shows "Diferença de R$ 60,00 em relação à referência", with the s
 
 ### 10.8 Finding types
 
-Thresholds are defaults with the range an organization may set (BR-FIND-010). Where the owning module already validates the same condition at entry ([fuelings](fuelings.md), [fleet](fleet.md), [documents](documents.md)), the finding uses that module's parameter value: there is one configuration, not two.
+Thresholds are defaults with the range an organization may set (BR-FIND-010). Where the owning module already validates the same condition at entry ([fuelings](fuelings.md), [fleet](fleet.md), [documents](documents.md)), the finding uses that module's parameter value: there is one configuration, not two. Not built: the fiscal access key of FT-001, which no table keeps, and the speed that a company chooses for FT-002; the plausible rate of the meter (BR-METER-010) marks readings at 150 km/h on the server and on the phone, and FT-002 asks about what it marked.
 
 | ID | Type and trigger | Inputs | Default threshold | Severity | Evidence shown | What it does not prove |
 |---|---|---|---|---|---|---|
