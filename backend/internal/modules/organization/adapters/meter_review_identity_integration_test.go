@@ -161,7 +161,7 @@ func TestMeterReviewFreshProofIsReevaluatedAfterProofLockWait(t *testing.T) {
 	}
 	resolved := make(chan error, 1)
 	go func() { resolved <- resolve(ctx) }()
-	meterReviewAwaitLock(t, ctx, fx, fx.f.RuntimeRole, holder, "%name: LockLegalProof%", resolved)
+	meterReviewAwaitLock(t, ctx, fx, fx.f.RuntimeLogin(), holder, "%name: LockLegalProof%", resolved)
 	if err := change.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +209,7 @@ func TestMeterReviewAuthorityChangeCannotInterleaveReviewLockWait(t *testing.T) 
 	}
 	resolved := make(chan error, 1)
 	go func() { resolved <- resolve(ctx) }()
-	decider := meterReviewAwaitLock(t, ctx, fx, fx.f.RuntimeRole, holder, "%name: LockMeterReview%", resolved)
+	decider := meterReviewAwaitLock(t, ctx, fx, fx.f.RuntimeLogin(), holder, "%name: LockMeterReview%", resolved)
 	var admin string
 	if err := fx.f.Admin.QueryRow(ctx, `SELECT current_user`).Scan(&admin); err != nil {
 		t.Fatal(err)

@@ -533,10 +533,7 @@ func TestTripStopsSchemaIsForcedRLSInsertOnlyAndGuarded(t *testing.T) {
 		t.Fatal("stops visible without an organization setting", visible, err)
 	}
 	exec := func(statement string, args ...any) error {
-		return database.WithOrgTx(t.Context(), x.f.Runtime, x.scope, func(tx pgx.Tx) error {
-			_, err := tx.Exec(t.Context(), statement, args...)
-			return err
-		})
+		return x.f.GuardExec(t, x.scope, statement, args...)
 	}
 	var pgErr *pgconn.PgError
 	for _, statement := range []string{
@@ -564,7 +561,7 @@ func TestTripStopsSchemaIsForcedRLSInsertOnlyAndGuarded(t *testing.T) {
 		"sequence-above-20": {[]any{org, mission, int64(2), 21, "Parada"}, "23514"},
 		"blank-text":        {[]any{org, mission, int64(2), 2, "  "}, "23514"},
 	} {
-		if err := exec(insert, c.args...); !errors.As(err, &pgErr) || pgErr.Code != c.code {
+		if err := unitSchemaExec(t, x.legalFixtureState, insert, c.args...); !errors.As(err, &pgErr) || pgErr.Code != c.code {
 			t.Fatal("a stop row outside its PLAN transaction was admitted", name, err)
 		}
 	}

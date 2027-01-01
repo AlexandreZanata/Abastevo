@@ -60,6 +60,6 @@ func TestSettingsSchemaOnboardingDefaultsImmutablePublicationAndRootZone(t *test
 	if _, e := fx.f.Admin.Exec(t.Context(), "GRANT UPDATE,DELETE ON org_settings_versions TO "+pgx.Identifier{fx.f.RuntimeRole}.Sanitize()); e != nil {
 		t.Fatal(e)
 	}
-	teamSQLCode(t, unitSchemaExec(t, fx, `UPDATE org_settings_versions SET reason='rewritten' WHERE org_id=$1`, org), "55000")
-	teamSQLCode(t, unitSchemaExec(t, fx, `DELETE FROM org_settings_versions WHERE org_id=$1`, org), "55000")
+	teamSQLCode(t, maintenanceExec(t, fx, `UPDATE org_settings_versions SET reason='rewritten' WHERE org_id=$1`, org), "55000")
+	teamSQLCode(t, maintenanceExec(t, fx, `DELETE FROM org_settings_versions WHERE org_id=$1`, org), "55000")
 }

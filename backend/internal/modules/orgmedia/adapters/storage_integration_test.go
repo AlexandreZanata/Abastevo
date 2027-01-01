@@ -305,7 +305,8 @@ func TestRealAuditFailureAndIdentityChangeReleaseNoContent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.db.Admin.Exec(ctx, "REVOKE INSERT ON org_audit_events FROM "+pgx.Identifier{f.db.RuntimeRole}.Sanitize()); err != nil {
+	role := f.db.RuntimePrivilegeRole(t, "org_audit_events", "INSERT")
+	if _, err := f.db.Admin.Exec(ctx, "REVOKE INSERT ON org_audit_events FROM "+role); err != nil {
 		t.Fatal(err)
 	}
 	if content, err := f.service.Open(ctx, f.scopeA, f.memberA, f.objectA.DocumentID, access.Token); !errors.Is(err, domain.ErrUnavailable) || len(content.Bytes) != 0 {
@@ -314,7 +315,7 @@ func TestRealAuditFailureAndIdentityChangeReleaseNoContent(t *testing.T) {
 	if grant, err := f.service.Issue(ctx, f.scopeA, f.memberA, f.objectA.DocumentID); !errors.Is(err, domain.ErrUnavailable) || grant.Token != "" {
 		t.Fatal("audit failure issued token", err)
 	}
-	if _, err := f.db.Admin.Exec(ctx, "GRANT INSERT ON org_audit_events TO "+pgx.Identifier{f.db.RuntimeRole}.Sanitize()); err != nil {
+	if _, err := f.db.Admin.Exec(ctx, "GRANT INSERT ON org_audit_events TO "+role); err != nil {
 		t.Fatal(err)
 	}
 	changed := f.objectA

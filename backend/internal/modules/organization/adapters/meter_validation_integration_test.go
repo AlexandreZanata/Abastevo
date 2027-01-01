@@ -370,7 +370,7 @@ func TestMeterValidationConcurrentPairOnOneMeterSerialisesInBothOrders(t *testin
 			deadline := time.Now().Add(30 * time.Second)
 			for {
 				var blocked bool
-				if err := fx.f.Admin.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND $2=ANY(pg_blocking_pids(pid)))`, fx.f.RuntimeRole, pid).Scan(&blocked); err != nil {
+				if err := fx.f.Admin.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND $2=ANY(pg_blocking_pids(pid)))`, fx.f.RuntimeLogin(), pid).Scan(&blocked); err != nil {
 					t.Fatal(err)
 				}
 				if blocked {
@@ -464,9 +464,9 @@ VALUES($1,$2,$3,$4,$5,COALESCE(string_to_array(NULLIF($6,''),'+'),'{}'),$7,$8,NU
 		t.Fatal(err)
 	}
 	for _, sql := range []string{`UPDATE org_meter_reading_states SET reason='x' WHERE org_id=$1`, `DELETE FROM org_meter_reading_states WHERE org_id=$1`} {
-		fleetSQLCode(t, fleetSQL(t, fx.legalFixtureState, sql, org), "55000")
+		fleetSQLCode(t, maintenanceExec(t, fx.legalFixtureState, sql, org), "55000")
 	}
-	fleetSQLCode(t, fleetSQL(t, fx.legalFixtureState, `TRUNCATE org_meter_reading_states`), "55000")
+	fleetSQLCode(t, maintenanceExec(t, fx.legalFixtureState, `TRUNCATE org_meter_reading_states`), "55000")
 	var n int
 	if err := fx.f.Runtime.QueryRow(t.Context(), `SELECT count(*) FROM org_meter_reading_states`).Scan(&n); err != nil || n != 0 {
 		t.Fatal("history read without organization escaped forced RLS", err)

@@ -512,6 +512,13 @@ func TestListExportsFailWithoutPartialOutput(t *testing.T) {
 	if _, err := w.f.Admin.Exec(t.Context(), "REVOKE SELECT(origin) ON org_meter_readings FROM "+role); err != nil {
 		t.Fatal(err)
 	}
+	// The composed server has table SELECT instead of a column grant.
+	// Revoking just one column cannot simulate a read failure for that login.
+	if w.f.RuntimeLogin() != w.f.RuntimeRole {
+		if _, err := w.f.Admin.Exec(t.Context(), "REVOKE SELECT ON org_meter_readings FROM "+pgx.Identifier{w.f.RuntimeLogin()}.Sanitize()); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := w.produce(t, lists.ReadingListKind, `{}`, readingsAsOf, domain.DefaultLimits()); err == nil || errors.Is(err, domain.ErrTooLarge) || errors.Is(err, app.ErrRightsLost) {
 		t.Fatal("read failure", err)
 	}
@@ -522,8 +529,9 @@ func TestListExportsFailWithoutPartialOutput(t *testing.T) {
 	}); err != nil || foreign != 0 {
 		t.Fatal("row-level security exposed the other organization", foreign, err)
 	}
-	// Work contact is not even readable by the export role.
-	err := database.WithOrgTx(t.Context(), w.f.Runtime, w.a, func(tx pgx.Tx) error {
+	// grantListReaders provisions the column-limited export login, distinct
+	// from the composed server that also serves the employee directory.
+	err := database.WithOrgTx(t.Context(), w.f.Maintenance, w.a, func(tx pgx.Tx) error {
 		var email string
 		return tx.QueryRow(t.Context(), `SELECT work_email FROM org_employee_profiles LIMIT 1`).Scan(&email)
 	})

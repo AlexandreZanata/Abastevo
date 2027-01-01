@@ -87,7 +87,7 @@ func TestTeamSchemaNamesLinksHistoryAndForeignIsolation(t *testing.T) {
 		t.Fatal("archived name reserved", e)
 	}
 	teamSQLCode(t, unitSchemaExec(t, fx, `UPDATE org_teams SET state='ACTIVE',revision=revision+1 WHERE org_id=$1 AND id=$2`, org, teamID), "P8001")
-	teamSQLCode(t, unitSchemaExec(t, fx, `DELETE FROM org_team_links WHERE org_id=$1`, org), "55000")
+	teamSQLCode(t, maintenanceExec(t, fx, `DELETE FROM org_team_links WHERE org_id=$1`, org), "55000")
 	var leaked int
 	if e := fx.f.Runtime.QueryRow(t.Context(), `SELECT count(*) FROM org_team_links`).Scan(&leaked); e != nil || leaked != 0 {
 		t.Fatal("unscoped team links", e)

@@ -494,7 +494,7 @@ func TestConsumerFailureCommitAndExpiredLeaseLeaveNoReceipt(t *testing.T) {
 					return errors.New("PRIVATE-PROVIDER-CONTENT")
 				}
 			case "receipt":
-				role := pgx.Identifier{f.db.RuntimeRole}.Sanitize()
+				role := f.db.RuntimePrivilegeRole(t, "org_event_receipts", "INSERT")
 				cleanup = "GRANT INSERT ON org_event_receipts TO " + role
 				if _, err := f.db.Admin.Exec(ctx, "REVOKE INSERT ON org_event_receipts FROM "+role); err != nil {
 					t.Fatal(err)

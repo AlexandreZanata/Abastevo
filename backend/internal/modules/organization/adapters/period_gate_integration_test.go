@@ -82,7 +82,7 @@ func periodAwaitWaiter(t *testing.T, ctx context.Context, fx legalFixtureState, 
 	defer ticker.Stop()
 	for {
 		var waiter int
-		err := fx.f.Admin.QueryRow(ctx, `SELECT pid FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND $2=ANY(pg_blocking_pids(pid)) LIMIT 1`, fx.f.RuntimeRole, holder).Scan(&waiter)
+		err := fx.f.Admin.QueryRow(ctx, `SELECT pid FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND $2=ANY(pg_blocking_pids(pid)) LIMIT 1`, fx.f.RuntimeLogin(), holder).Scan(&waiter)
 		if err == nil {
 			return waiter
 		}

@@ -241,7 +241,7 @@ func TestOrganizationDevicesCurrentProofAfterRootWait(t *testing.T) {
 		case <-ctx.Done():
 			t.Fatal("device source lock/expiry not observed")
 		case <-ticker.C:
-			if e := fx.f.Admin.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE usename=$1 AND wait_event_type='Lock' AND query LIKE '%FROM organizations WHERE org_id=%FOR UPDATE%'),clock_timestamp()>=$2`, fx.f.RuntimeRole, actor.ProofExpires).Scan(&waited, &expired); e != nil {
+			if e := fx.f.Admin.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE usename=$1 AND wait_event_type='Lock' AND query LIKE '%FROM organizations WHERE org_id=%FOR UPDATE%'),clock_timestamp()>=$2`, fx.f.RuntimeLogin(), actor.ProofExpires).Scan(&waited, &expired); e != nil {
 				t.Fatal(e)
 			}
 		}

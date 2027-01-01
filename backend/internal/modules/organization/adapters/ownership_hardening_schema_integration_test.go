@@ -51,8 +51,8 @@ func TestOwnershipHardeningSQLInitialSourceTimeHistoryAndReceipts(t *testing.T) 
 	teamSQLCode(t, unitSchemaExec(t, fx, `UPDATE org_ownership_transfers SET state='CANCELLED',operation_id=$3 WHERE org_id=$1 AND transfer_id=$2`, org, id, onboardingID(t)), "P8703")
 	teamSQLCode(t, unitSchemaExec(t, fx, `UPDATE org_ownership_transfers SET state='ACCEPTED' WHERE org_id=$1 AND transfer_id=$2`, org, id), "P8702")
 	teamSQLCode(t, unitSchemaExec(t, fx, `UPDATE org_ownership_transfers SET state='EXPIRED' WHERE org_id=$1 AND transfer_id=$2`, org, id), "P8702")
-	teamSQLCode(t, unitSchemaExec(t, fx, `DELETE FROM org_ownership_transfers WHERE org_id=$1 AND transfer_id=$2`, org, id), "55000")
-	teamSQLCode(t, unitSchemaExec(t, fx, `TRUNCATE org_ownership_transfers CASCADE`), "55000")
+	teamSQLCode(t, maintenanceExec(t, fx, `DELETE FROM org_ownership_transfers WHERE org_id=$1 AND transfer_id=$2`, org, id), "55000")
+	teamSQLCode(t, maintenanceExec(t, fx, `TRUNCATE org_ownership_transfers CASCADE`), "55000")
 	// A receipt is backed by the matching actual account/action/target/hash audit,
 	// not a membership ID or a caller-invented successful response.
 	if e := unitSchemaExec(t, fx, `INSERT INTO org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,reason_code,request_hash) VALUES($1,$2,$3,'org.ownership_transfer.proposed','ownership_transfer',$4,'proposed',repeat('a',64))`, org, op, fx.actor.AccountID, id); e != nil {
@@ -62,9 +62,9 @@ func TestOwnershipHardeningSQLInitialSourceTimeHistoryAndReceipts(t *testing.T) 
 	if e := unitSchemaExec(t, fx, `INSERT INTO org_ownership_commands(org_id,operation_id,actor_account_id,kind,request_hash,transfer_id,result) VALUES($1,$2,$3,'PROPOSE',repeat('a',64),$4,'{}')`, org, op, fx.actor.AccountID, id); e != nil {
 		t.Fatal(e)
 	}
-	teamSQLCode(t, unitSchemaExec(t, fx, `UPDATE org_ownership_commands SET result='{}' WHERE org_id=$1`, org), "55000")
-	teamSQLCode(t, unitSchemaExec(t, fx, `DELETE FROM org_ownership_commands WHERE org_id=$1`, org), "55000")
-	teamSQLCode(t, unitSchemaExec(t, fx, `UPDATE org_ownership_notices SET delivery_state='PENDING_NOTIFICATION_CORE' WHERE org_id=$1`, org), "55000")
+	teamSQLCode(t, maintenanceExec(t, fx, `UPDATE org_ownership_commands SET result='{}' WHERE org_id=$1`, org), "55000")
+	teamSQLCode(t, maintenanceExec(t, fx, `DELETE FROM org_ownership_commands WHERE org_id=$1`, org), "55000")
+	teamSQLCode(t, maintenanceExec(t, fx, `UPDATE org_ownership_notices SET delivery_state='PENDING_NOTIFICATION_CORE' WHERE org_id=$1`, org), "55000")
 	teamSQLCode(t, unitSchemaExec(t, fx, `INSERT INTO org_ownership_notices(org_id,transfer_id,kind) VALUES($1,$2,'ACCEPTED')`, org, id), "P8702")
 	var count int
 	if e := fx.f.Runtime.QueryRow(t.Context(), `SELECT count(*) FROM org_ownership_transfers`).Scan(&count); e != nil || count != 0 {

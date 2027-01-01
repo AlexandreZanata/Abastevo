@@ -154,7 +154,7 @@ func observeLock(t *testing.T, f *orgtest.Fixture) {
 			return
 		case <-tick.C:
 			var waiting bool
-			if err := f.Admin.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE usename=$1 AND wait_event_type='Lock')`, f.RuntimeRole).Scan(&waiting); err != nil {
+			if err := f.Admin.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE usename=$1 AND wait_event_type='Lock')`, f.RuntimeLogin()).Scan(&waiting); err != nil {
 				t.Fatal(err)
 			}
 			if waiting {

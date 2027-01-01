@@ -122,7 +122,7 @@ func TestAccountContextsCurrentOwnSourcePaginationAndScopeIsolation(t *testing.T
 	if _, e := unsafe.ListAccountContexts(t.Context(), actor, 1, ""); !errors.Is(e, app.ErrUnavailable) {
 		t.Fatal("privileged source accepted", e)
 	}
-	if _, e := fx.f.Admin.Exec(t.Context(), "REVOKE SELECT ON org_employee_identities FROM "+pgx.Identifier{fx.f.RuntimeRole}.Sanitize()); e != nil {
+	if _, e := fx.f.Admin.Exec(t.Context(), "REVOKE SELECT ON org_employee_identities FROM "+pgx.Identifier{fx.f.RuntimeLogin()}.Sanitize()); e != nil {
 		t.Fatal(e)
 	}
 	if _, e := source.ListAccountContexts(t.Context(), actor, 100, ""); !errors.Is(e, app.ErrUnavailable) {
@@ -201,7 +201,7 @@ func waitContextRootLock(t *testing.T, fx legalFixtureState) {
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		var blocked int
-		if e := fx.f.Admin.QueryRow(t.Context(), `SELECT count(*) FROM pg_stat_activity WHERE usename=$1 AND wait_event_type='Lock'`, fx.f.RuntimeRole).Scan(&blocked); e != nil {
+		if e := fx.f.Admin.QueryRow(t.Context(), `SELECT count(*) FROM pg_stat_activity WHERE usename=$1 AND wait_event_type='Lock'`, fx.f.RuntimeLogin()).Scan(&blocked); e != nil {
 			t.Fatal(e)
 		}
 		if blocked > 0 {

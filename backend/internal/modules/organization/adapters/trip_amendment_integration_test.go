@@ -592,7 +592,7 @@ VALUES($1,$2,$3,$4,'AMEND',$5,$6,$7,$8,$9,$10,$11,$12,repeat('a',64))`
 		t.Fatal(err)
 	}
 	for _, statement := range []string{`UPDATE org_trip_amendments SET end_to=0 WHERE org_id=$1`, `DELETE FROM org_trip_amendments WHERE org_id=$1`, `DELETE FROM org_trip_held_submissions WHERE org_id=$1`} {
-		code(statement, unitSchemaExec(t, x.legalFixtureState, statement, org), "55000", "")
+		code(statement, maintenanceExec(t, x.legalFixtureState, statement, org), "55000", "")
 	}
 	var visible int
 	if err := x.f.Runtime.QueryRow(t.Context(), `SELECT(SELECT count(*) FROM org_trip_amendments)+(SELECT count(*) FROM org_trip_held_submissions)`).Scan(&visible); err != nil || visible != 0 {

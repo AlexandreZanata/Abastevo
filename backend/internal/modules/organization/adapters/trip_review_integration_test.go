@@ -718,9 +718,9 @@ func TestTripReviewSchemaIsForcedRLSAppendOnlyAndGuarded(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, statement := range []string{`UPDATE org_trip_review_entries SET reason='x' WHERE org_id=$1`, `DELETE FROM org_trip_review_entries WHERE org_id=$1`} {
-		refused(statement, unitSchemaExec(t, x.legalFixtureState, statement, org), "55000")
+		refused(statement, maintenanceExec(t, x.legalFixtureState, statement, org), "55000")
 	}
-	refused("truncate", unitSchemaExec(t, x.legalFixtureState, `TRUNCATE org_trip_review_entries`), "55000")
+	refused("truncate", maintenanceExec(t, x.legalFixtureState, `TRUNCATE org_trip_review_entries`), "55000")
 	// Forced RLS: nothing is visible or insertable without the organization.
 	var visible int
 	if err := x.f.Runtime.QueryRow(t.Context(), `SELECT count(*) FROM org_trip_review_entries`).Scan(&visible); err != nil || visible != 0 {

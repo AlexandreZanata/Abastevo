@@ -768,10 +768,7 @@ func TestTripHandoverSchemaIsForcedRLSGuardedAndInsertOnly(t *testing.T) {
 		`DELETE FROM org_trip_handovers WHERE trip_id=$1`,
 		`TRUNCATE org_trip_handovers`,
 	} {
-		err := database.WithOrgTx(t.Context(), x.f.Runtime, x.scope, func(tx pgx.Tx) error {
-			_, err := tx.Exec(t.Context(), strings.ReplaceAll(statement, "$1", "'"+trip+"'"))
-			return err
-		})
+		err := x.f.GuardExec(t, x.scope, strings.ReplaceAll(statement, "$1", "'"+trip+"'"))
 		if err == nil || !strings.Contains(err.Error(), "insert-only") {
 			t.Fatal("handover history accepted a direct change", statement, err)
 		}

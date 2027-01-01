@@ -343,7 +343,7 @@ func TestFleetAllocationRefusesArchivedDraftAndBrokenPeriods(t *testing.T) {
 	// AC2: the only open unit period of an ACTIVE asset can be neither removed
 	// nor closed without a successor starting at the same instant.
 	allocationWant(t, "delete only period", allocationExec(t, fx, `DELETE FROM org_asset_unit_periods WHERE org_id=$1 AND asset_id=$2`, org, asset), "55000")
-	allocationWant(t, "truncate", allocationExec(t, fx, `TRUNCATE org_asset_unit_periods`), "55000")
+	allocationWant(t, "truncate", maintenanceExec(t, fx, `TRUNCATE org_asset_unit_periods`), "55000")
 	allocationWant(t, "close only period", allocationExec(t, fx, `UPDATE org_asset_unit_periods SET valid_to=$3 WHERE org_id=$1 AND asset_id=$2`, org, asset, now), "23514")
 	allocationWant(t, "gap after close", database.WithOrgTx(t.Context(), fx.f.Runtime, fx.scope, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(t.Context(), `UPDATE org_asset_unit_periods SET valid_to=$3 WHERE org_id=$1 AND asset_id=$2`, org, asset, now); err != nil {
@@ -368,7 +368,7 @@ func TestFleetAllocationRefusesArchivedDraftAndBrokenPeriods(t *testing.T) {
 		t.Fatal("valid cost-centre period", err)
 	}
 	allocationWant(t, "delete cost centre period", allocationExec(t, fx, `DELETE FROM org_asset_cost_centre_periods WHERE org_id=$1`, org), "55000")
-	allocationWant(t, "truncate cost centre", allocationExec(t, fx, `TRUNCATE org_asset_cost_centre_periods`), "55000")
+	allocationWant(t, "truncate cost centre", maintenanceExec(t, fx, `TRUNCATE org_asset_cost_centre_periods`), "55000")
 	allocationWant(t, "close cost centre empty", allocationExec(t, fx, `UPDATE org_asset_cost_centre_periods SET valid_to=valid_from WHERE org_id=$1`, org), "23514")
 	if err := allocationExec(t, fx, `UPDATE org_asset_cost_centre_periods SET valid_to=$2 WHERE org_id=$1 AND valid_to IS NULL`, org, now.Add(time.Hour)); err != nil {
 		t.Fatal("closing a cost-centre period without successor refused (cost centre is optional)", err)
@@ -451,7 +451,7 @@ func TestFleetAllocationOverlapUnderConcurrencyExclusionWins(t *testing.T) {
 		ticker := time.NewTicker(5 * time.Millisecond)
 		defer ticker.Stop()
 		for blocked := false; !blocked; {
-			if err := fx.f.Admin.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND $2=ANY(pg_blocking_pids(pid)))`, fx.f.RuntimeRole, holderPID).Scan(&blocked); err != nil {
+			if err := fx.f.Admin.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND $2=ANY(pg_blocking_pids(pid)))`, fx.f.RuntimeLogin(), holderPID).Scan(&blocked); err != nil {
 				t.Fatal(err)
 			}
 			if !blocked {

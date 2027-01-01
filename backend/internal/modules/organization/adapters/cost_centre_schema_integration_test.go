@@ -60,7 +60,7 @@ func TestCostCentreSchemaRetainsHistoricalCodeMeaningAndIsolation(t *testing.T) 
 	}); err != nil || count != 2 {
 		t.Fatal("historical reservation lost or duplicated", err)
 	}
-	costCentreSchemaCode(t, unitSchemaExec(t, fx, `DELETE FROM org_cost_centres WHERE org_id=$1 AND id=$2`, org, id), "55000")
+	costCentreSchemaCode(t, maintenanceExec(t, fx, `DELETE FROM org_cost_centres WHERE org_id=$1 AND id=$2`, org, id), "55000")
 	if err := fx.f.Runtime.QueryRow(t.Context(), `SELECT count(*) FROM org_cost_centre_codes`).Scan(&count); err != nil || count != 0 {
 		t.Fatal("unscoped code reservation exposed", err)
 	}
@@ -213,7 +213,7 @@ func TestCostCentreReservationsCannotBeReassignedOrInvented(t *testing.T) {
 	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT UPDATE,DELETE ON org_cost_centre_codes TO "+pgx.Identifier{fx.f.RuntimeRole}.Sanitize()); err != nil {
 		t.Fatal(err)
 	}
-	costCentreSchemaCode(t, unitSchemaExec(t, fx, `UPDATE org_cost_centre_codes SET code='OTHER' WHERE org_id=$1`, org), "55000")
-	costCentreSchemaCode(t, unitSchemaExec(t, fx, `DELETE FROM org_cost_centre_codes WHERE org_id=$1`, org), "55000")
+	costCentreSchemaCode(t, maintenanceExec(t, fx, `UPDATE org_cost_centre_codes SET code='OTHER' WHERE org_id=$1`, org), "55000")
+	costCentreSchemaCode(t, maintenanceExec(t, fx, `DELETE FROM org_cost_centre_codes WHERE org_id=$1`, org), "55000")
 	costCentreSchemaCode(t, unitSchemaExec(t, fx, `INSERT INTO org_cost_centre_codes(org_id,code,centre_id) VALUES($1,'INVENTED',$2)`, org, id), "23503")
 }

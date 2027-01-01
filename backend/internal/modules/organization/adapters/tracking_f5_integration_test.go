@@ -111,8 +111,15 @@ func TestF5LivePositionFreshnessExpiryAndAuditVAL16(t *testing.T) {
 
 	// A stored limit below the heartbeat plus the upload interval is read as the least one that serves (BR-GPS-031).
 	for stored, want := range map[int]float64{60: 180, 240: 240} {
-		if err := unitSchemaExec(t, fx.legalFixtureState, `INSERT INTO org_tracking_settings(org_id,live_current_seconds) VALUES($1,$2)
- ON CONFLICT(org_id) DO UPDATE SET live_current_seconds=EXCLUDED.live_current_seconds`, org, stored); err != nil {
+		const upsert = `INSERT INTO org_tracking_settings(org_id,live_current_seconds) VALUES($1,$2)
+ ON CONFLICT(org_id) DO UPDATE SET live_current_seconds=EXCLUDED.live_current_seconds`
+		if fx.f.RuntimeLogin() != fx.f.RuntimeRole {
+			unitSchemaCode(t, unitSchemaExec(t, fx.legalFixtureState, upsert, org, stored), "42501")
+		}
+		if err := database.WithOrgTx(t.Context(), fx.f.Maintenance, fx.scope, func(tx pgx.Tx) error {
+			_, err := tx.Exec(t.Context(), upsert, org, stored)
+			return err
+		}); err != nil {
 			t.Fatal(err)
 		}
 		list := matrixCall(t, fx, router, owner, "/v1/orgs/"+org+"/tracking/live/list", map[string]any{}, 200, "", "", nil)

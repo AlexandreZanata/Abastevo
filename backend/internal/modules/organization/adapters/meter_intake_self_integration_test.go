@@ -369,7 +369,7 @@ func TestMeterIntakeSelfAssignmentEndRacesIntakeInRootLockOrder(t *testing.T) {
 				defer ticker.Stop()
 				for {
 					var count int
-					if err := x.f.Admin.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock'`, x.f.RuntimeRole).Scan(&count); err != nil {
+					if err := x.f.Admin.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock'`, x.f.RuntimeLogin()).Scan(&count); err != nil {
 						t.Fatal(err)
 					}
 					if count >= n {

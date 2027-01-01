@@ -18,8 +18,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/document/adapters"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/document/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/document/domain"
@@ -338,7 +336,7 @@ func TestAuditedContentIsMemberBoundShortLivedAndFailsClosed(t *testing.T) {
 	}
 	secrets = append(secrets, fresh.Token)
 	issued++
-	role := pgx.Identifier{l.db.RuntimeRole}.Sanitize()
+	role := l.db.RuntimePrivilegeRole(t, "org_sensitive_access_events", "INSERT")
 	if _, err := l.db.Admin.Exec(t.Context(), "REVOKE INSERT ON org_sensitive_access_events FROM "+role); err != nil {
 		t.Fatal(err)
 	}

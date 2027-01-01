@@ -84,7 +84,7 @@ func TestTripMissionVehicleSchemaIsForcedRLSGuardedAndAppendOnly(t *testing.T) {
 			if name == "record-truncate" {
 				args = nil
 			}
-			planSchemaCode(t, unitSchemaExec(t, m.legalFixtureState, query, args...), "55000", "")
+			planSchemaCode(t, maintenanceExec(t, m.legalFixtureState, query, args...), "55000", "")
 		})
 	}
 
@@ -176,7 +176,7 @@ func TestTripMissionVehicleSchemaIsForcedRLSGuardedAndAppendOnly(t *testing.T) {
 		if err := m.f.Admin.QueryRow(t.Context(), `SELECT count(*) FROM org_meter_readings WHERE org_id=$1 AND operation_id=$2 AND meter_id=$3`, org, running.ID(), m.vehicle.MeterID).Scan(&readings); err != nil || readings != 1 {
 			t.Fatal("the running trip's reading is not where the test moves it from", readings, err)
 		}
-		planSchemaCode(t, unitSchemaExec(t, m.legalFixtureState, `UPDATE org_meter_readings SET meter_id=$2,segment_id=$3 WHERE org_id=$1 AND operation_id=$4`, org, spare.MeterID, spare.SegmentID, running.ID()), "55000", "")
+		planSchemaCode(t, maintenanceExec(t, m.legalFixtureState, `UPDATE org_meter_readings SET meter_id=$2,segment_id=$3 WHERE org_id=$1 AND operation_id=$4`, org, spare.MeterID, spare.SegmentID, running.ID()), "55000", "")
 		planSchemaCode(t, unitSchemaExec(t, m.legalFixtureState, `UPDATE org_trips SET asset_id=$2 WHERE org_id=$1 AND id=$3`, org, spare.AssetID, tripOf(running)), "55000", "")
 	})
 	t.Run("sql-table", func(t *testing.T) {

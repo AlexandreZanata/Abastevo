@@ -222,8 +222,8 @@ func TestFleetTransferRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 	allocationWant(t, "rewrite a transfer", allocationExec(t, fx, `UPDATE org_asset_transfers SET reason='Other reason' WHERE org_id=$1 AND id=$2`, org, moved.TransferID), "55000")
-	allocationWant(t, "delete a transfer", allocationExec(t, fx, `DELETE FROM org_asset_transfers WHERE org_id=$1`, org), "55000")
-	allocationWant(t, "truncate transfers", allocationExec(t, fx, `TRUNCATE org_asset_transfers`), "55000")
+	allocationWant(t, "delete a transfer", maintenanceExec(t, fx, `DELETE FROM org_asset_transfers WHERE org_id=$1`, org), "55000")
+	allocationWant(t, "truncate transfers", maintenanceExec(t, fx, `TRUNCATE org_asset_transfers`), "55000")
 	allocationWant(t, "delete an applied period", allocationExec(t, fx, `DELETE FROM org_asset_unit_periods WHERE org_id=$1 AND asset_id=$2 AND valid_to IS NULL`, org, asset), "55000")
 	allocationWant(t, "reopen an applied period", allocationExec(t, fx, `UPDATE org_asset_unit_periods SET valid_to=NULL WHERE org_id=$1 AND asset_id=$2 AND valid_to IS NOT NULL`, org, asset), "55000")
 	var visible int

@@ -182,6 +182,7 @@ func TestRequiredAxisAndCommitFailuresRollbackThenRecover(t *testing.T) {
 				}
 				cleanup = "DROP TRIGGER synthetic_failure ON identity_rate_windows"
 			case "permission":
+				role := f.RuntimePrivilegeRole(t, "identity_rate_windows", "INSERT")
 				if _, err := f.Admin.Exec(t.Context(), "REVOKE INSERT ON identity_rate_windows FROM "+role); err != nil {
 					t.Fatal(err)
 				}
@@ -261,7 +262,7 @@ func TestCancellationDuringObservedDatabaseLockDoesNotChargeQuota(t *testing.T) 
 	defer deadline.Stop()
 	for {
 		var blocked bool
-		if err := f.Admin.QueryRow(t.Context(), "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE usename=$1 AND wait_event_type='Lock')", f.RuntimeRole).Scan(&blocked); err != nil {
+		if err := f.Admin.QueryRow(t.Context(), "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE usename=$1 AND wait_event_type='Lock')", f.RuntimeLogin()).Scan(&blocked); err != nil {
 			t.Fatal(err)
 		}
 		if blocked {

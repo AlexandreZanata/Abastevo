@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"net/url"
 	"os"
@@ -18,10 +19,12 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/runtimegrants"
 )
@@ -55,7 +58,8 @@ type Fixture struct {
 	AdminDSN      string
 	Admin         *pgxpool.Pool
 	Runtime       *pgxpool.Pool
-	RuntimeRole   string
+	RuntimeRole   string        // Target of explicit fixture grants, not necessarily the runtime login.
+	Maintenance   *pgxpool.Pool // Ordinary fixture role for direct schema probes only.
 	Organizations []Organization
 	runtimeConfig *pgxpool.Config
 }
@@ -146,8 +150,9 @@ END $$`); err != nil {
 	if os.Getenv("ANPFUEL_TEST_RUNTIME_GRANTS") == "script" && files == dbmigrations.Files {
 		// Script mode (EDR-365): the runtime pools log in as a role provisioned
 		// only by infra/db/runtime-role.sql. Grants that tests address to
-		// RuntimeRole land on the unused fixture login, so a passing test
+		// RuntimeRole land on the separate fixture login, so a passing test
 		// proves the reviewed inventory alone serves the composition.
+		f.Maintenance = f.RuntimePool(t, 1)
 		role, secret := f.ProvisionScriptRole(t)
 		// The release gives a new table no privilege at all. The tables of the
 		// product exist by now; what comes later is an example of the test.
@@ -158,6 +163,9 @@ END $$`); err != nil {
 		t.Logf("orgtest runtime pools use the script-provisioned role")
 	}
 	f.Runtime = f.RuntimePool(t, 1)
+	if f.Maintenance == nil {
+		f.Maintenance = f.Runtime
+	}
 	// Installed device projections run in every existing membership-ending
 	// transaction. The ordinary fixture role needs the exact source effect
 	// privileges even when the selected membership has no enrolled device.
@@ -255,8 +263,7 @@ func (f *Fixture) ProvisionScriptRole(t *testing.T) (string, string) {
 	if _, err := f.Admin.Exec(t.Context(), "ALTER ROLE "+pgx.Identifier{role}.Sanitize()+" PASSWORD '"+secret+"'"); err != nil {
 		t.Fatal("orgtest set script role secret failed")
 	}
-	// A test whose lock observer watches RuntimeRole cannot see this login
-	// wait; bound such waits so the test fails instead of hanging.
+	// Bound unexpected waits so a failed concurrency assertion cannot hang cleanup.
 	if _, err := f.Admin.Exec(t.Context(), "ALTER ROLE "+pgx.Identifier{role}.Sanitize()+" SET lock_timeout='120s'; ALTER ROLE "+pgx.Identifier{role}.Sanitize()+" SET idle_in_transaction_session_timeout='120s'"); err != nil {
 		t.Fatal(err)
 	}
@@ -277,7 +284,54 @@ func (f *Fixture) ScriptRuntimePool(t *testing.T, role, secret string, maxConns 
 	return pool
 }
 
-// RuntimePool opens an additional ordinary-login pool with a bounded size.
+// RuntimeLogin identifies the sessions to observe in pg_stat_activity or
+// target when simulating lost access. Never address fixture grants to it.
+func (f *Fixture) RuntimeLogin() string {
+	return f.runtimeConfig.ConnConfig.User
+}
+
+// RuntimePrivilegeRole returns the quoted login for a REVOKE/restore pair.
+// A fault-injection test must never grant a right the login did not already
+// have. Check the table-level right before revoking it, including in script mode.
+func (f *Fixture) RuntimePrivilegeRole(t *testing.T, table, privilege string) string {
+	t.Helper()
+	login := f.RuntimeLogin()
+	var allowed bool
+	if err := f.Admin.QueryRow(t.Context(), `SELECT has_table_privilege($1::name, $2::text, $3::text)`, login, pgx.Identifier{"public", table}.Sanitize(), privilege).Scan(&allowed); err != nil {
+		t.Fatal(err)
+	}
+	if !allowed {
+		t.Fatalf("cannot simulate losing %s on %s: runtime does not hold the privilege", privilege, table)
+	}
+	return pgx.Identifier{login}.Sanitize()
+}
+
+// GuardExec runs a negative schema probe with the exact fixture grants
+// needed to reach its trigger. The caller still checks the original error,
+// including its SQLSTATE, constraint or message. These commands are outside
+// the runtime inventory: the script login must lack the privilege (42501).
+// Test commands the script grants directly against Runtime instead.
+func (f *Fixture) GuardExec(t *testing.T, scope kernel.OrgScope, sql string, args ...any) error {
+	t.Helper()
+	probe := func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), sql, args...)
+		return err
+	}
+	err := database.WithOrgTx(t.Context(), f.Maintenance, scope, probe)
+	if f.RuntimeLogin() != f.RuntimeRole {
+		var guard, rejection *pgconn.PgError
+		if !errors.As(err, &guard) {
+			t.Fatal("maintenance probe did not reach a database refusal")
+		}
+		actual := database.WithOrgTx(t.Context(), f.Runtime, scope, probe)
+		if !errors.As(actual, &rejection) || rejection.Code != "42501" {
+			t.Fatal("expected runtime access denial (42501), got", actual)
+		}
+	}
+	return err
+}
+
+// RuntimePool opens an additional runtime pool with a bounded size.
 func (f *Fixture) RuntimePool(t *testing.T, maxConns int32) *pgxpool.Pool {
 	t.Helper()
 	config := f.runtimeConfig.Copy()

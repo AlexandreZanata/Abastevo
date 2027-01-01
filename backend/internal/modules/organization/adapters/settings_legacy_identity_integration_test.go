@@ -117,7 +117,7 @@ func TestSettingsLegacyReceiptsPreserveCompleteIntent(t *testing.T) {
 				t.Fatal("legacy compatibility rewrote or duplicated receipts")
 			}
 			if confirmation {
-				role := pgx.Identifier{fx.f.RuntimeRole}.Sanitize()
+				role := fx.f.RuntimePrivilegeRole(t, "org_settings_versions", "SELECT")
 				if _, e := fx.f.Admin.Exec(t.Context(), "REVOKE SELECT ON org_settings_versions FROM "+role); e != nil {
 					t.Fatal(e)
 				}

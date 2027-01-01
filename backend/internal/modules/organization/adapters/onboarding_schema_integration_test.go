@@ -118,8 +118,13 @@ func TestOnboardingReceiptAndUnitIsolationAndTermsConstraints(t *testing.T) {
 	if _, err := f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON "+closure+" TO "+pgx.Identifier{f.RuntimeRole}.Sanitize()); err != nil {
 		t.Fatal(err)
 	}
-	for _, statement := range []string{`UPDATE org_onboarding_commands SET result_revision=result_revision+1`, `DELETE FROM org_onboarding_commands`, `TRUNCATE org_units CASCADE`} {
-		err := database.WithOrgTx(t.Context(), f.Runtime, scope, func(tx pgx.Tx) error { _, err := tx.Exec(t.Context(), statement); return err })
+	// UPDATE is a runtime operation. DELETE and TRUNCATE are maintenance only.
+	schemaCode(t, database.WithOrgTx(t.Context(), f.Runtime, scope, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `UPDATE org_onboarding_commands SET result_revision=result_revision+1`)
+		return err
+	}), "55000")
+	for _, statement := range []string{`DELETE FROM org_onboarding_commands`, `TRUNCATE org_units CASCADE`} {
+		err := f.GuardExec(t, scope, statement)
 		schemaCode(t, err, "55000")
 	}
 }

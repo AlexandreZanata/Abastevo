@@ -324,7 +324,7 @@ func TestListExportsThroughActualCompanyHTTPAndWorker(t *testing.T) {
 	matrixCall(t, fx, router, manager, exports+"/"+staff+"/read", map[string]any{}, 404, "NOT_FOUND", "", nil)
 
 	// A read failure on every attempt never becomes READY.
-	role := pgx.Identifier{fx.f.RuntimeRole}.Sanitize()
+	role := pgx.Identifier{fx.f.RuntimeLogin()}.Sanitize()
 	// Revoking the table privilege also revokes its column privileges.
 	if _, err := fx.f.Admin.Exec(t.Context(), "REVOKE SELECT ON org_meter_readings FROM "+role); err != nil {
 		t.Fatal(err)

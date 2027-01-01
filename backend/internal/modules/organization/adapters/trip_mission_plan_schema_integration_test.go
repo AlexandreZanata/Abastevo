@@ -98,7 +98,7 @@ func TestTripMissionPlanSchemaIsForcedRLSGuardedAndAppendOnly(t *testing.T) {
 			if name == "plan-truncate" {
 				args = nil
 			}
-			planSchemaCode(t, unitSchemaExec(t, m.legalFixtureState, query, args...), "55000", "")
+			planSchemaCode(t, maintenanceExec(t, m.legalFixtureState, query, args...), "55000", "")
 		})
 	}
 

@@ -259,7 +259,7 @@ func TestTrackReadServesNothingWhenTheAccessLogFails(t *testing.T) {
 	org := x.scope.OrgID().String()
 	owner := matrixNewPerson(t, fx, router)
 	matrixAssign(t, fx, owner, "OWNER", "ORG", "ACTIVE")
-	role := pgx.Identifier{x.f.RuntimeRole}.Sanitize()
+	role := x.f.RuntimePrivilegeRole(t, "org_sensitive_access_events", "INSERT")
 	if _, err := x.f.Admin.Exec(t.Context(), "REVOKE INSERT ON org_sensitive_access_events FROM "+role); err != nil {
 		t.Fatal(err)
 	}

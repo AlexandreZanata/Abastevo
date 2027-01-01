@@ -559,7 +559,7 @@ func TestTrackProcessingRefusesStaleForeignAndOpenInputs(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, sql := range []string{`UPDATE org_tracking_summaries SET distance_m=0 WHERE org_id=$1 AND session_id=$2`, `DELETE FROM org_tracking_summaries WHERE org_id=$1 AND session_id=$2`} {
-		if code := policyGuardCode(runtimeExec(org, sql, org, session)); code != "55000" {
+		if code := policyGuardCode(maintenanceExec(t, x.legalFixtureState, sql, org, session)); code != "55000" {
 			t.Fatal("summaries are not insert-only", sql, code)
 		}
 	}
@@ -626,7 +626,7 @@ func TestTrackProcessingConcurrentRunsConvergeInBothOrders(t *testing.T) {
 			defer ticker.Stop()
 			for {
 				var blocked int
-				if err := x.f.Admin.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND pg_blocking_pids(pid)<>'{}'`, x.f.RuntimeRole).Scan(&blocked); err != nil {
+				if err := x.f.Admin.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND pg_blocking_pids(pid)<>'{}'`, x.f.RuntimeLogin()).Scan(&blocked); err != nil {
 					t.Fatal(err)
 				}
 				if blocked >= n {

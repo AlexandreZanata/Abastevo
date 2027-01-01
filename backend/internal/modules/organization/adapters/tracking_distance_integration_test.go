@@ -262,7 +262,7 @@ func TestTripDistancesComposeTheMeterAndTheTrackUnderTheTrackGrant(t *testing.T)
 		}
 	})
 	t.Run("a-failed-access-record-serves-nothing", func(t *testing.T) {
-		role := pgx.Identifier{x.f.RuntimeRole}.Sanitize()
+		role := x.f.RuntimePrivilegeRole(t, "org_sensitive_access_events", "INSERT")
 		if _, err := x.f.Admin.Exec(t.Context(), "REVOKE INSERT ON org_sensitive_access_events FROM "+role); err != nil {
 			t.Fatal(err)
 		}

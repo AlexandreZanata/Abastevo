@@ -224,7 +224,7 @@ func TestStructuralScopeAdmissionSerializesWithArchiveAndOverlap(t *testing.T) {
 		ticker := time.NewTicker(5 * time.Millisecond)
 		defer ticker.Stop()
 		for blocked := false; !blocked; {
-			if err := fx.f.Admin.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND $2=ANY(pg_blocking_pids(pid)))`, fx.f.RuntimeRole, holderPID).Scan(&blocked); err != nil {
+			if err := fx.f.Admin.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND $2=ANY(pg_blocking_pids(pid)))`, fx.f.RuntimeLogin(), holderPID).Scan(&blocked); err != nil {
 				t.Fatal(err)
 			}
 			if !blocked {

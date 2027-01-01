@@ -72,8 +72,12 @@ func TestMeterProjectionRebuildEqualsIncremental(t *testing.T) {
  FROM org_meter_current_values WHERE org_id=$1`, fx.scope.OrgID().String(), installed.MeterID, replaced.NewMeterID, r6).Scan(&coherent); err != nil || !coherent {
 		t.Fatal("incremental projection does not count every fact or name the current reading", incremental, err)
 	}
+	if fx.f.RuntimeLogin() != fx.f.RuntimeRole {
+		_, err := fleetpg.RebuildMeterProjection(t.Context(), fx.f.Runtime, fx.scope)
+		fleetSQLCode(t, err, "42501")
+	}
 	for i := range 2 {
-		n, err := fleetpg.RebuildMeterProjection(t.Context(), fx.f.Runtime, fx.scope)
+		n, err := fleetpg.RebuildMeterProjection(t.Context(), fx.f.Maintenance, fx.scope)
 		if err != nil || n != 2 {
 			t.Fatal("rebuild", i, n, err)
 		}

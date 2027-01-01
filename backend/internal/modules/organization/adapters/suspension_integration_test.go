@@ -358,9 +358,9 @@ func TestSuspensionSQLGuardsKeepHistoryPrivateAndRequireRealOperatorProof(t *tes
 	org := fx.scope.OrgID().String()
 	teamSQLCode(t, unitSchemaExec(t, fx.legalFixtureState, `UPDATE org_suspension_periods SET reason='LEGAL' WHERE org_id=$1`, org), "P8401")
 	teamSQLCode(t, unitSchemaExec(t, fx.legalFixtureState, `UPDATE org_suspension_periods SET started_at=started_at-interval '1 hour' WHERE org_id=$1`, org), "P8401")
-	teamSQLCode(t, unitSchemaExec(t, fx.legalFixtureState, `DELETE FROM org_suspension_periods WHERE org_id=$1`, org), "55000")
-	teamSQLCode(t, unitSchemaExec(t, fx.legalFixtureState, `TRUNCATE org_suspension_periods CASCADE`), "55000")
-	teamSQLCode(t, unitSchemaExec(t, fx.legalFixtureState, `UPDATE org_suspension_notices SET delivery_state='PENDING_NOTIFICATION_CORE' WHERE org_id=$1`, org), "55000")
+	teamSQLCode(t, maintenanceExec(t, fx.legalFixtureState, `DELETE FROM org_suspension_periods WHERE org_id=$1`, org), "55000")
+	teamSQLCode(t, maintenanceExec(t, fx.legalFixtureState, `TRUNCATE org_suspension_periods CASCADE`), "55000")
+	teamSQLCode(t, maintenanceExec(t, fx.legalFixtureState, `UPDATE org_suspension_notices SET delivery_state='PENDING_NOTIFICATION_CORE' WHERE org_id=$1`, org), "55000")
 	if _, e := fx.change(t, app.ReactivateOrganization, 3, ""); e != nil {
 		t.Fatal(e)
 	}

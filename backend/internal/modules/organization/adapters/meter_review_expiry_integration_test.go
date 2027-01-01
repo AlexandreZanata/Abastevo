@@ -79,7 +79,7 @@ func TestMeterReviewExpiryIsElapsedSecondsUnderNonUTCSessionDST(t *testing.T) {
 	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT extract(epoch FROM($1::timestamptz AT TIME ZONE $3)-($1::timestamptz AT TIME ZONE 'UTC'))<>extract(epoch FROM($2::timestamptz AT TIME ZONE $3)-($2::timestamptz AT TIME ZONE 'UTC'))`, received, deadline, rule).Scan(&shifts); err != nil || !shifts {
 		t.Fatal("session zone does not cross an actual DST transition inside the review window", err)
 	}
-	role := pgx.Identifier{fx.f.RuntimeRole}.Sanitize()
+	role := pgx.Identifier{fx.f.RuntimeLogin()}.Sanitize()
 	t.Cleanup(func() { _, _ = fx.f.Admin.Exec(context.Background(), "ALTER ROLE "+role+" RESET timezone") })
 	decided := false
 	for _, zone := range []string{"UTC", "Europe/Berlin", "America/Sao_Paulo", rule} {

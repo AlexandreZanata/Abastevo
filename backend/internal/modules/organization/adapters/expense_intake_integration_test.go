@@ -342,7 +342,7 @@ func waitRuntimeBlocked(t *testing.T, fx legalFixtureState, n int) {
 	defer ticker.Stop()
 	for {
 		var blocked int
-		if err := fx.f.Admin.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND pg_blocking_pids(pid)<>'{}'`, fx.f.RuntimeRole).Scan(&blocked); err != nil {
+		if err := fx.f.Admin.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND pg_blocking_pids(pid)<>'{}'`, fx.f.RuntimeLogin()).Scan(&blocked); err != nil {
 			t.Fatal(err)
 		}
 		if blocked >= n {
@@ -872,12 +872,12 @@ VALUES($1,$2,'DIRECT',$2,1,$3,$4,$5,$6,$7,$8,'TOLL',1250,1250,'EMPLOYEE',clock_t
 		t.Fatal(err)
 	}
 	for _, statement := range []string{`UPDATE org_expenses SET company_centavos=0`, `UPDATE org_expenses SET review_state='SUBMITTED'`, `DELETE FROM org_expenses`, `TRUNCATE org_expenses CASCADE`, `UPDATE org_expense_review_entries SET reason='changed'`, `DELETE FROM org_expense_review_entries`, `TRUNCATE org_expense_review_entries`} {
-		if code := sqlState(t, x.legalFixtureState, x.scope, statement); code != "55000" {
+		if code, _ := allocationCode(maintenanceExec(t, x.legalFixtureState, statement)); code != "55000" {
 			t.Fatal("expense history accepted ordinary maintenance", statement, code)
 		}
 	}
 	// A plain TRUNCATE is refused before any guard by the 000257 link reference.
-	if code := sqlState(t, x.legalFixtureState, x.scope, `TRUNCATE org_expenses`); code != "0A000" {
+	if code, _ := allocationCode(maintenanceExec(t, x.legalFixtureState, `TRUNCATE org_expenses`)); code != "0A000" {
 		t.Fatal("plain expense truncation was not refused", code)
 	}
 	x.directAccepted(t, op, ack, nil)

@@ -609,7 +609,7 @@ func TestTripChecklistGateSchemaGuards(t *testing.T) {
 				if name == "truncate" {
 					args = nil
 				}
-				planSchemaCode(t, unitSchemaExec(t, x.legalFixtureState, query, args...), "55000", "")
+				planSchemaCode(t, maintenanceExec(t, x.legalFixtureState, query, args...), "55000", "")
 			})
 		}
 		var visible int

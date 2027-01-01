@@ -96,7 +96,7 @@ func TestMeterIntakeCapabilityFlipDoesNotInvertRetainedSourceLocks(t *testing.T)
 	defer ticker.Stop()
 	observed, commitWait := false, false
 	for !observed {
-		if err := fx.f.Admin.QueryRow(ctx, `SELECT count(*)>0,COALESCE(bool_or(lower(btrim(query))='commit'),false) FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND $2=ANY(pg_blocking_pids(pid))`, fx.f.RuntimeRole, pid).Scan(&observed, &commitWait); err != nil {
+		if err := fx.f.Admin.QueryRow(ctx, `SELECT count(*)>0,COALESCE(bool_or(lower(btrim(query))='commit'),false) FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND $2=ANY(pg_blocking_pids(pid))`, fx.f.RuntimeLogin(), pid).Scan(&observed, &commitWait); err != nil {
 			t.Fatal("lock observation failed")
 		}
 		if !observed {

@@ -158,7 +158,7 @@ func TestCreatedSetupDirectoryConcurrentReadsAndStorageFailure(t *testing.T) {
 	for e := range failures {
 		t.Fatal("concurrent account/root proof read failed", e)
 	}
-	role := pgx.Identifier{fx.f.RuntimeRole}.Sanitize()
+	role := pgx.Identifier{fx.f.RuntimeLogin()}.Sanitize()
 	if _, e := fx.f.Admin.Exec(t.Context(), "REVOKE SELECT ON org_role_assignments FROM "+role); e != nil {
 		t.Fatal(e)
 	}

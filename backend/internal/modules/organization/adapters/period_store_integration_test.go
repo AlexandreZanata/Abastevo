@@ -435,12 +435,12 @@ func TestPeriodSchemaKeepsHistoryAppendOnlyAndScoped(t *testing.T) {
 		}
 	}
 	// "Approval history lost": the earlier lock is never rewritten or removed.
-	code(unitSchemaExec(t, fx.legalFixtureState, `UPDATE org_finance_period_transitions SET reason='rewritten' WHERE org_id=$1`, org), "55000")
-	code(unitSchemaExec(t, fx.legalFixtureState, `DELETE FROM org_finance_period_transitions WHERE org_id=$1 AND revision=2`, org), "55000")
-	if err := unitSchemaExec(t, fx.legalFixtureState, `TRUNCATE org_finance_period_transitions,org_finance_periods`); err == nil {
+	code(maintenanceExec(t, fx.legalFixtureState, `UPDATE org_finance_period_transitions SET reason='rewritten' WHERE org_id=$1`, org), "55000")
+	code(maintenanceExec(t, fx.legalFixtureState, `DELETE FROM org_finance_period_transitions WHERE org_id=$1 AND revision=2`, org), "55000")
+	if err := maintenanceExec(t, fx.legalFixtureState, `TRUNCATE org_finance_period_transitions,org_finance_periods`); err == nil {
 		t.Fatal("period history truncated")
 	}
-	code(unitSchemaExec(t, fx.legalFixtureState, `DELETE FROM org_finance_periods WHERE org_id=$1`, org), "55000")
+	code(maintenanceExec(t, fx.legalFixtureState, `DELETE FROM org_finance_periods WHERE org_id=$1`, org), "55000")
 	code(unitSchemaExec(t, fx.legalFixtureState, `UPDATE org_finance_periods SET state='LOCKED',revision=4 WHERE org_id=$1`, org), "23514")
 	code(unitSchemaExec(t, fx.legalFixtureState, `UPDATE org_finance_periods SET state='OPEN' WHERE org_id=$1`, org), "23514")
 	insert := `INSERT INTO org_finance_period_transitions(org_id,period_month,period_id,revision,kind,from_state,to_state,authority,reason,actor_account_id,actor_membership_id,operation_id,request_hash) SELECT $1,'2026-10-01',id,$2,$3,$4,$5,$6,$7,$8,$9,$10,repeat('a',64) FROM org_finance_periods WHERE org_id=$1 AND period_month='2026-10-01'`

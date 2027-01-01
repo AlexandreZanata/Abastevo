@@ -434,13 +434,13 @@ VALUES($1,$2,2,'OPEN',1,'IN_REVIEW','',$3,$4,$5)`
 	beforePeriods := periodPrivateSnapshot(t, x.legalFixtureState)
 	// In-place rewrites of a locked month's approved facts.
 	code(unitSchemaExec(t, x.legalFixtureState, `UPDATE org_trips SET reporting_day=reporting_day+40 WHERE org_id=$1 AND id=$2`, org, approved), "55000", "")
-	code(unitSchemaExec(t, x.legalFixtureState, `UPDATE org_trip_review_entries SET state='REJECTED',kind='REJECT',reason='rewritten' WHERE org_id=$1 AND trip_id=$2 AND kind='APPROVE'`, org, approved), "55000", "")
-	code(unitSchemaExec(t, x.legalFixtureState, `DELETE FROM org_trip_review_entries WHERE org_id=$1 AND trip_id=$2`, org, approved), "55000", "")
-	code(unitSchemaExec(t, x.legalFixtureState, `DELETE FROM org_trips WHERE org_id=$1 AND id=$2`, org, approved), "55000", "")
-	code(unitSchemaExec(t, x.legalFixtureState, `UPDATE org_finance_period_transitions SET reason='rewritten' WHERE org_id=$1`, org), "55000", "")
+	code(maintenanceExec(t, x.legalFixtureState, `UPDATE org_trip_review_entries SET state='REJECTED',kind='REJECT',reason='rewritten' WHERE org_id=$1 AND trip_id=$2 AND kind='APPROVE'`, org, approved), "55000", "")
+	code(maintenanceExec(t, x.legalFixtureState, `DELETE FROM org_trip_review_entries WHERE org_id=$1 AND trip_id=$2`, org, approved), "55000", "")
+	code(maintenanceExec(t, x.legalFixtureState, `DELETE FROM org_trips WHERE org_id=$1 AND id=$2`, org, approved), "55000", "")
+	code(maintenanceExec(t, x.legalFixtureState, `UPDATE org_finance_period_transitions SET reason='rewritten' WHERE org_id=$1`, org), "55000", "")
 	code(unitSchemaExec(t, x.legalFixtureState, `UPDATE org_finance_periods SET state='REOPENED',revision=revision+1 WHERE org_id=$1`, org), "23514", "")
-	code(unitSchemaExec(t, x.legalFixtureState, `DELETE FROM org_finance_periods WHERE org_id=$1`, org), "55000", "")
-	if err := unitSchemaExec(t, x.legalFixtureState, `TRUNCATE org_trip_review_entries`); err == nil {
+	code(maintenanceExec(t, x.legalFixtureState, `DELETE FROM org_finance_periods WHERE org_id=$1`, org), "55000", "")
+	if err := maintenanceExec(t, x.legalFixtureState, `TRUNCATE org_trip_review_entries`); err == nil {
 		t.Fatal("trip review history truncated")
 	}
 	afterHistory, afterAudits := x.history(t, x.scope, approved)
