@@ -102,7 +102,7 @@ theorem a_service_after_the_replacement_uses_the_new_meter (before after moved s
   · rfl
 
 /-- After a gap on that day the use is unknown unless the service was read near the meter that stayed. -/
-@[rule "BR-MAINT-003" "BR-MAINT-009"]
+@[rule "BR-MAINT-003"]
 theorem a_gap_on_the_day_of_the_service_is_not_zero (before after service : Int) :
     scale before after none service = none ↔ apart service before before < apart service after after := by
   simp only [scale]
@@ -694,7 +694,7 @@ def vectors : List Vectors :=
     ⟨"emp5/service-day", ["B-BR-EMP-574", "BR-MAINT-012"], projectionCases⟩,
     ⟨"emp5/service-announced", ["BR-MAINT-012"], announcedCases⟩,
     ⟨"emp5/service-carried", ["BR-MAINT-003", "BR-MAINT-010"], carriedCases⟩,
-    ⟨"emp5/service-scale", ["BR-MAINT-003", "BR-MAINT-009"], scaleCases⟩,
+    ⟨"emp5/service-scale", ["BR-MAINT-003"], scaleCases⟩,
     ⟨"emp5/service-interval", ["BR-MAINT-005"], intervalCases⟩,
     ⟨"emp5/expiry-state", ["B-BR-EMP-577", "BR-MAINT-038"], expiryCases⟩,
     ⟨"emp5/stopped-time", ["B-BR-EMP-576"], holdCases⟩,

@@ -1,4 +1,4 @@
-{"model":"emp5/service-scale","rules":["BR-MAINT-003","BR-MAINT-009"],"cases":[
+{"model":"emp5/service-scale","rules":["BR-MAINT-003"],"cases":[
 {"in":{"after":10300,"before":10000,"moved":300,"service":0},"out":0},
 {"in":{"after":10300,"before":10000,"moved":300,"service":50},"out":0},
 {"in":{"after":10300,"before":10000,"moved":300,"service":100},"out":0},
