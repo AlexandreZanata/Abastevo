@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -623,6 +624,26 @@ func TestOverviewAndRetention(t *testing.T) {
 	w.must(w.Purge(ctx))
 	if got, err := w.Overview(ctx); err != nil || len(got.Servers) != 0 {
 		t.Fatalf("%+v %v", got.Servers, err)
+	}
+}
+
+// DEF-15: an incident is kept for 180 days after it ends, and while it is open.
+func TestPurgeKeepsAnIncidentFor180Days(t *testing.T) {
+	w := newWorld(t)
+	kept, gone, open := w.open(domain.Flood, domain.Medium), w.open(domain.Harvest, domain.Medium), w.open(domain.Probing, domain.Medium)
+	w.exec("UPDATE defense_incidents SET opened_at = now() - interval '300 days'")
+	w.exec("UPDATE defense_incidents SET closed_at = now() - interval '179 days 23 hours', close_reason = 'quiet' WHERE id = $1", kept.ID)
+	w.exec("UPDATE defense_incidents SET closed_at = now() - interval '180 days 1 hour', close_reason = 'quiet' WHERE id = $1", gone.ID)
+	w.must(w.Purge(t.Context()))
+	rows, err := w.Pool.Query(t.Context(), "SELECT id::text FROM defense_incidents")
+	w.must(err)
+	left, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	w.must(err)
+	slices.Sort(left)
+	want := []string{kept.ID, open.ID}
+	slices.Sort(want)
+	if !slices.Equal(left, want) {
+		t.Fatalf("left %v, want the younger %s and the open %s", left, kept.ID, open.ID)
 	}
 }
 

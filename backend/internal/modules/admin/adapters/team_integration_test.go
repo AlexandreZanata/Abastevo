@@ -597,6 +597,36 @@ func TestTeam_BO09_BO11_ConflictsAndLimits(t *testing.T) {
 	}
 }
 
+func TestTeam_BO11_FiftyActiveRoles(t *testing.T) {
+	h := newTeam(t)
+	ctx := context.Background()
+	if domain.MaxRoles != 50 {
+		t.Fatalf("the rule says 50, the code %d", domain.MaxRoles)
+	}
+	if _, err := h.pool.Exec(ctx, `INSERT INTO backoffice_roles (id,name,permissions,created_at,updated_at)
+		SELECT gen_random_uuid(),'Papel '||n,'{forum.read}',now(),now() FROM generate_series(1,49) n`); err != nil {
+		t.Fatal(err)
+	}
+	last := h.role("Papel 50", "forum.read")
+	save := func() error {
+		_, err := h.service.SaveRole(ctx, h.own("role"), app.RoleInput{Name: "Papel 51", Permissions: []string{"forum.read"}})
+		return err
+	}
+	if err := save(); !errors.Is(err, domain.ErrLimit) {
+		t.Fatalf("the role after the fiftieth: %v", err)
+	}
+	// Only active roles count: an archived one gives its place back.
+	if _, err := h.service.ArchiveRole(ctx, h.own("role"), last); err != nil {
+		t.Fatal(err)
+	}
+	if err := save(); err != nil {
+		t.Fatalf("the place of an archived role: %v", err)
+	}
+	if err := save(); !errors.Is(err, domain.ErrLimit) {
+		t.Fatalf("full again: %v", err)
+	}
+}
+
 func TestTeam_BO07_WrongPersonalKeysSpendTheSameLimit(t *testing.T) {
 	h := newTeam(t)
 	ctx := context.Background()
