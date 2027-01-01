@@ -278,11 +278,13 @@ theorem the_validity_ends_whatever_the_wall_clock_says (contact now : Clock) (va
   have b : validity ≤ now.elapsed - contact.elapsed := by omega
   simp [lease, sameBoot, a, b]
 
-/-- Data opens without contact only in the same start of the device and inside the validity. -/
+/-- Data opens without contact only in the same start of the device, inside the validity, and while no clock was set
+back. -/
 @[rule "BR-PRIV-018" "B-BR-EMP-34"]
 theorem data_opens_only_inside_the_validity (contact now : Clock) (validity : Nat)
     (h : lease contact now validity = .allow) :
-    now.boot = contact.boot ∧ contact.elapsed ≤ now.elapsed ∧ now.elapsed < contact.elapsed + validity := by
+    now.boot = contact.boot ∧ contact.elapsed ≤ now.elapsed ∧ now.elapsed < contact.elapsed + validity
+      ∧ contact.wall ≤ now.wall := by
   unfold lease at h
   simp only at h
   split at h; · simp at h
@@ -290,7 +292,7 @@ theorem data_opens_only_inside_the_validity (contact now : Clock) (validity : Na
   split at h; · simp at h
   · rename_i first _ third
     simp only [not_or, Decidable.not_not] at third
-    refine ⟨third.1.1, third.1.2, ?_⟩
+    refine ⟨third.1.1, third.1.2, ?_, by omega⟩
     have : ¬ validity ≤ now.elapsed - contact.elapsed := fun late => first ⟨third.1, late⟩
     omega
 
