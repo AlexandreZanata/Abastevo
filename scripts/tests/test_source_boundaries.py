@@ -233,6 +233,29 @@ class FreeFlowNoticeTest(unittest.TestCase):
         self.assertEqual({}, {name: found for name, text in sources(*folders).items() if (found := plate.findall(text))})
 
 
+class FuelingSwitchTest(unittest.TestCase):
+    """B-BR-EMP-460: the switch of the company fuelings hides the entry, and what waits on the phone is still delivered."""
+
+    SCREEN = "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseContextScreen.kt"
+
+    def test_the_only_way_in_is_the_card_behind_the_switch(self):
+        text = android()[self.SCREEN]
+        self.assertEqual(1, text.count("BuildConfig.ENTERPRISE_FUELING_UI_ENABLED"))
+        card = re.search(r"if \(BuildConfig\.ENTERPRISE_FUELING_UI_ENABLED\) FuelingsHomeCard\(onOpen = \{\n(.*?)\n {20}\}\)\n", text, re.S)[1]
+        self.assertIn("showFuelings = true", card)
+        uses = {name: found for name, source in android().items() if (found := len(re.findall(r"(?<!fun )\bFuelings(?:HomeCard)\(", source)))}
+        self.assertEqual({self.SCREEN: 1}, uses)
+        # The other place only puts back a fueling that was open when Android closed the app for the camera.
+        outside = text.replace(card, "")
+        self.assertEqual(1, outside.count("showFuelings = true"))
+        self.assertRegex(outside, r"ReceiptEditor\.Area\.FUELING -> \{[^}]*showFuelings = true\n")
+
+    def test_nothing_that_delivers_reads_a_switch_of_a_screen(self):
+        readers = {name for name, text in android().items() if re.search(r"ENTERPRISE_\w+_UI_ENABLED", text)}
+        self.assertEqual([], sorted(name for name in readers if "/app/ui/" not in name))
+        self.assertEqual({self.SCREEN}, {name for name in readers if "ENTERPRISE_FUELING_UI_ENABLED" in android()[name]})
+
+
 class AppleExitTest(unittest.TestCase):
     """B-BR-STORE-09 on the iPhone: who deletes the account reads that the store keeps charging, and where to stop it."""
 
