@@ -88,8 +88,9 @@ class EntityDomainMapperTest {
             variationCoefficient = null,
         )
         val station = StationPriceRow(
-            cnpj = "12.345.678/0001-99", legalName = null, tradeName = "Example Posto", address = "Rua Example", number = null,
-            complement = null, neighborhood = null, zipCode = null, municipality = "CAMPINAS", stateName = "SAO PAULO",
+            cnpj = "12.345.678/0001-99", legalName = null, tradeName = "Example Posto", address = "Rua Example",
+            number = null, complement = null, neighborhood = null, zipCode = null, municipality = "CAMPINAS",
+            stateName = "SAO PAULO",
             brand = null, productLabel = "ETANOL HIDRATADO", unit = "R$/l", price = BigDecimal("3.50"),
             collectedAt = LocalDate.parse("2026-06-10"),
         )
