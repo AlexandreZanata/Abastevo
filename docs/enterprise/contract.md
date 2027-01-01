@@ -783,6 +783,8 @@ boundaries.
   their state while a cause is opened/resolved. Pending and closed roots cannot
   be suspended; existing unknown historical causes fail closed. Reactivation
   resolves the matching cause without reviving roles, devices or held facts.
+  The company trail records each change as the platform's, and every owner reads
+  the change and its category in the inbox, never the text of the operator.
 
 - **B-BR-EMP-70 — Preserve field facts without reopening write authority.**
   Suspension blocks new configuration/operational work while current authorized

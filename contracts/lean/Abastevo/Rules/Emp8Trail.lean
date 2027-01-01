@@ -158,12 +158,14 @@ def Origin.code : Origin → String | person => "PERSON" | automatic => "AUTOMAT
 def automaticActions : List String := [
   "data.watch.observe", "document.upload.failed", "document.upload.quarantined", "document.upload.stored",
   "find.escalation.notified", "find.run.scheduled", "fleet.reservation.expired", "fleet.reservation.missed",
+  "idn.invitation.locked",
   "rpt.export.scheduled", "rpt.schedule.delivered", "rpt.schedule.paused", "rpt.schedule.skipped"]
 
 /-- What a command of the Abastevo team writes. -/
 def platformActions : List String := [
   "billing.trial.started", "capability.disabled", "capability.enabled", "data.watch.replayed",
-  "org.lifecycle.closure_replayed", "subs.adjustment.posted", "subs.billing.charge.bound", "subs.billing.suspended",
+  "org.lifecycle.closure_replayed", "org.organization.reactivated", "org.organization.suspended",
+  "subs.adjustment.posted", "subs.billing.charge.bound", "subs.billing.suspended",
   "subs.station.admitted", "support.import.requested", "support.import.view"]
 
 /-- The only action that a person and a job both write, and the reason of the job. -/

@@ -4,9 +4,11 @@ SELECT set_config('anpfuel.invitation_locator',@locator::text,true);
 SELECT org_id::text AS org_id FROM org_invitation_locators WHERE invitation_id=CAST(@locator::text AS uuid);
 -- name: RedemptionVerifier :one
 SELECT verifier,failed_attempts FROM org_invitations WHERE org_id=CAST(@org_id::text AS uuid) AND id=CAST(@id::text AS uuid);
--- name: FailedInvitationSecret :exec
+-- name: FailedInvitationSecret :one
 UPDATE org_invitations SET failed_attempts=failed_attempts+1,state=CASE WHEN failed_attempts=4 THEN 'REVOKED' ELSE state END,revision=CASE WHEN failed_attempts=4 THEN revision+1 ELSE revision END,cause=CASE WHEN failed_attempts=4 THEN 'TOO_MANY_ATTEMPTS' ELSE cause END
-WHERE org_id=CAST(@org_id::text AS uuid) AND id=CAST(@id::text AS uuid) AND state='PENDING' AND expires_at>clock_timestamp() AND failed_attempts<5;
+WHERE org_id=CAST(@org_id::text AS uuid) AND id=CAST(@id::text AS uuid) AND state='PENDING' AND expires_at>clock_timestamp() AND failed_attempts<5
+RETURNING state,revision,issuer_membership_id::text AS issuer_id,
+ COALESCE((SELECT COALESCE(m.account_id,m.account_tombstone)::text FROM org_memberships m WHERE m.org_id=org_invitations.org_id AND m.id=org_invitations.issuer_membership_id),'')::text AS issuer_account;
 -- name: ConsumeInvitation :execrows
 UPDATE org_invitations SET state= @state::text,revision=revision+1,cause= @cause::text WHERE org_id=CAST(@org_id::text AS uuid) AND id=CAST(@id::text AS uuid) AND state='PENDING' AND expires_at>clock_timestamp();
 -- name: ExistingInvitationAccountMember :one

@@ -211,3 +211,18 @@ test('a request for the complete export tells its owner and carries no value',as
  assert.deepEqual(listed.state.preferences.map(p=>[p.kind,p.mandatory]),[[kind.kind,true],[required,true],[optional,false]]);
  const substituted=fixture(()=>prefs([{...kind,mandatory:false}])).box;await substituted.preferences();assert.equal(substituted.state.preferences.length,0);
 });
+
+// BR-ORG-029 and BR-IDN-011: both are mandatory and say only what the server sent.
+test('the owners read a suspension and its reason, and the issuer reads that an invitation ended',async()=>{
+ const suspended='org.lifecycle.suspension_changed', locked='idn.invitation.locked';
+ const read=async(kind,params)=>{const {box}=fixture(()=>page([{...first,kind,template:kind,params}]));await box.list();return box.state.items[0];};
+ assert.deepEqual((({title,text})=>[title,text])(await read(suspended,{change:'SUSPENDED',reason:'BILLING'})),
+  ['Suspensão da empresa','O Abastevo suspendeu a empresa por situação da cobrança. Você pode consultar os registros permitidos.']);
+ assert.equal((await read(suspended,{change:'REACTIVATED',reason:'LEGAL'})).text,'Terminou a suspensão da empresa por exigência legal.');
+ assert.match((await read(locked,{})).text,/^Um convite que você enviou foi cancelado depois de cinco códigos errados\./);
+ for(const [kind,params] of [[suspended,{}],[suspended,{change:'SUSPENDED'}],[suspended,{change:'SUSPENDED',reason:'OTHER'}],[suspended,{change:'CLOSED',reason:'BILLING'}],
+  [suspended,{change:'SUSPENDED',reason:'BILLING',note:'x'}],[locked,{person:'x'}]])assert.equal(await read(kind,params),undefined);
+ const listed=fixture(()=>prefs([locked,suspended].map(kind=>({kind,mandatory:true,muted:false,revision:0})))).box;await listed.preferences();
+ assert.deepEqual(listed.state.preferences.map(p=>p.title),['Convites cancelados por códigos errados','Suspensão da empresa']);
+ const muted=fixture(()=>prefs([{kind:locked,mandatory:false,muted:true,revision:1}])).box;await muted.preferences();assert.equal(muted.state.preferences.length,0);
+});

@@ -77313,9 +77313,11 @@ components:
           type: string
           format: date-time
         notice_state:
+          description: SENT when the owners were told; an older retry still reads PENDING_NOTIFICATION_CORE.
           type: string
           enum:
           - PENDING_NOTIFICATION_CORE
+          - SENT
       required:
       - organization_id
       - state
@@ -77331,7 +77333,7 @@ components:
         suspension_reason: SECURITY
         period_id: 7b0e2a54-0000-4000-8000-000000000901
         effective_at: '2026-11-12T15:00:00Z'
-        notice_state: PENDING_NOTIFICATION_CORE
+        notice_state: SENT
     EnterpriseOwnershipTransferProposeRequest:
       type: object
       description: Request payload for proposing organization ownership transfer.

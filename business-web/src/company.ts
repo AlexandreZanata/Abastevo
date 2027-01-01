@@ -19,7 +19,7 @@ export function validGrant(value: unknown): value is InvitationGrant {
   const v = record(value);
   return typeof v.role === 'string' && Object.hasOwn(ROLES, v.role) && (v.scope === 'ORG' || v.scope === 'SELF') && (v.role !== 'OWNER' || v.scope === 'ORG');
 }
-const REASONS: Record<string,string> = {
+export const REASONS: Record<string,string> = {
   BILLING: 'situação da cobrança', TERMS: 'termos de uso', SECURITY: 'segurança',
   LEGAL: 'exigência legal', OWNER_REQUEST: 'solicitação do proprietário',
 };
