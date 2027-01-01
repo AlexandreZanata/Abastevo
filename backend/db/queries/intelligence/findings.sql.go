@@ -588,7 +588,7 @@ FROM accepted a JOIN accepted b ON (a.asset_id,a.product,a.unit,a.quantity,a.pai
 WHERE b.occurred_at>=$2::timestamptz AND NOT EXISTS (
  SELECT 1 FROM org_fueling_duplicate_decisions d WHERE d.org_id=a.org_id AND (d.fueling_id,d.other_id)=(LEAST(a.id,b.id),GREATEST(a.id,b.id))
   AND (d.revision,d.other_revision)=(CASE WHEN a.id<b.id THEN a.revision ELSE b.revision END,CASE WHEN a.id<b.id THEN b.revision ELSE a.revision END))
-ORDER BY b.occurred_at DESC,b.id,a.occurred_at DESC,a.id LIMIT $3
+ORDER BY b.occurred_at DESC,b.id,a.occurred_at DESC,a.id DESC LIMIT $3
 `
 
 type RepeatedFuelingsParams struct {

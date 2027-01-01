@@ -10227,9 +10227,10 @@ operator path; it does not enable anything by itself.
   records: the pair of fuelings, the reading, the fueling, or the fueling that
   closes a consumption interval. A pair is one question also when both reasons
   hold, the same values inside the window and the same receipt (B-BR-EMP-843),
-  which makes it `HIGH`. Each later fueling is asked once, beside the nearest
-  earlier one, so one invoice on many fuelings is one question for each of them
-  after the first. Two products of one vehicle inside the window share the
+  which makes it `HIGH`. Each check takes the nearest earlier match
+  for each later fueling. Both order equal instants by record identifier.
+  Identical pairs combine into one question. An intervening fueling can
+  produce a different nearest match for each check. Two products of one vehicle inside the window share the
   receipt of one stop and are no question (BR-FUEL-001). No document keeps a
   fiscal access key, so only the file
   is compared. An open or a decided finding of the same type,

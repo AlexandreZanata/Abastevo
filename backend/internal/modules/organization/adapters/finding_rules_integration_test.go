@@ -191,6 +191,21 @@ func TestEqualPairKeepsItsReceiptAroundAnotherFueling(t *testing.T) {
 	}
 }
 
+// FT-001: when the times tie, the amount and receipt checks must both
+// compare a fueling with its immediate predecessor in the same order.
+func TestEqualFuelingsWithOneTimeAndReceiptAskOncePerLaterFueling(t *testing.T) {
+	x := detectionFixture(t)
+	ids := []string{x.record(t, "20000", "184190000"), x.record(t, "20000", "184190000"), x.record(t, "20000", "184190000")}
+	slices.Sort(ids)
+	plantRow(t, x.f, `UPDATE org_fuelings SET occurred_at=(SELECT occurred_at FROM org_fuelings WHERE org_id=$1 AND id=$2) WHERE org_id=$1 AND id IN ($3, $4)`, x.scope.OrgID().String(), ids[0], ids[1], ids[2])
+	x.receipt(t, "same receipt", "STORED", ids...)
+	x.detect(t)
+	want := []string{"FT-001 fueling:" + ids[0] + ":" + ids[1] + " OPEN", "FT-001 fueling:" + ids[1] + ":" + ids[2] + " OPEN"}
+	if got := x.findings(t); got != strings.Join(want, "\n") {
+		t.Fatalf("want only the two consecutive pairs, got %s", got)
+	}
+}
+
 // moved places a fueling at another moment.
 func (x *detectionState) moved(t *testing.T, fueling, by string) {
 	t.Helper()
