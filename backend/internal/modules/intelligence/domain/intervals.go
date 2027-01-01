@@ -22,6 +22,11 @@ type FuelMeasurement struct {
 	Unordered                bool
 	Day                      string
 	Reading, Quantity, Cents int64
+	// TankGroup counts the tanks of the vehicle that take the same products,
+	// when there is more than one; Tank is the one this fueling names, or 0.
+	TankGroup, Tank int
+	// loneTank says that this full tank was the only full one of its group.
+	loneTank bool
 }
 
 // OrderImportedDays decides the order inside each day that has an imported
@@ -82,6 +87,40 @@ func (m FuelMeasurement) problem(hours bool) InsufficiencyReason {
 	return ""
 }
 
+// anchorTankGroups keeps as a full tank only the fueling that completed every
+// tank of its group at one reading; the other full tanks of the group count as
+// partial (BR-FUEL-036). Vehicles with one tank pass as they are.
+func anchorTankGroups(events []FuelMeasurement, hours bool) []FuelMeasurement {
+	if !slices.ContainsFunc(events, func(m FuelMeasurement) bool { return m.TankGroup > 1 }) {
+		return events
+	}
+	events = slices.Clone(events)
+	var at FuelMeasurement
+	full, done := map[int]bool{}, false
+	for i := range events {
+		m := &events[i]
+		if m.TankGroup < 2 {
+			continue
+		}
+		if m.AssetID != at.AssetID || m.Product != at.Product || m.Segment != at.Segment || m.Reading != at.Reading {
+			at, done = *m, false
+			clear(full)
+		}
+		if !m.Full || m.problem(hours) != "" {
+			continue
+		}
+		if m.Tank > 0 {
+			full[m.Tank] = true
+		}
+		if !done && len(full) == m.TankGroup {
+			done = true
+			continue
+		}
+		m.Full, m.loneTank = false, true
+	}
+	return events
+}
+
 // ConsumptionSpan is the evidence between two full tanks of one vehicle. With a
 // Reason it has no figure: usage, quantity and cost stay zero.
 type ConsumptionSpan struct {
@@ -107,6 +146,7 @@ type ConsumptionTail struct {
 // receipt identity. All intervening supplies must remain visible, including
 // ones waiting for review or without a linked reading (BR-FUEL-025..036).
 func ConsumptionSpans(events []FuelMeasurement, hours bool) ([]ConsumptionSpan, map[string]ConsumptionTail) {
+	events = anchorTankGroups(events, hours)
 	spans, tails := []ConsumptionSpan{}, map[string]ConsumptionTail{}
 	var opening FuelMeasurement
 	var span ConsumptionSpan
@@ -157,6 +197,8 @@ func ConsumptionSpans(events []FuelMeasurement, hours bool) ([]ConsumptionSpan, 
 		} else if m.Full {
 			// Without a start, the last full tank tells what was missing.
 			tail.Reason = problem
+		} else if m.loneTank {
+			tail.Reason = ReasonTankGroupNotAnchored
 		} else if tail.Reason == "" {
 			tail.Reason = ReasonNoFullTank
 		}

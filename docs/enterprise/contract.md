@@ -10610,10 +10610,14 @@ operator path; it does not enable anything by itself.
   shows one reason and no number: a fueling waiting for review, fuel that
   entered without an approved record, a missing, doubtful or decreasing
   reading, a changed meter, mixed fuels, a fuel the vehicle does not accept, a
-  second tank or energy source, or a method that does not cover the fuel. The
+  second energy source, or a method that does not cover the fuel. The
   count of such intervals stands beside the figure. What was recorded after the
   last full tank is shown as waiting, with the reason that will stop the next
-  interval. A vehicle that was never filled completely says so.
+  interval. A vehicle that was never filled completely says so. Tanks that take
+  the same products are one group (BR-FUEL-036): a full fueling names its tank
+  (`tank_number`), and the group is full when each of its tanks has a full
+  fueling at the same reading. Until then the full ones count as partial, and a
+  vehicle without a start says `TANK_GROUP_NOT_ANCHORED`.
 - **B-BR-EMP-743 — Warn about a late fueling (BR-FUEL-022).** A fueling whose
   signed operation first reached the server more than the limit of days after
   it happened is stored with `LATE_ENTRY`. It keeps its real instant and its

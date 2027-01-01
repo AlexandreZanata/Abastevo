@@ -2,6 +2,7 @@ package adapters
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"time"
 
@@ -174,7 +175,10 @@ func fuelIndicators(ctx context.Context, queries *intelligence.Queries, org stri
 		}
 		measurements = append(measurements, intel.FuelMeasurement{AssetID: r.AssetID, Product: r.Product, Unit: r.Unit, Segment: r.SegmentID,
 			HourMeter: r.HourMeter, Approved: approved && inUnit, Valid: r.ValidReading, SingleTank: r.SingleTank, Compatible: r.Compatible, Full: r.Fill == "FULL",
-			InPeriod: inPeriod, Reading: r.Reading, Quantity: r.Quantity, Cents: r.PaidCentavos})
+			InPeriod: inPeriod, Reading: r.Reading, Quantity: r.Quantity, Cents: r.PaidCentavos, Tank: int(r.TankNumber)})
+	}
+	if err := tankGroups(ctx, queries, org, measurements); err != nil {
+		return nil, err
 	}
 	values := []app.KPIValueView{volumeValue(purchases, fuels)}
 	intervals, excluded := intel.ClosedIntervals(measurements)
@@ -187,6 +191,34 @@ func fuelIndicators(ctx context.Context, queries *intelligence.Queries, org stri
 		}
 	}
 	return values, nil
+}
+
+// tankGroups marks the fuelings of the vehicles whose tanks all take the same
+// products: they are one group and not two energy sources (BR-FUEL-036).
+func tankGroups(ctx context.Context, queries *intelligence.Queries, org string, events []intel.FuelMeasurement) error {
+	if !slices.ContainsFunc(events, func(m intel.FuelMeasurement) bool { return !m.SingleTank }) {
+		return nil
+	}
+	rows, err := queries.FuelTankGroups(ctx, org)
+	if err != nil {
+		return err
+	}
+	groups := make(map[string][]int32, len(rows))
+	for _, r := range rows {
+		groups[r.AssetID] = r.Tanks
+	}
+	for i := range events {
+		m := &events[i]
+		tanks := groups[m.AssetID]
+		if len(tanks) == 0 {
+			continue
+		}
+		m.SingleTank, m.TankGroup = true, len(tanks)
+		if !slices.Contains(tanks, int32(m.Tank)) {
+			m.Tank = 0
+		}
+	}
+	return nil
 }
 
 // labelSmallSamples marks every rate with fewer observations than the company

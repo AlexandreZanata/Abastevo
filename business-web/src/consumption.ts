@@ -13,10 +13,11 @@ export const REASON = {
   METER_CHANGED: 'o medidor foi trocado',
   MIXED_PRODUCTS: 'houve mais de um combustível no mesmo tanque',
   PRODUCT_NOT_ACCEPTED: 'há combustível que o tanque cadastrado não aceita',
-  SHARED_USAGE: 'o cadastro tem mais de um tanque ou fonte de energia',
+  SHARED_USAGE: 'o cadastro tem tanques ou fontes de energia diferentes',
   CNG_METHOD_UNSUPPORTED: 'o cálculo ainda não atende GNV',
   METHOD_UNSUPPORTED: 'o cálculo ainda não atende esta unidade',
   NO_FULL_TANK: 'nenhum abastecimento completou o tanque',
+  TANK_GROUP_NOT_ANCHORED: 'nem todos os tanques do veículo ficaram cheios com a mesma leitura',
   IMPORTED_MIX: 'o intervalo mistura abastecimento registrado e histórico importado',
   IMPORTED_ORDER: 'há mais de um abastecimento no mesmo dia, e a planilha não diz a ordem',
 };

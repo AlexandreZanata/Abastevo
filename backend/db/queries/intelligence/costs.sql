@@ -47,7 +47,7 @@ SELECT f.asset_id::text AS asset_id,f.id::text AS id,f.product,f.unit,COALESCE(h
   WHERE (t.org_id,t.asset_id)=(f.org_id,f.asset_id) AND t.role<>'ADDITIVE'),false)::boolean AS single_tank,
  NOT EXISTS(SELECT 1 FROM org_fueling_warnings w WHERE (w.org_id,w.fueling_id,w.revision)=(f.org_id,f.id,f.revision)
   AND w.code='PRODUCT_NOT_ACCEPTED') AS compatible,
- e.reporting_day::text AS reporting_day,COALESCE(e.unit_id::text,'')::text AS unit_id
+ f.tank_number,e.reporting_day::text AS reporting_day,COALESCE(e.unit_id::text,'')::text AS unit_id
 FROM org_fuelings f
 JOIN org_expenses e ON (e.org_id,e.fueling_id)=(f.org_id,f.id)
 JOIN LATERAL (
@@ -64,7 +64,7 @@ SELECT x.asset_id::text,x.id::text,x.product,x.unit,x.quantity_milli,x.cost_cent
  x.occurred_at,0::smallint,0::bigint,''::text,false,false,true,
  COALESCE((SELECT count(*)=1 AND bool_and(t.unit='L') FROM org_asset_tanks t
   WHERE (t.org_id,t.asset_id)=(x.org_id,x.asset_id) AND t.role<>'ADDITIVE'),false),
- true,x.reporting_day::text,COALESCE(x.unit_id::text,'')::text
+ true,0,x.reporting_day::text,COALESCE(x.unit_id::text,'')::text
 FROM org_internal_fuelings x WHERE x.org_id=sqlc.arg(org_id)::text::uuid AND (sqlc.arg(asset_id)::text='' OR x.asset_id=NULLIF(sqlc.arg(asset_id)::text,'')::uuid)
  AND (COALESCE(cardinality(sqlc.arg(asset_ids)::text[]),0)=0 OR x.asset_id=ANY(sqlc.arg(asset_ids)::text[]::uuid[]))
  AND (sqlc.arg(additives)::boolean OR x.product<>'ARLA_32') AND x.occurred_at<=statement_timestamp()
@@ -120,6 +120,16 @@ LEFT JOIN LATERAL org_fueling_import_service(i.org_id,i.asset_id,i.meter_kind,i.
  CASE WHEN i.happened_at IS NULL THEN timezone(b.entry_zone,(i.happened_on+1)::timestamp) ELSE i.occurred_at+interval '1 minute' END) s ON true
 WHERE i.org_id=sqlc.arg(org_id)::text::uuid AND i.asset_id=ANY(sqlc.arg(asset_ids)::text[]::uuid[]) AND i.product<>'ARLA_32'
 ORDER BY i.asset_id,i.occurred_at,i.import_id,i.line_number;
+
+-- name: FuelTankGroups :many
+-- BR-FUEL-036. The numbers, as a fueling declares them, of the tanks of each
+-- vehicle that has several and whose tanks all take the same products.
+SELECT t.asset_id::text AS asset_id,array_agg(t.position+1 ORDER BY t.position)::int[] AS tanks
+FROM org_asset_tanks t
+JOIN LATERAL (SELECT string_agg(p.product,' ' ORDER BY p.product) AS accepted FROM org_asset_tank_products p
+ WHERE (p.org_id,p.asset_id,p.tank_position)=(t.org_id,t.asset_id,t.position)) a ON true
+WHERE t.org_id=sqlc.arg(org_id)::text::uuid AND t.role<>'ADDITIVE'
+GROUP BY t.asset_id HAVING count(*)>1 AND bool_and(t.unit='L') AND count(DISTINCT COALESCE(a.accepted,''))=1;
 
 -- name: ImportedFuelMonths :many
 -- What imported history cost in each month. It is never a recorded expense.

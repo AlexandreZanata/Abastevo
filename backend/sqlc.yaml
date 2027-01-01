@@ -1197,6 +1197,7 @@ sql:
       - db/migrations/000720_organization_finding_evidence.sql
       - db/migrations/000342_organization_asset_tenures.sql
       - db/migrations/000723_organization_asset_tenure_alerts.sql
+      - db/migrations/000561_fueling_tank_declaration.sql
     gen:
       go:
         package: intelligence

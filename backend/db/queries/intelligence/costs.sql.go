@@ -126,7 +126,7 @@ SELECT f.asset_id::text AS asset_id,f.id::text AS id,f.product,f.unit,COALESCE(h
   WHERE (t.org_id,t.asset_id)=(f.org_id,f.asset_id) AND t.role<>'ADDITIVE'),false)::boolean AS single_tank,
  NOT EXISTS(SELECT 1 FROM org_fueling_warnings w WHERE (w.org_id,w.fueling_id,w.revision)=(f.org_id,f.id,f.revision)
   AND w.code='PRODUCT_NOT_ACCEPTED') AS compatible,
- e.reporting_day::text AS reporting_day,COALESCE(e.unit_id::text,'')::text AS unit_id
+ f.tank_number,e.reporting_day::text AS reporting_day,COALESCE(e.unit_id::text,'')::text AS unit_id
 FROM org_fuelings f
 JOIN org_expenses e ON (e.org_id,e.fueling_id)=(f.org_id,f.id)
 JOIN LATERAL (
@@ -143,7 +143,7 @@ SELECT x.asset_id::text,x.id::text,x.product,x.unit,x.quantity_milli,x.cost_cent
  x.occurred_at,0::smallint,0::bigint,''::text,false,false,true,
  COALESCE((SELECT count(*)=1 AND bool_and(t.unit='L') FROM org_asset_tanks t
   WHERE (t.org_id,t.asset_id)=(x.org_id,x.asset_id) AND t.role<>'ADDITIVE'),false),
- true,x.reporting_day::text,COALESCE(x.unit_id::text,'')::text
+ true,0,x.reporting_day::text,COALESCE(x.unit_id::text,'')::text
 FROM org_internal_fuelings x WHERE x.org_id=$1::text::uuid AND ($2::text='' OR x.asset_id=NULLIF($2::text,'')::uuid)
  AND (COALESCE(cardinality($3::text[]),0)=0 OR x.asset_id=ANY($3::text[]::uuid[]))
  AND ($4::boolean OR x.product<>'ARLA_32') AND x.occurred_at<=statement_timestamp()
@@ -175,6 +175,7 @@ type FuelMeasurementsRow struct {
 	EnteredTank      bool               `json:"entered_tank"`
 	SingleTank       bool               `json:"single_tank"`
 	Compatible       bool               `json:"compatible"`
+	TankNumber       int32              `json:"tank_number"`
 	ReportingDay     string             `json:"reporting_day"`
 	UnitID           string             `json:"unit_id"`
 }
@@ -215,9 +216,46 @@ func (q *Queries) FuelMeasurements(ctx context.Context, arg FuelMeasurementsPara
 			&i.EnteredTank,
 			&i.SingleTank,
 			&i.Compatible,
+			&i.TankNumber,
 			&i.ReportingDay,
 			&i.UnitID,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const FuelTankGroups = `-- name: FuelTankGroups :many
+SELECT t.asset_id::text AS asset_id,array_agg(t.position+1 ORDER BY t.position)::int[] AS tanks
+FROM org_asset_tanks t
+JOIN LATERAL (SELECT string_agg(p.product,' ' ORDER BY p.product) AS accepted FROM org_asset_tank_products p
+ WHERE (p.org_id,p.asset_id,p.tank_position)=(t.org_id,t.asset_id,t.position)) a ON true
+WHERE t.org_id=$1::text::uuid AND t.role<>'ADDITIVE'
+GROUP BY t.asset_id HAVING count(*)>1 AND bool_and(t.unit='L') AND count(DISTINCT COALESCE(a.accepted,''))=1
+`
+
+type FuelTankGroupsRow struct {
+	AssetID string  `json:"asset_id"`
+	Tanks   []int32 `json:"tanks"`
+}
+
+// BR-FUEL-036. The numbers, as a fueling declares them, of the tanks of each
+// vehicle that has several and whose tanks all take the same products.
+func (q *Queries) FuelTankGroups(ctx context.Context, orgID string) ([]FuelTankGroupsRow, error) {
+	rows, err := q.db.Query(ctx, FuelTankGroups, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FuelTankGroupsRow
+	for rows.Next() {
+		var i FuelTankGroupsRow
+		if err := rows.Scan(&i.AssetID, &i.Tanks); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

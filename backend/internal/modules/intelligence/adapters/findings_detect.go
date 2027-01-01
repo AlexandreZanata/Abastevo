@@ -307,8 +307,11 @@ func measurements(ctx context.Context, q *intelligence.Queries, org string) (map
 		if r.EnteredTank {
 			when[r.ID] = r.OccurredAt.Time
 			events = append(events, intel.FuelMeasurement{ID: r.ID, AssetID: r.AssetID, Product: r.Product, Unit: r.Unit, Segment: r.SegmentID, HourMeter: r.HourMeter, Approved: r.State == "APPROVED",
-				Valid: r.ValidReading, SingleTank: r.SingleTank, Compatible: r.Compatible, Full: r.Fill == "FULL", InPeriod: true, Reading: r.Reading, Quantity: r.Quantity, Cents: r.PaidCentavos})
+				Valid: r.ValidReading, SingleTank: r.SingleTank, Compatible: r.Compatible, Full: r.Fill == "FULL", InPeriod: true, Reading: r.Reading, Quantity: r.Quantity, Cents: r.PaidCentavos, Tank: int(r.TankNumber)})
 		}
+	}
+	if err := tankGroups(ctx, q, org, events); err != nil {
+		return nil, nil, err
 	}
 	return when, events, nil
 }

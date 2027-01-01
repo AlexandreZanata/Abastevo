@@ -172,7 +172,8 @@ theorem no_quantity_makes_a_tank_full (hours : Bool) (m : Fuel) (q : Int) (h : m
     anchor hours { m with quantity := q } = false := by simp [anchor, h]
 
 /-- With a second tank or energy source on one meter, no fueling opens, closes or enters a figure, and when nothing
-else is missing the reason is `SHARED_USAGE`. An anchor of a whole tank group (BR-FUEL-036) does not exist. -/
+else is missing the reason is `SHARED_USAGE`. Tanks that take the same products are one group and reach this
+rule as `singleTank`, with one full tank for the whole group (BR-FUEL-036, `anchorTankGroups`). -/
 @[rule "BR-FUEL-035"]
 theorem a_second_tank_never_gives_a_figure (hours : Bool) (m : Fuel) (h : m.singleTank = false) :
     anchor hours m = false ∧ problem hours m ≠ none ∧
