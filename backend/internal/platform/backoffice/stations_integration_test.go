@@ -306,7 +306,7 @@ func TestStationClaims_BO33_BO36_ApprovalAndRepresentation(t *testing.T) {
 	}
 	badge := func(want bool) {
 		t.Helper()
-		got, err := (stationpg.ReviewDecisions{Pool: p.suite.Pool}).HasRepresentation(t.Context(), station, registeredCNPJ, func(context.Context, string) (bool, error) { return true, nil })
+		got, err := (stationpg.ReviewDecisions{Pool: p.suite.Pool}).HasRepresentation(t.Context(), station, registeredCNPJ, func(context.Context, string) (bool, error) { return true, nil }, func(context.Context, string) (bool, error) { return true, nil })
 		if err != nil || got != want {
 			t.Fatalf("representation shown %v, %v", got, err)
 		}

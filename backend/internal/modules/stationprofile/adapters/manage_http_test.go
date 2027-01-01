@@ -25,6 +25,7 @@ func manageTestPorts() application.ManagePorts {
 			return "04218406000104", true, nil
 		},
 		AccountLive: func(context.Context, string) (bool, error) { return true, nil },
+		StationOpen: func(context.Context, string) (bool, error) { return true, nil },
 		SubmitReply: func(_ context.Context, _, _, _, text string) (string, error) {
 			if len([]rune(text)) > 280 {
 				return "", errTextTooLong

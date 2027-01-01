@@ -2,17 +2,20 @@ package application
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	agreeapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/agreement/application"
 )
 
 // StationAuthority proves the station surface's live grant scope for the
-// agreement module (EMP-AGREE-002/005): the current grant, live account and
-// operator currency are rechecked exactly like the profile manage path.
+// agreement module (EMP-AGREE-002/005): the current grant, live account,
+// operator currency and open station are rechecked exactly like the profile manage path.
 type StationAuthority struct {
 	Grants      DecisionStore
 	OperatorOf  func(ctx context.Context, stationID string) (cnpj string, found bool, err error)
 	AccountLive func(ctx context.Context, accountID string) (bool, error)
+	StationOpen StationOpen
 }
 
 var _ agreeapp.StationAuthority = (*StationAuthority)(nil)
@@ -43,6 +46,11 @@ func (a StationAuthority) StationGrantTx(ctx context.Context, stationID, account
 	}
 	if !found || cnpj == "" || cnpj != grant.OperatorCNPJ {
 		return agreeapp.StationGrant{}, ErrManageStale
+	}
+	if err := a.StationOpen.require(ctx, stationID); errors.Is(err, ErrStationClosed) {
+		return agreeapp.StationGrant{}, fmt.Errorf("%w: %w", agreeapp.ErrConflict, err)
+	} else if err != nil {
+		return agreeapp.StationGrant{}, err
 	}
 	for _, granted := range grant.Scopes {
 		if granted == scope {

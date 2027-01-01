@@ -257,7 +257,7 @@ func writeCommerceJSON(w http.ResponseWriter, r *http.Request, status int, cache
 
 func writeCommerceError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
-	case errors.Is(err, application.ErrCommerceGrant), errors.Is(err, application.ErrCommerceStale), errors.Is(err, application.ErrAccountGone):
+	case errors.Is(err, application.ErrCommerceGrant), errors.Is(err, application.ErrCommerceStale), errors.Is(err, application.ErrStationClosed), errors.Is(err, application.ErrAccountGone):
 		httpapi.WriteError(w, r, http.StatusForbidden, "commerce.grant-required", "active price.publish scope required", nil)
 	case errors.Is(err, application.ErrCommerceNotFound), errors.Is(err, application.ErrClaimNotFound):
 		httpapi.WriteError(w, r, http.StatusNotFound, "commerce.not-found", "commercial record not found", nil)

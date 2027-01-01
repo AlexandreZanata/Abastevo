@@ -1017,6 +1017,19 @@ func (q *Queries) StationDetail(ctx context.Context, arg StationDetailParams) (S
 	return i, err
 }
 
+const stationOpen = `-- name: StationOpen :one
+SELECT EXISTS(SELECT 1 FROM directory_stations WHERE id = $1 AND status NOT IN ('suspended', 'revoked'))
+`
+
+// The catalog lists the station: neither suspended nor revoked, as the lists
+// and searches read it.
+func (q *Queries) StationOpen(ctx context.Context, id pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, stationOpen, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const stationPairDistanceM = `-- name: StationPairDistanceM :one
 SELECT ST_Distance(a.current_point, b.current_point) AS distance_m
 FROM directory_stations AS a

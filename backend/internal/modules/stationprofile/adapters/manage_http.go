@@ -121,6 +121,8 @@ func failManage(w http.ResponseWriter, r *http.Request, err error) {
 		httpapi.WriteError(w, r, http.StatusForbidden, "profile.forbidden", "no approved scope for this action", nil)
 	case errors.Is(err, application.ErrManageStale):
 		httpapi.WriteError(w, r, http.StatusConflict, "profile.stale", "operator changed, reload and retry", nil)
+	case errors.Is(err, application.ErrStationClosed):
+		httpapi.WriteError(w, r, http.StatusConflict, "profile.authority-not-applicable", "the station is not open in the catalog", nil)
 	case errors.Is(err, application.ErrManageFields):
 		httpapi.WriteError(w, r, http.StatusBadRequest, "profile.invalid-fields", "business fields outside the frozen policy", nil)
 	case errors.Is(err, application.ErrManageVersion):

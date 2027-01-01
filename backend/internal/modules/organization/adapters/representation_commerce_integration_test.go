@@ -32,6 +32,7 @@ func representationFacts(t *testing.T, pool *pgxpool.Pool, org, station string) 
 		t.Fatal(err)
 	}
 	badge, err := (profileadapters.ReviewDecisions{Pool: pool}).HasRepresentation(t.Context(), station, "04218406000104",
+		func(context.Context, string) (bool, error) { return true, nil },
 		func(context.Context, string) (bool, error) { return true, nil })
 	if err != nil || !badge {
 		t.Fatal("the badge left the station", badge, err)
