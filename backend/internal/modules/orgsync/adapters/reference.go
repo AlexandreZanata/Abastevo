@@ -54,7 +54,7 @@ func referenceCovered(scope kernel.OrgScope, member string, authority access.Aut
 	return covered, true
 }
 
-func (s *ReferenceStore) PullReference(ctx context.Context, source app.Source, cursor *app.ReferenceCursor) (app.ReferenceFeed, error) {
+func (s *ReferenceStore) PullReference(ctx context.Context, source app.Source, cursor *app.ReferenceCursor, equipment bool) (app.ReferenceFeed, error) {
 	if s == nil || s.Pool == nil || s.Confirm == nil || s.Authority == nil || nilPort(s.Assets) || s.NewEpoch == nil || len(s.Secret) < 32 || source.Validate() != nil {
 		return app.ReferenceFeed{}, app.ErrUnavailable
 	}
@@ -153,6 +153,9 @@ func (s *ReferenceStore) PullReference(ctx context.Context, source app.Source, c
 			feed.Mode, feed.Reason = app.ReferenceReset, app.ReferenceExpired
 		case cursor.Revision > revision:
 			feed.Mode, feed.Reason = app.ReferenceReset, app.ReferenceAhead
+		case equipment && !cursor.Equipment:
+			// A delta never brings the tanks of a vehicle that did not change.
+			feed.Mode, feed.Reason = app.ReferenceReset, app.ReferenceExpired
 		default:
 			from = cursor.Revision
 			feed.FromRevision = &from
@@ -181,7 +184,7 @@ func (s *ReferenceStore) PullReference(ctx context.Context, source app.Source, c
 			return e
 		}
 		feed.ConfirmedAt = confirmed
-		feed.Cursor, e = app.SignReferenceCursor(s.Secret, app.ReferenceCursor{OrgID: org, MembershipID: member, EnrollmentID: source.EnrollmentID, Epoch: headEpoch, Revision: revision})
+		feed.Cursor, e = app.SignReferenceCursor(s.Secret, app.ReferenceCursor{OrgID: org, MembershipID: member, EnrollmentID: source.EnrollmentID, Epoch: headEpoch, Revision: revision, Equipment: equipment})
 		return e
 	})
 	if err != nil {

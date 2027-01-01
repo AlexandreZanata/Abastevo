@@ -38784,7 +38784,8 @@ paths:
         a DELETE tombstone reaches every older cursor. The opaque cursor is server-signed and bound to organization,
         membership, enrollment and feed epoch; one that does not verify for the requesting period is NOT_FOUND. No cursor,
         another epoch or a cursor ahead of the feed answers RESET; no covering grant answers RESET with reason FORBIDDEN
-        and no entities. confirmed_at is the server clock. With a trip_id and a null cursor the same proof instead
+        and no entities. equipment with a cursor of a copy that was made without it answers one RESET with reason
+        CURSOR_EXPIRED, and the next pull is a delta again. confirmed_at is the server clock. With a trip_id and a null cursor the same proof instead
         requests the field reference of the caller's own running or paused trip. Other trips are unavailable.
       security: []
       parameters:

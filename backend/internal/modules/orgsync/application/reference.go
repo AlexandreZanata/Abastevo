@@ -112,6 +112,9 @@ type ReferenceChange struct {
 type ReferenceCursor struct {
 	OrgID, MembershipID, EnrollmentID, Epoch string
 	Revision                                 int64
+	// Equipment says that the copy named by the cursor was delivered with the
+	// tanks and the latest readings (B-BR-EMP-338).
+	Equipment bool
 }
 
 type ReferenceFeed struct {
@@ -124,7 +127,9 @@ type ReferenceFeed struct {
 }
 
 type ReferenceRepository interface {
-	PullReference(context.Context, Source, *ReferenceCursor) (ReferenceFeed, error)
+	// PullReference answers what changed after the cursor; equipment says that
+	// the caller will deliver the tanks and the latest readings.
+	PullReference(ctx context.Context, source Source, cursor *ReferenceCursor, equipment bool) (ReferenceFeed, error)
 }
 
 // Digest is the SHA-256 of the canonical JSON projection.
@@ -174,6 +179,9 @@ type referenceCursorWire struct {
 	EnrollmentID string `json:"e"`
 	Epoch        string `json:"p"`
 	Revision     int64  `json:"r"`
+	// Absent when false: a phone that never asks for the equipment keeps the
+	// cursor that the previous server version also opens.
+	Equipment bool `json:"q,omitempty"`
 }
 
 func (cursor ReferenceCursor) valid() bool {
@@ -191,7 +199,7 @@ func SignReferenceCursor(secret []byte, cursor ReferenceCursor) (string, error) 
 	if len(secret) < 32 || !cursor.valid() {
 		return "", ErrUnavailable
 	}
-	payload, err := json.Marshal(referenceCursorWire{Version: 1, OrgID: cursor.OrgID, MembershipID: cursor.MembershipID, EnrollmentID: cursor.EnrollmentID, Epoch: cursor.Epoch, Revision: cursor.Revision})
+	payload, err := json.Marshal(referenceCursorWire{Version: 1, OrgID: cursor.OrgID, MembershipID: cursor.MembershipID, EnrollmentID: cursor.EnrollmentID, Epoch: cursor.Epoch, Revision: cursor.Revision, Equipment: cursor.Equipment})
 	if err != nil {
 		return "", ErrUnavailable
 	}
@@ -216,7 +224,7 @@ func OpenReferenceCursor(secret []byte, raw string) (ReferenceCursor, error) {
 	if decoder.Decode(&v) != nil || v.Version != 1 {
 		return ReferenceCursor{}, ErrReferenceCursor
 	}
-	cursor := ReferenceCursor{OrgID: v.OrgID, MembershipID: v.MembershipID, EnrollmentID: v.EnrollmentID, Epoch: v.Epoch, Revision: v.Revision}
+	cursor := ReferenceCursor{OrgID: v.OrgID, MembershipID: v.MembershipID, EnrollmentID: v.EnrollmentID, Epoch: v.Epoch, Revision: v.Revision, Equipment: v.Equipment}
 	if !cursor.valid() {
 		return ReferenceCursor{}, ErrReferenceCursor
 	}

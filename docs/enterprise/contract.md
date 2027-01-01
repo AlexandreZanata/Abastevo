@@ -5432,6 +5432,10 @@ Evidence.
   modulus, installation instant, open segment) and the covering assignment's
   kind and end. Nothing else is cached: no serial number, unit, cost centre,
   acquisition, value, other drivers, reservations or readings (BR-PRIV-003).
+  Only a request that says `equipment: true` also receives the equipment:
+  the tanks (position, role, capacity, unit, products) and the latest
+  reading of each open segment. Without it the answer never has those keys,
+  because an older app refuses a key that it does not know.
 - **B-BR-EMP-337 — Cached data is a read copy, never authority.** Every
   response carries `confirmed_at`, the database clock after the final source
   check; the client shows that age and replaces nothing on its own clock.
@@ -5441,7 +5445,8 @@ Evidence.
   signed device route with the current exact enrollment. The cursor is opaque
   and server-signed, and binds organization, membership, enrollment, feed
   epoch and revision; a cursor that does not verify for the exact requesting
-  period is `NOT_FOUND` and reveals nothing.
+  period is `NOT_FOUND` and reveals nothing. It also says whether the copy
+  that it names was delivered with the equipment.
 - **B-BR-EMP-339 — Monotonic revisions with durable tombstones.** Each member
   has one feed whose revision only grows. A pull appends one revision per
   changed entity (an upsert when its minimised content changed, a `DELETE`
@@ -5455,7 +5460,11 @@ Evidence.
   complete current set; a member who no longer holds any covering
   `fleet.asset.read` grant gets `RESET` with reason `FORBIDDEN` and no
   entities, so the client must drop every cached entity of that partition and
-  never keeps the old data.
+  never keeps the old data. A delta cannot complete a copy that was made
+  without the equipment: when `equipment: true` arrives with a cursor that
+  does not say that the copy has it, the answer is one `RESET` with reason
+  `CURSOR_EXPIRED` and the complete set, and its cursor says so. The next
+  pull is a delta again.
 - **B-BR-EMP-341 — Closed, versioned entity set.** Entity types are a closed
   set versioned with the response (`asset` today). Checklist templates
   (EMP-CHECK-001) and availability join only as new entity types through their
