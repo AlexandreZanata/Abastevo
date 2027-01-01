@@ -317,6 +317,10 @@ class Statuses(unittest.TestCase):
         files = report.finish()[0]
         text = files["report.md"].decode()
         self.assertIn("\n| places | divergence | 9 | 1 | 2 | 3 | — |\n", text)
+        heading = "check | status | class | source | month | code | place | type"
+        self.assertIn(
+            f"\n| {heading} | expected | observed | difference | relative |\n", text
+        )
         classes = json.loads(files["report.json"])["classes"]
         self.assertEqual(classes, {"synthetic": 6})
 

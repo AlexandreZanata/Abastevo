@@ -67,6 +67,7 @@ class Verified(Case):
         view.exchanged(MONTH, {CITY: moved})
         (row,) = rows(view.report, "looks-like-another-place")
         self.assertEqual(row["note"], f"closer to {OTHER}")
+        self.assertEqual((row["expected"], row["observed"]), (2000, 4000))
         for count, noted in ((3000, False), (3001, True)):
             view = self.view()
             view.type_series("2026-09", fill(1000, 4000))
