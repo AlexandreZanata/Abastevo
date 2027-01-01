@@ -80125,7 +80125,7 @@ components:
     EnterpriseFindingSettings:
       type: object
       additionalProperties: false
-      required: [revision, reference_source, enabled_types, limits, duplicate_window_minutes, max_speed_kmh, tank_tolerance_percent, outlier_threshold_percent, doc_quantity_tolerance_percent, doc_date_tolerance_days, price_threshold_percent, price_min_diff_cents, late_entry_days, missing_reading_days]
+      required: [revision, reference_source, enabled_types, limits, duplicate_window_minutes, max_speed_kmh, tank_tolerance_percent, outlier_threshold_percent, doc_quantity_tolerance_percent, doc_date_tolerance_days, price_threshold_percent, price_min_diff_cents, late_entry_days, min_sample_intervals, missing_reading_days]
       properties:
         revision: {type: integer, format: int64, minimum: 0}
         reference_source: {type: string, enum: [OFFICIAL, COMMUNITY, ANNOUNCED, NEGOTIATED]}
@@ -80144,7 +80144,7 @@ components:
         limits:
           type: object
           additionalProperties: false
-          required: [duplicate_window_minutes, max_speed_kmh, tank_tolerance_percent, outlier_threshold_percent, doc_quantity_tolerance_percent, doc_date_tolerance_days, price_threshold_percent, price_min_diff_cents, late_entry_days, missing_reading_days]
+          required: [duplicate_window_minutes, max_speed_kmh, tank_tolerance_percent, outlier_threshold_percent, doc_quantity_tolerance_percent, doc_date_tolerance_days, price_threshold_percent, price_min_diff_cents, late_entry_days, min_sample_intervals, missing_reading_days]
           properties:
             duplicate_window_minutes: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
             max_speed_kmh: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
