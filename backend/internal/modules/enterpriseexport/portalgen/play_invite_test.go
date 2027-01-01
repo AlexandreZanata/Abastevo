@@ -32,6 +32,18 @@ func TestPlayInviteRequiresPublicPriceOrStationOnSharedSite(t *testing.T) {
 			pages := portalPages(t, out)
 			checkPlayInvites(t, pages, tc.enabled)
 			for path, body := range pages {
+				global := tc.site == site && tc.landing == site
+				if strings.Count(body, `<footer class="footer">`) != 1 || strings.Contains(body, `class="footer-states"`) != global {
+					t.Fatalf("unexpected global navigation on %s", path)
+				}
+				if global {
+					_, footer, _ := strings.Cut(body, `<footer class="footer">`)
+					if strings.Count(footer, "<li>") != 27 || strings.Count(footer, "<nav ") != 6 || !strings.Contains(footer, "https://developers.abastevo.com.br/developers/") {
+						t.Fatalf("incomplete site footer on %s", path)
+					}
+				}
+			}
+			for path, body := range pages {
 				for _, asset := range []string{"/assets/navigation.20813bbe.css", "/assets/navigation.04319bdd.js"} {
 					if shared := tc.site == tc.landing; shared != strings.Contains(body, asset) {
 						t.Fatalf("unexpected navigation assets for %s", path)

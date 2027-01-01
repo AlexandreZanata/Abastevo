@@ -1,0 +1,19 @@
+/* Global navigation on the landing, price portal and API documentation. */
+.footer .footer-cols-hubs { overflow-wrap: anywhere; }
+.footer .footer-cols-hubs h2 { font: 700 1.125rem/1.25 Manrope,sans-serif; color: white; letter-spacing: normal; }
+.footer .footer-cols-hubs a { line-height: 1.45; }
+.footer .footer-tagline, .footer .footer-legal p { margin: 0; line-height: 1.6; }
+.footer .footer-legal p { max-width: none; }
+.footer .brand-word { width: auto; height: .95rem; filter: brightness(0) invert(1); }
+.footer .footer-cols-hubs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.footer .footer-col-precos { grid-column: 1 / -1; }
+.footer .footer-states { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; margin: .5rem 0 0; padding: 0; list-style: none; }
+.footer .footer-states li { margin: 0; }
+.footer .footer-states a { min-height: 36px; font-size: .9375rem; }
+@media (min-width: 48rem) { .footer .footer-states { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 64rem) {
+  .footer .footer-cols-hubs { grid-template-columns: 2.2fr repeat(5, minmax(0, 1fr)); }
+  .footer .footer-col-precos { grid-column: auto; }
+  .footer .footer-states { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media print { .footer .footer-cols-hubs { display: none; } }

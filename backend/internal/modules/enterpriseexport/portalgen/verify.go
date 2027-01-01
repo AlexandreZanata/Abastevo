@@ -91,6 +91,7 @@ var LandingRoutes = map[string]bool{
 	"/favicon.ico": true,
 	"/assets/art/invite-map-930w.a13d62ce.webp":  true,
 	"/assets/art/guide-pumps-480w.bdc1b4e4.webp": true, "/assets/art/guide-pumps-789w.4fb88e58.webp": true,
+	"/assets/brand/abastevo-logo.svg": true, "/assets/brand/abastevo-wordmark.svg": true,
 	"/assets/brand/favicon.svg": true, "/assets/brand/favicon-dark.svg": true,
 	"/": true, "/en/": true, "/es/": true, "/en/guides/": true, "/es/guias/": true, "/en/tools/": true, "/es/herramientas/": true,
 	"/en/about/": true, "/es/sobre/": true, "/en/editorial-policy/": true, "/es/politica-editorial/": true, "/como-usar/": true, "/guias/": true, "/privacidade/": true,

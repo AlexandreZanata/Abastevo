@@ -366,6 +366,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .links a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .links a:hover::after { transform: translateX(3px); }
 
+.portal-provenance { font-size: .875rem; color: var(--muted); padding-bottom: 2rem; }
+.portal-provenance p { margin: .25rem 0; }
 /* Footer: same black multi-column footer as the landing home. */
 .footer { margin-top: auto; padding-block: clamp(3rem, 7vw, 5rem) 2.5rem; background: #000000; color: #ffffff; }
 .footer-top { display: grid; gap: 1.25rem; margin-bottom: 3rem; }

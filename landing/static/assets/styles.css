@@ -1791,18 +1791,6 @@ html:has(dialog.sheet[open]) { overflow: hidden; }
 .app-invite { margin-block: 2rem; }
 .tool-article .app-invite { max-width: 48rem; }
 
-/* SEO-15: home hubs and footer hub columns. */
-.landing-home .footer-cols-hubs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.landing-home .footer-col-precos { grid-column: 1 / -1; }
-.landing-home .footer-states { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; margin-top: .5rem; padding: 0; list-style: none; }
-.landing-home .footer-states a { min-height: 36px; font-size: .9375rem; }
-@media (min-width: 48rem) { .landing-home .footer-states { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (min-width: 64rem) {
-  .landing-home .footer-cols-hubs { grid-template-columns: 2.2fr repeat(5, minmax(0, 1fr)); }
-  .landing-home .footer-col-precos { grid-column: auto; }
-  .landing-home .footer-states { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-
 /* LH11: 9:16 app captures (17 Nov 2026) and section polish. Every authentic
    capture shares one device frame: black ring, rounded corners, no retouching. */
 

@@ -14873,3 +14873,19 @@ AV-014532	add	portal	css	.invite-wide	backend/internal/modules/enterpriseexport/
 AV-014533	add	portal	element	#app-invite-title	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.html
 AV-014534	add	portal	element	aside.app-invite	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.html
 AV-014535	add	portal	page	internal/modules/enterpriseexport/portalgen/assets/app-invite.html	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.html
+AV-007912	move	portal	css	.footer .footer-col-precos	backend/internal/modules/enterpriseexport/portalgen/assets/site-footer.css
+AV-007917	move	portal	css	.footer .footer-cols-hubs	backend/internal/modules/enterpriseexport/portalgen/assets/site-footer.css
+AV-007919	move	portal	css	.footer .footer-states	backend/internal/modules/enterpriseexport/portalgen/assets/site-footer.css
+AV-007920	move	portal	css	.footer .footer-states a	backend/internal/modules/enterpriseexport/portalgen/assets/site-footer.css
+AV-008923	move	portal	element	footer.footer	backend/internal/modules/enterpriseexport/portalgen/assets/site-footer.html
+AV-014536	add	portal	css	.portal-provenance	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-014537	add	portal	css	.portal-provenance p	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-014538	add	portal	css	.footer .brand-word	backend/internal/modules/enterpriseexport/portalgen/assets/site-footer.css
+AV-014539	add	portal	css	.footer .footer-cols-hubs a	backend/internal/modules/enterpriseexport/portalgen/assets/site-footer.css
+AV-014540	add	portal	css	.footer .footer-cols-hubs h2	backend/internal/modules/enterpriseexport/portalgen/assets/site-footer.css
+AV-014541	add	portal	css	.footer .footer-legal p	backend/internal/modules/enterpriseexport/portalgen/assets/site-footer.css
+AV-014542	add	portal	css	.footer .footer-tagline	backend/internal/modules/enterpriseexport/portalgen/assets/site-footer.css
+AV-014543	add	portal	element	nav	backend/internal/modules/enterpriseexport/portalgen/assets/site-footer.html
+AV-014544	add	portal	element	nav.footer-col-precos	backend/internal/modules/enterpriseexport/portalgen/assets/site-footer.html
+AV-014545	add	portal	page	internal/modules/enterpriseexport/portalgen/assets/site-footer.html	backend/internal/modules/enterpriseexport/portalgen/assets/site-footer.html
+AV-014546	add	portal	css	.footer .footer-states li	backend/internal/modules/enterpriseexport/portalgen/assets/site-footer.css

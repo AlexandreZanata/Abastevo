@@ -19,7 +19,6 @@ import {
   renderTool,
   renderPage,
   renderTutorial,
-  renderFooterColumns,
   renderHomeMain,
   formatDateLong,
   t,
@@ -449,7 +448,8 @@ export function build(options = {}) {
     }
     const pickerStyles = fs.readFileSync(path.join(staticDir, 'assets', 'language-picker.css'));
     const navigationStyles = fs.readFileSync(path.join(staticDir, 'assets', 'navigation.css'));
-    const cssContent = Buffer.concat([fs.readFileSync(cssPath), fs.readFileSync(path.join(sharedAssets, 'app-invite.css')), Buffer.from('\n'), pickerStyles, Buffer.from('\n'), navigationStyles]);
+    const cssContent = Buffer.concat([fs.readFileSync(cssPath), fs.readFileSync(path.join(sharedAssets, 'app-invite.css')),
+      fs.readFileSync(path.join(sharedAssets, 'site-footer.css')), Buffer.from('\n'), pickerStyles, Buffer.from('\n'), navigationStyles]);
     const cssHash = computeHash(cssContent);
     const fingerprintedCssName = `styles.${cssHash}.css`;
 
@@ -611,7 +611,7 @@ export function build(options = {}) {
     const homeTemplate = readStatic('index.html');
     const mainTemplate = homeTemplate.match(/<main\b[\s\S]*?<\/main>/)?.[0];
     if (!mainTemplate) throw new Error('Canonical home main missing');
-    const footerMarker = '<!-- FOOTER_COLUMNS -->';
+    const footerMarker = '<!-- SITE_FOOTER -->';
     if (!homeTemplate.includes(footerMarker)) throw new Error('index.html: missing ' + footerMarker);
     const homeMeta = {
       title: htmlTitle(t(defaultLocale, 'home.title')),
@@ -626,7 +626,7 @@ export function build(options = {}) {
       .replaceAll(/\{\{HOME_META:(title|description)\}\}/g, (_, key) => escapeHtml(homeMeta[key]))
       .replaceAll(/\{\{HOME_JSON:(title|description)\}\}/g, (_, key) => JSON.stringify(homeMeta[key]).replaceAll('<', '\\u003c'))
       .replace(mainTemplate, () => renderHomeMain(mainTemplate, site, defaultLocale, storeState))
-      .replace(footerMarker, () => renderFooterColumns(site, defaultLocale));
+      .replace(footerMarker, () => renderLocalizedFooter(site, defaultLocale));
     // Qualify home-section links for nested URLs.
     const sharedChrome = (tag) => {
       const block = homeHtml.match(new RegExp(`<${tag}\\b[\\s\\S]*?</${tag}>`))?.[0];

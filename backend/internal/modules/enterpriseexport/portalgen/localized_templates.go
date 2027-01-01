@@ -85,6 +85,14 @@ const localizedTemplates = `
     {{if .Survey.Start}}{{template "localizedPriceSource" .}}{{end}}
     {{end}}{{template "modules" .}}
   </main>
+  {{if publicSite}}
+  <div class="wrap portal-provenance">
+        <p>{{if or .Enforcement .EnforcementRecord}}{{template "localizedFinesSource" $locale}}. {{else}}{{msg $locale "description.source"}} {{end}}{{msg $locale "footer.license"}}</p>
+        <p>{{msg $locale "publication.label"}} {{.PublishedAt}} {{if not (or .Enforcement .EnforcementRecord)}} · {{msg $locale "period.label"}} {{.Period}}{{end}}</p>
+        <p>{{msg $locale "disclosure"}}</p>
+  </div>
+  {{template "publicFooter" .}}
+  {{else}}
   <footer class="footer">
     <div class="wrap">
       <p class="footer-tagline">{{msg $locale "footer"}}</p>
@@ -98,6 +106,7 @@ const localizedTemplates = `
       </div>
     </div>
   </footer>
+  {{end}}
 </body>
 </html>
 {{end}}

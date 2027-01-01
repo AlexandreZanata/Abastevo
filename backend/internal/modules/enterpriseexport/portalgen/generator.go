@@ -23,6 +23,12 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 )
 
+//go:embed assets/site-footer.html
+var footerTemplate string
+
+//go:embed assets/site-footer.css
+var footerCSS []byte
+
 //go:embed assets/app-invite.html
 var inviteTemplate string
 
@@ -34,7 +40,7 @@ func portalStyles() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return append(css, inviteCSS...), nil
+	return bytes.Join([][]byte{css, inviteCSS, footerCSS}, []byte("\n")), nil
 }
 
 //go:embed assets/portal.css
@@ -188,11 +194,16 @@ type playInvitation struct {
 	Title, ShortTitle, Body, ShortBody, Action, Detail, Benefit, Href string
 }
 
+// Portable exports must not navigate into the live site.
+func (g *generator) publicSite() bool {
+	const origin = "https://abastevo.com.br"
+	return g.siteURL == origin && g.opts.LandingURL == origin && !g.opts.OfficialOnly
+}
+
 // The shared public site ships the verified listing. Portable exports and
 // previews do not inherit the site's store link. Never forward a data route.
 func (g *generator) playInvite(view routedPage) *playInvitation {
-	const origin = "https://abastevo.com.br"
-	if g.siteURL != origin || g.opts.LandingURL != origin || g.opts.OfficialOnly {
+	if !g.publicSite() {
 		return nil
 	}
 	page := view.page()
@@ -598,6 +609,7 @@ func Generate(opts Options) (Result, error) {
 		"frequencyLabel":   func(r *gasolineFrequency) string { return r.label(g.locales[defaultPortalLocale]) },
 		"stationFrequency": func(r *gasolineFrequency) *gasolineFrequencyView { return r.view(g.locales[defaultPortalLocale]) },
 		"playInvite":       g.playInvite,
+		"publicSite":       g.publicSite,
 		"tabTitle":         tabTitle,
 		"crumbTrail":       func(label string, items []crumb) crumbTrail { return crumbTrail{Label: label, Items: items} },
 		"group":            func(n int) string { return groupThousands(int64(n)) },

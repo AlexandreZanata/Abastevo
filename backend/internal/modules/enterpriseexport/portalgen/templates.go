@@ -118,6 +118,15 @@ const templates = `
 </details>{{end}}{{end}}
 
 {{define "foot"}}
+  {{if publicSite}}
+  <div class="wrap portal-provenance">
+        <p>{{template "anpPriceSource"}}. Cálculo e exibição: Abastevo.</p>
+        <p>Publicação Abastevo: {{if .PublishedAt}}{{.PublishedAt}}{{else}}não publicada{{end}} · Pesquisa: {{if .Period}}{{.Period}}{{else}}sem pesquisa publicada{{end}}</p>
+        <p>Não afiliado à ANP. Código sob licença de atribuição visível Abastevo. Dados datados; não é preço ao vivo.</p>
+        <p><a href="/dados/">Baixar dados públicos</a> · <a href="/curiosidades/">Perguntas aprovadas</a></p>
+  </div>
+  {{template "publicFooter" .}}
+  {{else}}
   <footer class="footer">
     <div class="wrap">
       <div class="footer-top">
@@ -144,6 +153,7 @@ const templates = `
       </div>
     </div>
   </footer>
+  {{end}}
   {{if .ScriptURL}}<script type="module" src="{{.ScriptURL}}" defer></script>{{end}}
 </body>
 </html>{{end}}

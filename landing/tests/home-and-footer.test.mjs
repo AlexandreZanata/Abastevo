@@ -8,6 +8,7 @@ import { build } from '../scripts/build.mjs';
 import { listHtmlPages } from '../scripts/check.mjs';
 import { STATES, STATE_REGIONS } from '../scripts/content/data.mjs';
 import { loadSite } from '../scripts/content/site.mjs';
+import { footerFile, portalFooter, publicFooter, publicSite } from '../scripts/site-footer.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'abastevo-home-'));
@@ -109,4 +110,19 @@ test('every landing page carries the shared footer hubs, with the forum link', (
 test('the shared header links the tools hub', () => {
   assert.match(home, /<nav class="topnav"[\s\S]*?<a href="\/ferramentas\/">Ferramentas<\/a>[\s\S]*?<\/nav>/);
   assert.match(home, /<nav class="site-nav"[\s\S]*?<a href="\/ferramentas\/">Ferramentas<\/a>[\s\S]*?<\/nav>/);
+});
+
+test('the public portal embeds exactly the three canonical footers', () => {
+  const site = loadSite(root);
+  const published = portalFooter(publicSite());
+  assert.match(published, /abastevo\.com\.br\/mercado\//);
+  assert.equal(fs.readFileSync(footerFile, 'utf8'), published, 'run node landing/scripts/site-footer.mjs');
+  for (const [code, prefix] of [['pt-BR', ''], ['en', 'en/'], ['es', 'es/']]) {
+    const page = fs.readFileSync(path.join(outDir, prefix, 'index.html'), 'utf8');
+    const actual = page.match(/<footer\b[\s\S]*?<\/footer>/)[0].replaceAll('href="#', 'href="/#')
+      .replaceAll('href="/', 'href="https://abastevo.com.br/').replace(/>\s+</g, '><');
+    assert.equal(actual, publicFooter(site, code));
+    assert.equal(actual.match(/<nav /g).length, 6);
+    assert.equal(actual.match(/<li>/g).length, 27);
+  }
 });

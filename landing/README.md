@@ -118,6 +118,19 @@ package, hosted script or web storage is involved.
 
 ## Shared public navigation
 
+The public landing, price portal and API docs share the six-column footer
+from `renderLocalizedFooter`. After a change to its routes, translations or
+markup, run `node landing/scripts/site-footer.mjs` from the repository root
+to refresh the worker's embedded offline copy. The landing test suite checks
+it against the full public manifest including Mercado. Each price page
+preserves its source and publication dates outside the navigation.
+
+Both builds consume the invitation template, styles and footer grid in
+`backend/internal/modules/enterpriseexport/portalgen/assets/`. Keep the
+map fingerprint in sync with the art manifest and portal route allowlist.
+After any frontend change, sync the visual library and run
+`python3 scripts/visual_library check` before delivery.
+
 The build bundles `static/assets/navigation.js` and `navigation.css` into the
 landing and emits their fingerprinted versions for the same-origin portal.
 When changing either, update the pinned filenames in the portal templates,
