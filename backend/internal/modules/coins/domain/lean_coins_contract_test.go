@@ -123,7 +123,7 @@ func TestLeanContractVisitRelease(t *testing.T) {
 			ReleaseAt: leanTime(c.ReleaseAt), PricesLeft: c.Prices, Disputed: c.Disputed, Confirmed: c.Confirmed,
 			Suspended: c.Suspended, Blocked: c.Blocked,
 		}, leanTime(c.Now))
-		return out{step.Credit, step.Close, step.Reason, step.ReviewEnded}
+		return out(step)
 	})
 }
 
