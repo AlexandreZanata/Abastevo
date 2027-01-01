@@ -11,6 +11,7 @@ from collections import Counter
 from datetime import date, datetime, timezone
 from functools import lru_cache
 from html.parser import HTMLParser
+from http.client import HTTPException
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
@@ -307,16 +308,25 @@ class OfficialRedirect(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, official(newurl))
 
 
+def whole(response, received, listed=None):
+    """A body shorter than announced is a cut connection, not another file."""
+    announced = response.headers.get("Content-Length") or listed
+    if announced and received < int(announced):
+        raise ConnectionError("the connection closed in the middle of a body")
+
+
 def fetch(url, limit=4 << 20):
     client = build_opener(OfficialRedirect())
     for attempt in range(3):
         try:
             with client.open(official(url), timeout=30) as source:
                 raw = source.read(limit + 1)
+                if len(raw) <= limit:
+                    whole(source, len(raw))
                 if len(raw) > limit or not raw:
                     raise ValueError("unexpected download size")
                 return raw
-        except OSError:
+        except (OSError, HTTPException):
             if attempt == 2:
                 raise
             time.sleep(1 + attempt)

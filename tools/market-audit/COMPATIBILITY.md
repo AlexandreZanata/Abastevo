@@ -78,7 +78,7 @@ before the change in the reader.
 | Title with two months, or of a partial table | accepted | `one title-two-periods`, `one title-other-scope` |
 | No percentage table | accepted, the audit stays incomplete | `one percentages-absent` |
 | HTML with status 200 | stored, then refused by the reader | `one html-with-status-200`, `one archive-html` |
-| The connection closes in the middle of a file | reported as drift, no new attempt | `one short-body-without-retry` |
+| The connection closes in the middle of a file | asked for again. `unreachable` after three attempts | `one short-body-without-retry`, `one length-differs` |
 
 Evidence to accept a new layout: the official file and its digest, a synthetic
 case that fails before the change and passes after it, the same output digests

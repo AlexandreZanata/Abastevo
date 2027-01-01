@@ -7,12 +7,16 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
 import unittest
 from contextlib import redirect_stderr
 from datetime import date
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
+from urllib.request import urlopen
 
 import fleet
 import sources
@@ -168,6 +172,113 @@ class AcquisitionTests(unittest.TestCase):
             ):
                 sources.acquire(self.cache, self.item, None)
         self.assertFalse(list(self.cache.rglob("*.xlsx")))
+
+
+class Cutting(BaseHTTPRequestHandler):
+    """Announces ten bytes and closes after four, for the first `cuts` requests."""
+
+    def do_GET(self):
+        server = self.server
+        server.requests += 1
+        body = b"0123456789"
+        sent = body[:4] if server.requests <= server.cuts else body
+        self.send_response(200)
+        if server.form == "chunked":
+            self.send_header("Transfer-Encoding", "chunked")
+            sent = b"a\r\n" + sent + (b"\r\n0\r\n\r\n" if sent == body else b"")
+        elif server.form == "length":
+            self.send_header("Content-Length", "10")
+        self.end_headers()
+        self.wfile.write(sent)
+
+    def log_message(self, *_):
+        pass
+
+
+class CutConnectionTests(unittest.TestCase):
+    """A real server on this computer. Each reader of the importer asks for it."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.cache = Path(temp.name)
+        self.server = HTTPServer(("127.0.0.1", 0), Cutting)
+        self.addCleanup(self.server.server_close)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.shutdown)
+        self.url = f"http://127.0.0.1:{self.server.server_port}/"
+        for target, stand_in in (
+            ("sources.time.sleep", lambda _: None),
+            ("sources.open_source", lambda *_: urlopen(self.url, timeout=9)),
+            ("fleet.official", lambda _: self.url),
+            (
+                "models.build_opener",
+                lambda _: SimpleNamespace(
+                    open=lambda *_, **__: urlopen(self.url, timeout=9)
+                ),
+            ),
+        ):
+            started = patch(target, stand_in)
+            started.start()
+            self.addCleanup(started.stop)
+
+    def answer(self, form, cuts):
+        self.server.form, self.server.cuts, self.server.requests = form, cuts, 0
+
+    def file(self):
+        item = {"kind": "models", "month": MONTH, "size": 10, "url": ""}
+        with patch("sources.models.RESOURCE") as address:
+            address.fullmatch.return_value = True
+            return Path(sources.acquire(self.cache, item, None)["path"]).read_bytes()
+
+    def workbook(self):
+        item = {"kind": "city", "month": MONTH, "url": BOOK}
+        return Path(sources.acquire(self.cache, item, None)["path"]).read_bytes()
+
+    def page(self):
+        return fleet.fetch(BOOK)
+
+    def catalog(self):
+        target = io.BytesIO()
+        sources.models.download(sources.models.CKAN, target, 1 << 20)
+        return target.getvalue()
+
+    def test_a_cut_is_asked_for_again_and_is_never_a_change_of_the_source(self):
+        readers = (self.file, self.workbook, self.page, self.catalog)
+        for read, form in (
+            *((read, form) for read in readers for form in ("length", "chunked")),
+            # Only the catalog says how long this file is.
+            (self.file, "nothing announced"),
+        ):
+            with self.subTest(read.__name__, form=form):
+                self.answer(form, 2)
+                self.assertEqual(read(), b"0123456789")
+                self.assertEqual(self.server.requests, 3)
+                self.answer(form, 9)
+                with self.assertRaises(Exception) as caught:
+                    read()
+                issue = sources.failure(caught.exception)
+                self.assertEqual((str(issue), issue.exit), ("unreachable", 3))
+                self.assertEqual(self.server.requests, 3)
+
+    def test_a_cut_catalog_falls_back_to_the_page_like_any_transport_error(self):
+        self.answer("chunked", 3)
+        with patch("sources.models.resources", return_value={MONTH: {}}) as read:
+            self.assertEqual(sources.models.discover(self.cache), {MONTH: {}})
+        self.assertEqual(read.call_args.args[0], b"0123456789")
+        self.assertEqual(self.server.requests, 4)
+
+    def test_a_complete_body_of_another_size_is_still_a_change(self):
+        item = {"kind": "models", "month": MONTH, "size": 12, "url": ""}
+        with patch("sources.models.RESOURCE"):
+            self.answer("length", 0)
+            with self.assertRaisesRegex(sources.Failure, "invalid-length"):
+                sources.acquire(self.cache, item, None)
+        self.assertEqual(self.server.requests, 1)
+        self.answer("length", 0)
+        with self.assertRaisesRegex(ValueError, "size"):
+            fleet.fetch(BOOK, limit=5)
+        self.assertEqual(self.server.requests, 1)
 
 
 class UpdateTests(unittest.TestCase):

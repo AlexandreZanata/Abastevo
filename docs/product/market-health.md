@@ -18,6 +18,10 @@ source rows, credentials, local paths or arbitrary server responses.
   holds the cache lock writes `running` before it reads anything, and its result
   at the end. An error that nobody foresaw is a result too. The receipt of an
   earlier run never stays as the answer of a later one.
+- **B-BR-MARKET-HEALTH-02 — A cut connection is a transport failure.** A body
+  shorter than its announced length is asked for again, up to three attempts,
+  for a listing as for a file. After the third the result is `unreachable` with
+  exit 3. It is never reported as a change of the source.
 
 ## BUC-MARKET-HEALTH — refresh and recover
 
@@ -109,7 +113,7 @@ uses persistent inputs and a read-only copy of the serving edition.
 | 0 | `unchanged` matches the serving inputs, or `prepared` identifies the candidate SHA. `reused` means a pending edition already matches. | The canary closes its own open drift issue on recovery. Review a changed candidate separately. |
 | 1 | `drift` signals a broken listing, missing period, unexpected file or failed reconciliation. | The canary opens or updates one bot-owned **Mercado source drift** issue. Compare the failing resource and period with the last accepted receipt. |
 | 2 | `failed` signals a local setup, storage, lock, executable or cache problem. `interrupted` is SIGINT or SIGTERM, such as the time limit of the service. `internal-error` is an error that the program did not foresee. | Check the host and last job result. Preserve the active issue and previous accepted edition. For `internal-error` the journal has the kind of error and the line of code, without its text. |
-| 3 | `transient` indicates transport failure, timeout, HTTP 408, 429 or 5xx after retries. | Retry the job after service recovery. A failed network check neither opens nor closes a drift issue. |
+| 3 | `transient` indicates transport failure, timeout, a connection cut in the middle of a body, HTTP 408, 429 or 5xx after retries. | Retry the job after service recovery. A failed network check neither opens nor closes a drift issue. |
 
 Admission takes the newest already closed month. A disagreement between the
 [annual pages](market-import.md#source-profile-fleet-v1) and the

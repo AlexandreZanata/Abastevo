@@ -127,6 +127,7 @@ def transfer(url, etag, directory, suffix, limit, size):
                         raise Failure("invalid-length")
                     checksum.update(block)
                     temp.write(block)
+                fleet.whole(response, temp.tell(), size)
                 if (
                     not temp.tell()
                     or (length and int(length) != temp.tell())

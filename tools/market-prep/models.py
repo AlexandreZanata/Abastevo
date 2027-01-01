@@ -13,6 +13,7 @@ import unicodedata
 from collections import Counter
 from datetime import datetime, timezone
 from functools import lru_cache
+from http.client import HTTPException
 from itertools import groupby
 from operator import itemgetter
 from pathlib import Path
@@ -280,10 +281,11 @@ def download(url, destination, limit):
                     if destination.tell() + len(block) > limit:
                         raise ValueError("oversized RENAVAM download")
                     destination.write(block)
+                fleet.whole(stream, destination.tell())
                 if not destination.tell():
                     raise ValueError("empty RENAVAM download")
                 return
-        except OSError:
+        except (OSError, HTTPException):
             if attempt == 2:
                 raise
             time.sleep(1 + attempt)
@@ -305,7 +307,7 @@ def discover(cache, offline=False):
         data = io.BytesIO()
         try:
             download(CKAN, data, 4 << 20)
-        except OSError:
+        except (OSError, HTTPException):
             download(PAGE, data, 4 << 20)
         raw = data.getvalue()
     catalog = resources(raw, html=raw.lstrip().startswith(b"<"))
