@@ -40,6 +40,18 @@ class FuelingReadingInput(val meterId: String, val segmentId: String, val readin
     override fun toString(): String = "EnterpriseFuelingReadingInput(redacted)"
 }
 
+/** A selected public price condition never changes how the driver actually paid. */
+enum class FuelingPriceCondition(private val method: PaymentMethod? = null) {
+    STANDARD, CASH(PaymentMethod.CASH), DEBIT(PaymentMethod.DEBIT_CARD), CREDIT(PaymentMethod.CREDIT_CARD),
+    APP, LOYALTY, OTHER;
+
+    fun accepts(payment: PaymentMethod): Boolean = method == null || method == payment
+}
+
+class FuelingStationLink(val station: PublicStationRef, val condition: FuelingPriceCondition) {
+    override fun toString(): String = "FuelingStationLink(redacted)"
+}
+
 /** The 17 payload facts in wire form; optional fields are null when absent (EDR-175). */
 class FuelingSubmitInput(
     val assetId: String,
@@ -56,13 +68,14 @@ class FuelingSubmitInput(
     val paymentMethod: String,
     val reading: FuelingReadingInput? = null,
     val missingReadingReason: String? = null,
-    /** `NOT_FOUND` with [placeName], or a retained kind the intake answers UNSUPPORTED. */
+    /** Explicit public station with [stationLink], a typed name or a retained unsupported kind. */
     val placeKind: String? = null,
     val placeName: String? = null,
     /** Retained payload references. EDR-396 uses the envelope for the explicit trip choice. */
     val tripId: String? = null,
     val contractedSupplierId: String? = null,
     val tank: TankDeclaration? = null,
+    val stationLink: FuelingStationLink? = null,
 ) {
     override fun toString(): String = "EnterpriseFuelingSubmitInput(redacted)"
 }
@@ -98,6 +111,7 @@ class FuelingFact(
     val placeName: String?,
     val linkedTripId: String? = null,
     val tank: TankDeclaration? = null,
+    val stationLink: FuelingStationLink? = null,
 ) {
     override fun toString(): String = "EnterpriseFuelingFact(redacted)"
 }
@@ -111,7 +125,7 @@ private const val ENTITY = "fueling"
 private val PAYLOAD_KEYS = setOf("asset_id", "responsible_employee_id", "product", "unit", "quantity", "paid_total", "discount", "unit_price",
     "unit_price_text", "fill", "payer", "payment_method", "reading", "missing_reading_reason", "place", "trip_id", "contracted_supplier_id")
 private val READING_KEYS = setOf("meter_id", "segment_id", "reading_id", "kind", "value")
-private val RETAINED_PLACES = setOf(PlaceKind.CATALOG_STATION.name, PlaceKind.ORG_SUPPLIER.name, PlaceKind.INTERNAL_TANK.name)
+private val RETAINED_PLACES = setOf(PlaceKind.ORG_SUPPLIER.name, PlaceKind.INTERNAL_TANK.name)
 
 /** The validated payload, in the Go intake's order: shape refusals, then candidate refusals, then retained forms. */
 private class Checked(val quantity: ProductQuantity, val amounts: RecordedAmounts, val fill: FillLevel, val payer: Payer, val payment: PaymentMethod,
@@ -131,7 +145,9 @@ private fun check(input: FuelingSubmitInput): Checked {
         FuelingEvidence.Reading(identity(it.meterId), identity(it.segmentId), identity(it.readingId), value)
     }
     var placeName: String? = null
+    if (input.stationLink != null && (input.placeKind != PlaceKind.CATALOG_STATION.name || input.placeName != null)) throw malformed()
     when (val kind = input.placeKind) {
+        PlaceKind.CATALOG_STATION.name -> if (input.stationLink == null) unsupported = true
         null -> if (input.placeName != null) throw malformed()
         PlaceKind.NOT_FOUND.name -> placeName = input.placeName ?: throw malformed()
         in RETAINED_PLACES -> unsupported = true
@@ -144,6 +160,7 @@ private fun check(input: FuelingSubmitInput): Checked {
         val fill = FillLevel.parse(input.fill)
         val payer = Payer.parse(input.payer)
         val payment = PaymentMethod.parse(input.paymentMethod)
+        if (input.stationLink?.condition?.accepts(payment) == false) throw malformed()
         if ((reading == null) == (input.missingReadingReason == null)) throw malformed()
         val evidence = reading ?: FuelingEvidence.Absent(MeterPresence.missing(input.missingReadingReason!!).reason)
         placeName?.let { Establishment.NotFound(it) }
@@ -201,7 +218,10 @@ object FuelingOperations {
                 "kind" to text(it.value.kind.name), "value" to text(it.value.units.toString())))
         } ?: SyncJson.Null
         val reason = (checked.evidence as? FuelingEvidence.Absent)?.reason
-        val place = checked.placeName?.let { SyncJson.Object(mapOf("kind" to text(PlaceKind.NOT_FOUND.name), "name" to text(it))) } ?: SyncJson.Null
+        val place = input.stationLink?.let {
+            SyncJson.Object(mapOf("kind" to text(PlaceKind.CATALOG_STATION.name), "station_id" to text(it.station.id),
+                "price_condition" to text(it.condition.name)))
+        } ?: checked.placeName?.let { SyncJson.Object(mapOf("kind" to text(PlaceKind.NOT_FOUND.name), "name" to text(it))) } ?: SyncJson.Null
         val payload = mapOf("asset_id" to text(input.assetId), "responsible_employee_id" to text(input.responsibleEmployeeId),
             "product" to text(input.product), "unit" to text(input.unit), "quantity" to text(input.quantity), "paid_total" to text(input.paidTotal),
             "discount" to optional(input.discount), "unit_price" to optional(input.unitPrice), "unit_price_text" to optional(input.unitPriceText),
@@ -229,23 +249,30 @@ object FuelingOperations {
         val rawPlace = fields.fields["place"]
         var placeKind: String? = null
         var placeName: String? = null
+        var stationLink: FuelingStationLink? = null
         if (rawPlace !== SyncJson.Null) {
             val place = rawPlace as? SyncJson.Object ?: throw malformed()
             placeKind = required(place, "kind")
+            if (placeKind == PlaceKind.CATALOG_STATION.name && place.fields["price_condition"]?.let { it !== SyncJson.Null } == true) {
+                exact(place, setOf("kind", "station_id", "price_condition"))
+                val code = required(place, "price_condition")
+                val condition = FuelingPriceCondition.entries.firstOrNull { it.name == code } ?: throw malformed()
+                stationLink = FuelingStationLink(PublicStationRef(identity(required(place, "station_id"))), condition)
+            }
             if (placeKind == PlaceKind.NOT_FOUND.name) placeName = required(exact(place, setOf("kind", "name")), "name")
         }
         val input = FuelingSubmitInput(required(fields, "asset_id"), required(fields, "responsible_employee_id"), required(fields, "product"),
             required(fields, "unit"), required(fields, "quantity"), required(fields, "paid_total"), field(fields, "discount"),
             field(fields, "unit_price"), field(fields, "unit_price_text"), required(fields, "fill"), required(fields, "payer"),
             required(fields, "payment_method"), reading, field(fields, "missing_reading_reason"), placeKind, placeName,
-            field(fields, "trip_id"), field(fields, "contracted_supplier_id"))
+            field(fields, "trip_id"), field(fields, "contracted_supplier_id"), stationLink = stationLink)
         val checked = check(input)
         val link = operation.softReferences.singleOrNull()?.takeIf { it.type == "trip" }
         if (checked.unsupported || operation.attachments.isNotEmpty() || operation.dependsOn.isNotEmpty() ||
             operation.softReferences.isNotEmpty() && link == null)
             throw unsupported()
         return FuelingFact(operation.operationId, operation.declaration, entity.reference.id, input.assetId, input.responsibleEmployeeId,
-            checked.quantity, checked.amounts, checked.fill, checked.payer, checked.payment, checked.evidence, checked.placeName, link?.id, tank)
+            checked.quantity, checked.amounts, checked.fill, checked.payer, checked.payment, checked.evidence, checked.placeName, link?.id, tank, stationLink)
     }
 }
 

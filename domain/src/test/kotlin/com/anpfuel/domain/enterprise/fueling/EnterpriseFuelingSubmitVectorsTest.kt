@@ -87,6 +87,31 @@ class EnterpriseFuelingSubmitVectorsTest {
         assertTrue(ok.any { "reason" in it.args } && ok.any { "meter" in it.args } && ok.any { "place_kind" in it.args })
     }
 
+
+    // BR-FUEL-039 extends only the catalog place. Keep the retained vector
+    // without a condition and the original digest unmodified.
+    @Test fun catalogPlaceRequiresExplicitConditionAndCompatiblePayment() {
+        val station = "7b0e2a54-0000-4000-8000-000000009792"
+        val base = rows().first { it.outcome == "OK" && "place_kind" !in it.args && it.args["payment"] == "FUEL_CARD" }
+        fun read(condition: String, payment: String = "FUEL_CARD", uuid: String = station, extra: String = ""): FuelingFact {
+            val place = """{"kind":"CATALOG_STATION","price_condition":"$condition","station_id":"$uuid"$extra}"""
+            val bytes = String(base.bytes, Charsets.UTF_8).replace(Regex(""""payload_digest":"sha256:[a-f0-9]{64}","""), "")
+                .replace(""""place":null""", """"place":$place""")
+                .replace(""""payment_method":"FUEL_CARD"""", """"payment_method":"$payment"""").toByteArray()
+            return FuelingOperations.read(EnterpriseOperation.seal(bytes, binding))
+        }
+        for (condition in listOf("STANDARD", "APP", "LOYALTY", "OTHER")) assertEquals(null, read(condition).placeName)
+        for ((condition, method) in mapOf("CASH" to "CASH", "DEBIT" to "DEBIT_CARD", "CREDIT" to "CREDIT_CARD")) {
+            assertEquals(null, read(condition, method).placeName)
+            val refusal = org.junit.jupiter.api.Assertions.assertThrows(FuelingOperationException::class.java) { read(condition) }
+            assertEquals(FuelingOperationFailure.MALFORMED, refusal.failure)
+        }
+        for (invalid in listOf<() -> Unit>({ read("UNKNOWN") }, { read("STANDARD", uuid = station.uppercase()) },
+            { read("STANDARD", extra = ""","z":"private"""") })) {
+            org.junit.jupiter.api.Assertions.assertThrows(FuelingOperationException::class.java) { invalid() }
+        }
+    }
+
     @TestFactory fun vectors(): List<DynamicTest> = rows().map { row ->
         DynamicTest.dynamicTest(row.id) { if (row.outcome == "OK") accepted(row) else refused(row) }
     }

@@ -114,6 +114,7 @@ class FuelingForm(
     val placeName: String? = null,
     val linkedTripId: String? = null,
     val tank: TankDeclaration? = null,
+    val stationLink: FuelingStationLink? = null,
 ) {
     override fun toString(): String = "FuelingForm(redacted)"
 }
@@ -181,9 +182,18 @@ class EnterpriseFuelingService(
                 it.unit == form.product.unit } ?: throw FuelingCaptureInvalid()
             if (tank.aboveCapacity(quantity.toLong(), form.product.unit) && declaration.reason.isBlank()) throw FuelingCaptureInvalid()
         }
+        val place = form.placeName?.takeIf { it.isNotBlank() }
+        val kind = when {
+            form.stationLink != null -> {
+                if (place != null || !form.stationLink.condition.accepts(form.payment)) throw FuelingCaptureInvalid()
+                PlaceKind.CATALOG_STATION.name
+            }
+            place != null -> PlaceKind.NOT_FOUND.name
+            else -> null
+        }
         return FuelingSubmitInput(choice.assetId, responsible, form.product.name, form.product.unit.name, quantity, paid, discount, price, null,
             form.fill.name, form.payer.name, form.payment.name, reading, reason,
-            form.placeName?.takeIf { it.isNotBlank() }?.let { PlaceKind.NOT_FOUND.name }, form.placeName?.takeIf { it.isNotBlank() }, tank = form.tank)
+            kind, place, tank = form.tank, stationLink = form.stationLink)
     }
 
     /** Builds and durably queues one `fueling.submit` in the context's own partition (B-BR-EMP-456). */

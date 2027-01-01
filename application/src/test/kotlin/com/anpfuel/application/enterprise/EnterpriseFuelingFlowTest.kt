@@ -140,6 +140,30 @@ class EnterpriseFuelingFlowTest {
         assertTrue(x.entries(x.b.partition).isEmpty())
     }
 
+    @Test fun `a catalog choice survives the private queue and only its public reference is sent`() = runTest {
+        val x = Fixture()
+        val flow = opened(x)
+        fun form(method: PaymentMethod, typed: String? = null) = FuelingForm(
+            FuelProduct.DIESEL_S10, "150", "970,00", null, "6,490", FillLevel.FULL, Payer.COMPANY, method,
+            TripCapture.Absent("Synthetic reading"), placeName = typed,
+            stationLink = FuelingStationLink(PublicStationRef(fid(513)), FuelingPriceCondition.DEBIT))
+        suspend fun submit(form: FuelingForm) = flow.record(x.choice(), form, null, x.trips.fence.epoch, flow.state.value.generation)
+        submit(form(PaymentMethod.CREDIT_CARD))
+        submit(form(PaymentMethod.DEBIT_CARD, "Private text"))
+        assertTrue(x.entries().isEmpty())
+        submit(form(PaymentMethod.DEBIT_CARD))
+        val operation = x.entries().values.single().operation
+        val place = operation.payload.fields["place"] as SyncJson.Object
+        assertEquals(setOf("kind", "station_id", "price_condition"), place.fields.keys)
+        assertEquals("CATALOG_STATION", (place.fields["kind"] as SyncJson.Text).value)
+        val restored = opened(x).state.value.fuelings.single().fact
+        assertNull(restored.placeName)
+        assertEquals(fid(513), restored.stationLink?.station?.id)
+        assertEquals(FuelingPriceCondition.DEBIT, restored.stationLink?.condition)
+        assertTrue(opened(x, x.b).state.value.fuelings.isEmpty())
+        assertFalse(form(PaymentMethod.DEBIT_CARD).toString().contains(fid(513)))
+    }
+
     @Test fun `a failed write, an unknown responsible or an inexact value saves nothing`() = runTest {
         val x = Fixture()
         val flow = opened(x)

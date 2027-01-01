@@ -64,6 +64,14 @@ import com.anpfuel.application.enterprise.attachment.ReceiptDraft
 import com.anpfuel.application.enterprise.fleet.MyAssetsViewState
 import com.anpfuel.application.enterprise.fueling.FuelingAuthorForm
 import com.anpfuel.application.enterprise.fueling.FuelingForm
+import com.anpfuel.application.enterprise.fueling.FuelingCity
+import com.anpfuel.application.enterprise.fueling.FuelingSearch
+import com.anpfuel.application.enterprise.fueling.FuelingMatches
+import com.anpfuel.application.enterprise.fueling.FuelingStation
+import com.anpfuel.domain.enterprise.fueling.FuelingStationLink
+import com.anpfuel.domain.enterprise.fueling.FuelingPriceCondition
+import androidx.compose.foundation.selection.selectableGroup
+import kotlinx.coroutines.ensureActive
 import com.anpfuel.application.enterprise.fueling.FuelingViewState
 import com.anpfuel.application.enterprise.fueling.FuelingWarnings
 import com.anpfuel.application.enterprise.trip.TripCapture
@@ -121,6 +129,9 @@ private sealed interface FuelingMode {
         val reading = mutableStateOf("")
         val reason = mutableStateOf("")
         val place = mutableStateOf("")
+        var choosingStation by mutableStateOf(false)
+        var station by mutableStateOf<FuelingStation?>(null)
+        var condition by mutableStateOf<FuelingPriceCondition?>(null)
         var linkedTripId by mutableStateOf<String?>(null)
     }
     class Receipt(val fuelingId: String) : FuelingMode, ReceiptEditor {
@@ -162,6 +173,7 @@ internal fun FuelingPanel(
     onAttach: (String, ReceiptDraft) -> Unit = { _, _ -> },
     onReview: ((String) -> Unit)? = null,
     onChange: ((String, FuelingAuthorForm) -> Unit)? = null,
+    catalog: (suspend (FuelingSearch) -> FuelingMatches?)? = null,
 ) {
     var mode by remember { mutableStateOf<FuelingMode>(FuelingMode.Home) }
     // A durable save closes the form and drops the unsaved photo; a refusal or failure keeps both.
@@ -224,7 +236,7 @@ internal fun FuelingPanel(
                 }
             } else when (current) {
                 is FuelingMode.Form -> item {
-                    FuelingFormCard(current, state.tripOptions, state.busy, capture, feedback = { Feedback(state, connected) }, warnings = warnings,
+                    FuelingFormCard(current, state.tripOptions, state.busy, capture, catalog, connected, feedback = { Feedback(state, connected) }, warnings = warnings,
                         onChange = { onPick(); mode = FuelingMode.Picker },
                         onCancel = { capture?.reset?.invoke(); mode = FuelingMode.Home }) { form, draft -> onSave(current.target.choice, form, draft) }
                 }
@@ -458,6 +470,9 @@ private fun Detail(view: FuelingView, receipts: List<com.anpfuel.domain.enterpri
                     java.math.RoundingMode.DOWN).stripTrailingZeros().toPlainString().replace('.', ',')))
         }
         fact.placeName?.let { Text(stringResource(R.string.enterprise_fuelings_place_value, it)) }
+        fact.stationLink?.let { link ->
+            Text(stringResource(R.string.enterprise_fuelings_catalog_linked, stringResource(conditionText(link.condition))))
+        }
         StatusChip(view.sync, view.code, "enterprise-fueling-sync")
         val accepted = view.review == FuelingReviewLine.AWAITING_APPROVAL
         val decision = view.current(state.authorReview)
@@ -523,6 +538,7 @@ private fun Choice(text: String, selected: Boolean, tag: String, onSelect: () ->
 
 @Composable
 private fun FuelingFormCard(editor: FuelingMode.Form, tripOptions: List<TripCostOption>, busy: Boolean, capture: ReceiptCaptureUi?,
+    catalog: (suspend (FuelingSearch) -> FuelingMatches?)?, connected: Boolean,
     feedback: @Composable () -> Unit, warnings: (FuelingForm) -> FuelingWarnings, onChange: () -> Unit,
     onCancel: () -> Unit, onSave: (FuelingForm, ReceiptDraft?) -> Unit) {
     val target = editor.target
@@ -540,7 +556,9 @@ private fun FuelingFormCard(editor: FuelingMode.Form, tripOptions: List<TripCost
     var meter by editor.meter
     var reading by editor.reading
     var reason by editor.reason
-    var place by editor.place
+    val link = editor.station?.let { station ->
+        editor.condition?.takeIf { it.accepts(payment) }?.let { FuelingStationLink(station.ref, it) }
+    }
     val capture1 = if (meter < 0) reason.takeIf { it.isNotBlank() }?.let { TripCapture.Absent(it) }
         else reading.trim().takeIf { it.isNotEmpty() }?.let { raw ->
             val m = target.meters[meter]
@@ -549,10 +567,11 @@ private fun FuelingFormCard(editor: FuelingMode.Form, tripOptions: List<TripCost
     val tanks = target.choice.tanks.filter { product.name in it.products && product.unit == it.unit }
     val tank = tanks.singleOrNull() ?: tanks.singleOrNull { it.position + 1 == editor.tankNumber }
     val over = tank?.aboveCapacity(com.anpfuel.domain.enterprise.fueling.FuelingEntry.quantity(quantity)?.toLongOrNull() ?: 0L, product.unit) == true
-    val form = capture1?.takeIf { available && quantity.isNotBlank() && paid.isNotBlank() &&
+    val form = capture1?.takeIf { available && !editor.choosingStation && (editor.station == null || link != null) &&
+        quantity.isNotBlank() && paid.isNotBlank() &&
         (tanks.isEmpty() || tank != null) && (!over || editor.tankReason.isNotBlank()) }?.let {
         FuelingForm(product, quantity, paid, discount.takeIf { d -> d.isNotBlank() }, price.takeIf { p -> p.isNotBlank() }, fill, payer, payment, it,
-            place.takeIf { p -> p.isNotBlank() }, linkedTripId = selection, tank = tank?.let { selected ->
+            editor.place.value.takeIf { p -> p.isNotBlank() }, linkedTripId = selection, stationLink = link, tank = tank?.let { selected ->
                 com.anpfuel.domain.enterprise.fueling.TankDeclaration(selected.position + 1, if (over) editor.tankReason.trim() else "")
             })
     }
@@ -596,7 +615,10 @@ private fun FuelingFormCard(editor: FuelingMode.Form, tripOptions: List<TripCost
         Text(stringResource(R.string.enterprise_fuelings_payer), style = MaterialTheme.typography.titleSmall)
         Payer.entries.forEach { p -> Choice(stringResource(payerText(p)), payer == p, "enterprise-fueling-payer-${p.name}") { payer = p } }
         Text(stringResource(R.string.enterprise_fuelings_payment), style = MaterialTheme.typography.titleSmall)
-        OFFLINE_PAYMENTS.forEach { m -> Choice(stringResource(paymentText(m)), payment == m, "enterprise-fueling-payment-${m.name}") { payment = m } }
+        OFFLINE_PAYMENTS.forEach { m -> Choice(stringResource(paymentText(m)), payment == m, "enterprise-fueling-payment-${m.name}") {
+            payment = m
+            if (editor.condition?.accepts(m) == false) editor.condition = null
+        } }
         Text(stringResource(R.string.enterprise_fuelings_reading), style = MaterialTheme.typography.titleSmall)
         if (target.meters.isEmpty()) Text(stringResource(R.string.enterprise_fuelings_no_meter))
         target.meters.forEachIndexed { index, m ->
@@ -608,8 +630,7 @@ private fun FuelingFormCard(editor: FuelingMode.Form, tripOptions: List<TripCost
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth().testTag("enterprise-fueling-reading-value"))
         else OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text(stringResource(R.string.enterprise_fuelings_absence_reason)) },
             modifier = Modifier.fillMaxWidth().testTag("enterprise-fueling-reading-reason"))
-        OutlinedTextField(value = place, onValueChange = { place = it }, label = { Text(stringResource(R.string.enterprise_fuelings_place)) },
-            singleLine = true, modifier = Modifier.fillMaxWidth().testTag("enterprise-fueling-place"))
+        FuelingPlace(editor, catalog, connected, busy)
         // Warnings inform, people decide (BR-FUEL-017): never a block.
         val flags = form?.let(warnings)
         if (flags?.arithmeticMismatch == true) Notice(stringResource(R.string.enterprise_fuelings_warning_arithmetic), Modifier.testTag("enterprise-fueling-warning-arithmetic"))
@@ -657,4 +678,122 @@ private fun formatted(instant: Instant): String {
     val zone = remember { ZoneId.systemDefault() }
     val formatter = remember(locale, zone) { DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).withLocale(locale).withZone(zone) }
     return formatter.format(instant)
+}
+
+private fun conditionText(condition: FuelingPriceCondition) = when (condition) {
+    FuelingPriceCondition.STANDARD -> R.string.enterprise_fuelings_standard
+    FuelingPriceCondition.CASH -> R.string.enterprise_fuelings_payment_cash
+    FuelingPriceCondition.DEBIT -> R.string.enterprise_fuelings_payment_debit
+    FuelingPriceCondition.CREDIT -> R.string.enterprise_fuelings_payment_credit
+    FuelingPriceCondition.APP -> R.string.enterprise_fuelings_app
+    FuelingPriceCondition.LOYALTY -> R.string.enterprise_fuelings_loyalty
+    FuelingPriceCondition.OTHER -> R.string.enterprise_fuelings_payment_other
+}
+
+@Composable
+private fun FuelingPlace(editor: FuelingMode.Form, catalog: (suspend (FuelingSearch) -> FuelingMatches?)?, connected: Boolean, busy: Boolean) {
+    val station = editor.station
+    val action = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    if (editor.choosingStation && catalog != null) {
+        if (connected) FuelingStationPicker(catalog, busy) { choice ->
+            editor.station = choice
+            editor.condition = null
+            editor.place.value = ""
+            editor.choosingStation = false
+        } else Notice(stringResource(R.string.enterprise_fuelings_catalog_offline))
+        OutlinedButton(onClick = { editor.choosingStation = false }, enabled = !busy, modifier = action.testTag("enterprise-fueling-stop-search")) {
+            Text(stringResource(R.string.enterprise_fuelings_cancel))
+        }
+    } else if (station != null) {
+        Text(station.label, style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.enterprise_fuelings_condition), modifier = Modifier.semantics { heading() })
+        Column(Modifier.selectableGroup()) {
+            for (condition in FuelingPriceCondition.entries.filter { it.accepts(editor.payment.value) }) {
+                Choice(stringResource(conditionText(condition)), editor.condition == condition, "enterprise-fueling-condition-${condition.name}") {
+                    if (!busy) editor.condition = condition
+                }
+            }
+        }
+        if (editor.condition == null) Notice(stringResource(R.string.enterprise_fuelings_condition_required))
+        OutlinedButton(onClick = { editor.station = null; editor.condition = null }, enabled = !busy,
+            modifier = action.testTag("enterprise-fueling-unlink")) { Text(stringResource(R.string.enterprise_fuelings_unlink)) }
+    } else {
+        OutlinedTextField(value = editor.place.value, onValueChange = { editor.place.value = it },
+            label = { Text(stringResource(R.string.enterprise_fuelings_place)) }, enabled = !busy,
+            singleLine = true, modifier = Modifier.fillMaxWidth().testTag("enterprise-fueling-place"))
+        if (catalog != null) {
+            if (connected) {
+                OutlinedButton(onClick = { editor.choosingStation = true }, enabled = !busy, modifier = action.testTag("enterprise-fueling-directory")) {
+                    Text(stringResource(R.string.enterprise_fuelings_directory))
+                }
+            } else Notice(stringResource(R.string.enterprise_fuelings_catalog_offline))
+        }
+    }
+}
+
+/** Separate public input, never prefilled from the private fueling or the device's location. */
+@Composable
+private fun FuelingStationPicker(search: suspend (FuelingSearch) -> FuelingMatches?, busy: Boolean, choose: (FuelingStation) -> Unit) {
+    var city by remember { mutableStateOf<FuelingCity?>(null) }
+    var typed by remember { mutableStateOf("") }
+    var request by remember { mutableStateOf<FuelingSearch?>(null) }
+    var result by remember { mutableStateOf<FuelingMatches?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    val selected = city
+    val waiting = request != null
+    val action = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    fun reset(value: String) {
+        typed = value.take(100)
+        result = null
+        request = null
+        failed = false
+    }
+    LaunchedEffect(request) {
+        val current = request ?: return@LaunchedEffect
+        val matches = search(current)
+        coroutineContext.ensureActive()
+        if (current === request) {
+            result = matches
+            failed = matches == null
+            request = null
+        }
+    }
+    Text(stringResource(R.string.enterprise_fuelings_directory), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+    if (selected != null) {
+        Text(selected.label)
+        OutlinedButton(onClick = { city = null; reset("") }, enabled = !busy, modifier = action.testTag("enterprise-fueling-city-reset")) {
+            Text(stringResource(R.string.enterprise_fuelings_change_city))
+        }
+    }
+    val query = typed.trim()
+    OutlinedTextField(value = typed, onValueChange = { reset(it) }, singleLine = true, enabled = !busy,
+        label = { Text(stringResource(if (selected == null) R.string.enterprise_fuelings_city else R.string.enterprise_fuelings_station_query)) },
+        modifier = Modifier.fillMaxWidth().testTag("enterprise-fueling-query"))
+    if (selected != null) Text(stringResource(R.string.enterprise_fuelings_catalog_privacy), style = MaterialTheme.typography.bodySmall)
+    Button(onClick = {
+        result = null
+        failed = false
+        request = if (selected == null) FuelingSearch.Cities(query) else FuelingSearch.Stations(selected, query)
+    }, enabled = !busy && !waiting && (query.length >= 2 || selected != null && query.isEmpty()), modifier = action.testTag("enterprise-fueling-search")) {
+        Text(stringResource(if (failed) R.string.enterprise_fuelings_retry else R.string.enterprise_fuelings_search))
+    }
+    if (waiting) Notice(stringResource(R.string.enterprise_fuelings_catalog_loading))
+    if (failed) Notice(stringResource(R.string.enterprise_fuelings_catalog_failed))
+    result?.let { page ->
+        if (page.cities.isEmpty() && page.stations.isEmpty()) Notice(stringResource(R.string.enterprise_fuelings_catalog_empty))
+        page.cities.forEachIndexed { index, option ->
+            OutlinedButton(onClick = { city = option; reset("") }, enabled = !busy, modifier = action.testTag("enterprise-fueling-city-$index")) {
+                Text(option.label)
+            }
+        }
+        page.stations.forEachIndexed { index, option ->
+            OutlinedButton(onClick = { choose(option) }, enabled = !busy, modifier = action.testTag("enterprise-fueling-station-$index")) {
+                Text(option.label)
+            }
+        }
+        if (selected != null && page.nextCursor != null) {
+            OutlinedButton(onClick = { result = null; request = FuelingSearch.Stations(selected, query, page.nextCursor) },
+                enabled = !busy, modifier = action.testTag("enterprise-fueling-next")) { Text(stringResource(R.string.enterprise_fuelings_catalog_next)) }
+        }
+    }
 }

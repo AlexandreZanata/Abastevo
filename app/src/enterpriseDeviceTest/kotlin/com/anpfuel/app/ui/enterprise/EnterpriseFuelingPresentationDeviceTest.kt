@@ -27,6 +27,10 @@ import com.anpfuel.application.enterprise.attachment.ReceiptCaptureState
 import com.anpfuel.application.enterprise.attachment.ReceiptDraft
 import com.anpfuel.application.enterprise.fleet.MyAssetsViewState
 import com.anpfuel.application.enterprise.fueling.FuelingForm
+import com.anpfuel.application.enterprise.fueling.FuelingSearch
+import com.anpfuel.application.enterprise.fueling.FuelingCity
+import com.anpfuel.application.enterprise.fueling.FuelingStation
+import com.anpfuel.application.enterprise.fueling.FuelingMatches
 import com.anpfuel.application.enterprise.fueling.FuelingViewState
 import com.anpfuel.application.enterprise.fueling.FuelingWarnings
 import com.anpfuel.application.enterprise.fueling.FuelingAuthorForm
@@ -89,6 +93,7 @@ class EnterpriseFuelingPresentationDeviceTest {
     }
 
     private fun render(initial: FuelingViewState, connected: Boolean = true, pickerReturn: ReceiptPickerReturn? = null,
+        catalog: (suspend (FuelingSearch) -> FuelingMatches?)? = null,
         readMoney: (suspend (ReceiptDraft) -> ReceiptMoneyReading?)? = null): Pair<Calls, (FuelingViewState) -> Unit> {
         val calls = Calls()
         var current by mutableStateOf(initial)
@@ -124,7 +129,7 @@ class EnterpriseFuelingPresentationDeviceTest {
                     FuelingPanel(current, connected, assets, {}, {}, {}, {}, { id, warning -> MyAssets.choose(partition.organizationId, assets.snapshot!!, id, warning) },
                         { _, form, draft -> calls.saved += form to draft },
                         { form -> FuelingWarnings(form.paidTotal == "970,00", emptyList()) }, { calls.sends++ },
-                        capture = capture, onReview = { calls.reviews += it }, onChange = { id, form -> calls.changes += id to form })
+                        capture = capture, catalog = catalog, onReview = { calls.reviews += it }, onChange = { id, form -> calls.changes += id to form })
                 }
             }
         }
@@ -292,6 +297,51 @@ class EnterpriseFuelingPresentationDeviceTest {
         compose.onNodeWithTag("enterprise-fueling-review").assertTextEquals("Revisão: precisa de revisão")
         compose.onNodeWithTag("enterprise-fueling-detail-paid").assertTextEquals("Total pago: R$ 970")
         compose.onAllNodesWithText("Aceito pela empresa", substring = true).assertCountEquals(0)
+    }
+
+    @Test fun catalogSelectionKeepsPrivateTextOutAndRequiresACompatiblePriceCondition() {
+        var attempts = 0
+        val (calls, _) = render(state(open = false), catalog = { request ->
+            when (request) {
+                is FuelingSearch.Cities -> {
+                    assertEquals("Teste", request.query)
+                    FuelingMatches(cities = listOf(FuelingCity("1234567", "Teste · SP")))
+                }
+                is FuelingSearch.Stations -> {
+                    assertEquals("1234567", request.city.code)
+                    assertEquals("Posto", request.query)
+                    if (++attempts == 1) null else FuelingMatches(stations = listOf(FuelingStation(PublicStationRef(id(125)), "Posto sintético")))
+                }
+            }
+        })
+        fun field(name: String) = compose.onNodeWithTag("enterprise-fueling-$name").performScrollTo()
+        compose.onNodeWithTag("enterprise-fueling-new").performClick()
+        compose.onNodeWithTag("enterprise-asset-picker-row-${id(20)}").performClick()
+        field("quantity").performTextInput("50")
+        field("paid").performTextInput("324,50")
+        field("reading-value").performTextInput("184532")
+        field("place").performTextInput("Private synthetic text")
+        field("directory").performClick()
+        field("query").performTextInput("Teste")
+        field("search").performClick()
+        field("city-0").performClick()
+        field("query").performTextInput("Posto")
+        field("search").performClick()
+        field("search").performClick()
+        field("station-0").performClick()
+        field("save").assertIsNotEnabled()
+        compose.onNodeWithTag("enterprise-fueling-condition-DEBIT").assertDoesNotExist()
+        field("payment-DEBIT_CARD").performClick()
+        field("condition-DEBIT").performClick()
+        field("save").assertIsEnabled()
+        field("payment-CREDIT_CARD").performClick()
+        field("save").assertIsNotEnabled()
+        field("condition-CREDIT").performClick()
+        field("save").performClick()
+        val form = calls.saved.single().first
+        assertNull(form.placeName)
+        assertEquals(id(125), form.stationLink?.station?.id)
+        assertEquals(FuelingPriceCondition.CREDIT, form.stationLink?.condition)
     }
 
     @Test fun theFormSavesExactEntriesWithItsWarningAndAFailedSaveSaysSo() {

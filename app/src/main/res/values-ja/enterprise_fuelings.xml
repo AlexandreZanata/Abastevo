@@ -112,4 +112,22 @@
     <string name="enterprise_fuelings_change_cancellation_accepted">会社が取り消しを受信しました。</string>
     <string name="enterprise_fuelings_change_held">記録は変わっていません。会社が二つの版を比較します。</string>
     <string name="enterprise_fuelings_change_refused">会社はこの変更を受け付けませんでした。記録は変わっていません。</string>
+    <string name="enterprise_fuelings_directory">カタログから給油所を選択</string>
+    <string name="enterprise_fuelings_city">市区町村（2文字以上）</string>
+    <string name="enterprise_fuelings_station_query">給油所名（任意）</string>
+    <string name="enterprise_fuelings_change_city">市区町村を変更</string>
+    <string name="enterprise_fuelings_search">検索</string>
+    <string name="enterprise_fuelings_catalog_next">次の給油所</string>
+    <string name="enterprise_fuelings_catalog_empty">該当なし。別の名前をお試しください。</string>
+    <string name="enterprise_fuelings_catalog_failed">検索できません。再試行するか、紐付けずに場所を入力してください。</string>
+    <string name="enterprise_fuelings_catalog_offline">オフラインです。給油所を紐付けずに場所を入力できます。</string>
+    <string name="enterprise_fuelings_catalog_privacy">公開されている給油所名のみ入力してください。空欄で市内の一覧を表示します。</string>
+    <string name="enterprise_fuelings_condition">価格の適用条件</string>
+    <string name="enterprise_fuelings_condition_required">この支払い方法の価格条件を選択してください。</string>
+    <string name="enterprise_fuelings_standard">通常価格</string>
+    <string name="enterprise_fuelings_app">アプリ価格</string>
+    <string name="enterprise_fuelings_loyalty">会員プログラム</string>
+    <string name="enterprise_fuelings_unlink">給油所の紐付けを解除</string>
+    <string name="enterprise_fuelings_catalog_linked">カタログの給油所 · %1$s</string>
+    <string name="enterprise_fuelings_catalog_loading">カタログを検索しています…</string>
 </resources>

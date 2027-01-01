@@ -112,4 +112,22 @@
     <string name="enterprise_fuelings_change_cancellation_accepted">A empresa recebeu o cancelamento.</string>
     <string name="enterprise_fuelings_change_held">O registro não mudou. A empresa vai comparar as duas versões.</string>
     <string name="enterprise_fuelings_change_refused">A empresa não aceitou esta alteração. O registro não mudou.</string>
+    <string name="enterprise_fuelings_directory">Escolher posto no catálogo</string>
+    <string name="enterprise_fuelings_city">Cidade (mínimo de 2 letras)</string>
+    <string name="enterprise_fuelings_station_query">Nome do posto (opcional)</string>
+    <string name="enterprise_fuelings_change_city">Trocar cidade</string>
+    <string name="enterprise_fuelings_search">Buscar</string>
+    <string name="enterprise_fuelings_catalog_next">Próximos postos</string>
+    <string name="enterprise_fuelings_catalog_empty">Nenhum resultado. Tente outro nome.</string>
+    <string name="enterprise_fuelings_catalog_failed">Busca indisponível. Tente novamente ou informe o local sem vínculo.</string>
+    <string name="enterprise_fuelings_catalog_offline">Sem conexão. Você pode digitar o nome do local sem vincular um posto.</string>
+    <string name="enterprise_fuelings_catalog_privacy">Busque apenas nomes públicos de postos. Deixe em branco para listar os da cidade.</string>
+    <string name="enterprise_fuelings_condition">Condição do preço</string>
+    <string name="enterprise_fuelings_condition_required">Escolha a condição do preço para esta forma de pagamento.</string>
+    <string name="enterprise_fuelings_standard">Preço normal</string>
+    <string name="enterprise_fuelings_app">Preço do aplicativo</string>
+    <string name="enterprise_fuelings_loyalty">Programa de fidelidade</string>
+    <string name="enterprise_fuelings_unlink">Desvincular posto</string>
+    <string name="enterprise_fuelings_catalog_linked">Posto do catálogo · %1$s</string>
+    <string name="enterprise_fuelings_catalog_loading">Consultando o catálogo…</string>
 </resources>

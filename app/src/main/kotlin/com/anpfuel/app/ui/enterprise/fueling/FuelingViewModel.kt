@@ -7,6 +7,10 @@ import com.anpfuel.application.enterprise.EnterpriseSessionFence
 import com.anpfuel.application.enterprise.attachment.ReceiptDraft
 import com.anpfuel.application.enterprise.fueling.FuelingAuthorForm
 import com.anpfuel.application.enterprise.fueling.FuelingFlow
+import com.anpfuel.application.enterprise.fueling.FuelingDirectory
+import com.anpfuel.application.enterprise.fueling.FuelingMatches
+import com.anpfuel.application.enterprise.fueling.FuelingSearch
+import kotlinx.coroutines.CancellationException
 import com.anpfuel.application.enterprise.fueling.FuelingForm
 import com.anpfuel.application.enterprise.fueling.FuelingWarnings
 import com.anpfuel.application.enterprise.sync.EnterpriseDeliveryActivity
@@ -28,6 +32,7 @@ class FuelingViewModel @Inject constructor(
     @Named("enterpriseConnectivity") private val network: NetworkConnectivityGateway,
     private val fence: EnterpriseSessionFence,
     activity: EnterpriseDeliveryActivity,
+    private val directory: FuelingDirectory? = null,
 ) : ViewModel() {
     val state = flow.state
     private val mutableConnected = MutableStateFlow(false)
@@ -49,6 +54,18 @@ class FuelingViewModel @Inject constructor(
     fun isCurrent(renderedEpoch: Long, generation: Long): Boolean {
         val current = state.value
         return !closed && renderedEpoch == fence.epoch && generation == current.generation && (current.epoch == null || current.epoch == renderedEpoch)
+    }
+
+    suspend fun search(request: FuelingSearch, renderedEpoch: Long, generation: Long): FuelingMatches? {
+        fun valid() = isCurrent(renderedEpoch, generation) && connected.value && state.value.context != null
+        if (!valid()) return null
+        return try {
+            directory?.search(request)?.takeIf { valid() }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun action(renderedEpoch: Long, generation: Long, online: Boolean = false, work: suspend () -> Unit) {

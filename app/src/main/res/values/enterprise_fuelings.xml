@@ -112,4 +112,22 @@
     <string name="enterprise_fuelings_change_cancellation_accepted">The company received the cancellation.</string>
     <string name="enterprise_fuelings_change_held">The record did not change. The company will compare the two versions.</string>
     <string name="enterprise_fuelings_change_refused">The company did not accept this change. The record did not change.</string>
+    <string name="enterprise_fuelings_directory">Choose a station from the catalog</string>
+    <string name="enterprise_fuelings_city">City (at least 2 letters)</string>
+    <string name="enterprise_fuelings_station_query">Station name (optional)</string>
+    <string name="enterprise_fuelings_change_city">Change city</string>
+    <string name="enterprise_fuelings_search">Search</string>
+    <string name="enterprise_fuelings_catalog_next">Next stations</string>
+    <string name="enterprise_fuelings_catalog_empty">No matches. Try a different name.</string>
+    <string name="enterprise_fuelings_catalog_failed">Search unavailable. Try again or enter the place without linking.</string>
+    <string name="enterprise_fuelings_catalog_offline">Offline. You can enter the place name without linking a station.</string>
+    <string name="enterprise_fuelings_catalog_privacy">Only search for public station names. Leave blank to list the city.</string>
+    <string name="enterprise_fuelings_condition">Price condition</string>
+    <string name="enterprise_fuelings_condition_required">Choose the price condition for this payment method.</string>
+    <string name="enterprise_fuelings_standard">Standard price</string>
+    <string name="enterprise_fuelings_app">App price</string>
+    <string name="enterprise_fuelings_loyalty">Loyalty program</string>
+    <string name="enterprise_fuelings_unlink">Unlink station</string>
+    <string name="enterprise_fuelings_catalog_linked">Catalog station · %1$s</string>
+    <string name="enterprise_fuelings_catalog_loading">Searching the catalog…</string>
 </resources>

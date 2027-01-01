@@ -112,4 +112,22 @@
     <string name="enterprise_fuelings_change_cancellation_accepted">公司已收到取消。</string>
     <string name="enterprise_fuelings_change_held">记录没有变化。公司将比较两个版本。</string>
     <string name="enterprise_fuelings_change_refused">公司未接受此更改。记录没有变化。</string>
+    <string name="enterprise_fuelings_directory">从目录选择加油站</string>
+    <string name="enterprise_fuelings_city">城市（至少 2 个字符）</string>
+    <string name="enterprise_fuelings_station_query">加油站名称（选填）</string>
+    <string name="enterprise_fuelings_change_city">切换城市</string>
+    <string name="enterprise_fuelings_search">搜索</string>
+    <string name="enterprise_fuelings_catalog_next">下一页加油站</string>
+    <string name="enterprise_fuelings_catalog_empty">没有匹配结果，请尝试其他名称。</string>
+    <string name="enterprise_fuelings_catalog_failed">搜索不可用。请重试或直接输入地点，无需关联。</string>
+    <string name="enterprise_fuelings_catalog_offline">当前离线。可以直接输入地点，无需关联加油站。</string>
+    <string name="enterprise_fuelings_catalog_privacy">仅搜索公开的加油站名称。留空可列出该城市的加油站。</string>
+    <string name="enterprise_fuelings_condition">价格条件</string>
+    <string name="enterprise_fuelings_condition_required">请选择适用于此付款方式的价格条件。</string>
+    <string name="enterprise_fuelings_standard">普通价</string>
+    <string name="enterprise_fuelings_app">应用专享价</string>
+    <string name="enterprise_fuelings_loyalty">会员计划</string>
+    <string name="enterprise_fuelings_unlink">取消关联加油站</string>
+    <string name="enterprise_fuelings_catalog_linked">目录加油站 · %1$s</string>
+    <string name="enterprise_fuelings_catalog_loading">正在搜索目录…</string>
 </resources>

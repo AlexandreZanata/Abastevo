@@ -112,4 +112,22 @@
     <string name="enterprise_fuelings_change_cancellation_accepted">Компания получила отмену.</string>
     <string name="enterprise_fuelings_change_held">Запись не изменилась. Компания сравнит обе версии.</string>
     <string name="enterprise_fuelings_change_refused">Компания не приняла это изменение. Запись не изменилась.</string>
+    <string name="enterprise_fuelings_directory">Выбрать АЗС в каталоге</string>
+    <string name="enterprise_fuelings_city">Город (не менее 2 букв)</string>
+    <string name="enterprise_fuelings_station_query">Название АЗС (необязательно)</string>
+    <string name="enterprise_fuelings_change_city">Изменить город</string>
+    <string name="enterprise_fuelings_search">Найти</string>
+    <string name="enterprise_fuelings_catalog_next">Следующие АЗС</string>
+    <string name="enterprise_fuelings_catalog_empty">Ничего не найдено. Попробуйте другое название.</string>
+    <string name="enterprise_fuelings_catalog_failed">Поиск недоступен. Повторите попытку или введите место без привязки.</string>
+    <string name="enterprise_fuelings_catalog_offline">Нет сети. Можно ввести место без привязки к АЗС.</string>
+    <string name="enterprise_fuelings_catalog_privacy">Ищите только общедоступные названия АЗС. Оставьте поле пустым для списка АЗС города.</string>
+    <string name="enterprise_fuelings_condition">Условие цены</string>
+    <string name="enterprise_fuelings_condition_required">Выберите условие цены для этого способа оплаты.</string>
+    <string name="enterprise_fuelings_standard">Обычная цена</string>
+    <string name="enterprise_fuelings_app">Цена в приложении</string>
+    <string name="enterprise_fuelings_loyalty">Программа лояльности</string>
+    <string name="enterprise_fuelings_unlink">Отвязать АЗС</string>
+    <string name="enterprise_fuelings_catalog_linked">АЗС из каталога · %1$s</string>
+    <string name="enterprise_fuelings_catalog_loading">Поиск по каталогу…</string>
 </resources>

@@ -112,4 +112,22 @@
     <string name="enterprise_fuelings_change_cancellation_accepted">Das Unternehmen hat die Stornierung erhalten.</string>
     <string name="enterprise_fuelings_change_held">Der Eintrag hat sich nicht geändert. Das Unternehmen vergleicht beide Versionen.</string>
     <string name="enterprise_fuelings_change_refused">Das Unternehmen hat diese Änderung nicht angenommen. Der Eintrag hat sich nicht geändert.</string>
+    <string name="enterprise_fuelings_directory">Tankstelle im Katalog auswählen</string>
+    <string name="enterprise_fuelings_city">Stadt (mindestens 2 Buchstaben)</string>
+    <string name="enterprise_fuelings_station_query">Name der Tankstelle (optional)</string>
+    <string name="enterprise_fuelings_change_city">Stadt ändern</string>
+    <string name="enterprise_fuelings_search">Suchen</string>
+    <string name="enterprise_fuelings_catalog_next">Weitere Tankstellen</string>
+    <string name="enterprise_fuelings_catalog_empty">Keine Treffer. Versuchen Sie einen anderen Namen.</string>
+    <string name="enterprise_fuelings_catalog_failed">Suche nicht verfügbar. Versuchen Sie es erneut oder geben Sie den Ort ohne Verknüpfung ein.</string>
+    <string name="enterprise_fuelings_catalog_offline">Offline. Sie können den Ort ohne Verknüpfung eingeben.</string>
+    <string name="enterprise_fuelings_catalog_privacy">Nur öffentliche Tankstellennamen suchen. Leer lassen, um alle Tankstellen der Stadt zu sehen.</string>
+    <string name="enterprise_fuelings_condition">Preisbedingung</string>
+    <string name="enterprise_fuelings_condition_required">Wählen Sie die Preisbedingung für diese Zahlungsart.</string>
+    <string name="enterprise_fuelings_standard">Normalpreis</string>
+    <string name="enterprise_fuelings_app">App-Preis</string>
+    <string name="enterprise_fuelings_loyalty">Treueprogramm</string>
+    <string name="enterprise_fuelings_unlink">Verknüpfung entfernen</string>
+    <string name="enterprise_fuelings_catalog_linked">Tankstelle im Katalog · %1$s</string>
+    <string name="enterprise_fuelings_catalog_loading">Katalog wird durchsucht…</string>
 </resources>

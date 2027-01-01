@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModelStore
 import com.anpfuel.app.ui.enterprise.fueling.FuelingViewModel
 import com.anpfuel.application.enterprise.*
 import com.anpfuel.application.enterprise.fueling.FuelingFlow
+import com.anpfuel.application.enterprise.fueling.FuelingDirectory
+import com.anpfuel.application.enterprise.fueling.FuelingSearch
+import com.anpfuel.application.enterprise.fueling.FuelingMatches
 import com.anpfuel.application.enterprise.fueling.FuelingForm
 import com.anpfuel.application.enterprise.fueling.FuelingViewState
 import com.anpfuel.application.enterprise.sync.EnterpriseDeliveryActivity
@@ -46,8 +49,25 @@ class FuelingViewModelTest {
 
     @BeforeEach fun setup() { Dispatchers.setMain(dispatcher); every { flow.state } returns states }
     @AfterEach fun cleanup() { holder.clear(); Dispatchers.resetMain() }
-    private fun model() = FuelingViewModel(flow, object : NetworkConnectivityGateway { override fun observeIsConnected() = online },
-        fence, EnterpriseDeliveryActivity()).also { holder.put("fuelings", it) }
+    private fun model(directory: FuelingDirectory? = null) = FuelingViewModel(flow, object : NetworkConnectivityGateway { override fun observeIsConnected() = online },
+        fence, EnterpriseDeliveryActivity(), directory).also { holder.put("fuelings", it) }
+
+    @Test fun `the public catalog never searches offline or hands late results to another company`() = runTest(dispatcher) {
+        var calls = 0
+        val model = model(FuelingDirectory {
+            calls++
+            if (calls == 2) states.value = states.value.copy(generation = 8)
+            FuelingMatches()
+        })
+        val query = FuelingSearch.Cities("Teste")
+        advanceUntilIdle()
+        check(model.search(query, 0, 7) == null && calls == 0)
+        online.value = true
+        advanceUntilIdle()
+        check(model.search(query, 0, 6) == null && calls == 0)
+        check(model.search(query, 0, 7) != null && calls == 1)
+        check(model.search(query, 0, 7) == null && calls == 2)
+    }
 
     @Test fun `saving works offline while sending needs a connection and old gestures do nothing`(): Unit = runTest(dispatcher) {
         val model = model(); advanceUntilIdle()

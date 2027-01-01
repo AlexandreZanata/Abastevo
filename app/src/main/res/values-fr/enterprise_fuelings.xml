@@ -112,4 +112,22 @@
     <string name="enterprise_fuelings_change_cancellation_accepted">L’entreprise a reçu l’annulation.</string>
     <string name="enterprise_fuelings_change_held">L’enregistrement n’a pas changé. L’entreprise comparera les deux versions.</string>
     <string name="enterprise_fuelings_change_refused">L’entreprise n’a pas accepté cette modification. L’enregistrement n’a pas changé.</string>
+    <string name="enterprise_fuelings_directory">Choisir une station du catalogue</string>
+    <string name="enterprise_fuelings_city">Ville (2 lettres minimum)</string>
+    <string name="enterprise_fuelings_station_query">Nom de la station (facultatif)</string>
+    <string name="enterprise_fuelings_change_city">Changer de ville</string>
+    <string name="enterprise_fuelings_search">Rechercher</string>
+    <string name="enterprise_fuelings_catalog_next">Stations suivantes</string>
+    <string name="enterprise_fuelings_catalog_empty">Aucun résultat. Essayez un autre nom.</string>
+    <string name="enterprise_fuelings_catalog_failed">Recherche indisponible. Réessayez ou saisissez le lieu sans le lier.</string>
+    <string name="enterprise_fuelings_catalog_offline">Hors connexion. Vous pouvez saisir le lieu sans lier de station.</string>
+    <string name="enterprise_fuelings_catalog_privacy">Recherchez uniquement les noms publics des stations. Laissez le champ vide pour afficher les stations de la ville.</string>
+    <string name="enterprise_fuelings_condition">Condition tarifaire</string>
+    <string name="enterprise_fuelings_condition_required">Choisissez la condition tarifaire pour ce mode de paiement.</string>
+    <string name="enterprise_fuelings_standard">Tarif normal</string>
+    <string name="enterprise_fuelings_app">Tarif de l’application</string>
+    <string name="enterprise_fuelings_loyalty">Programme de fidélité</string>
+    <string name="enterprise_fuelings_unlink">Dissocier la station</string>
+    <string name="enterprise_fuelings_catalog_linked">Station du catalogue · %1$s</string>
+    <string name="enterprise_fuelings_catalog_loading">Recherche dans le catalogue…</string>
 </resources>

@@ -112,4 +112,22 @@
     <string name="enterprise_fuelings_change_cancellation_accepted">La empresa recibió la cancelación.</string>
     <string name="enterprise_fuelings_change_held">El registro no cambió. La empresa comparará las dos versiones.</string>
     <string name="enterprise_fuelings_change_refused">La empresa no aceptó este cambio. El registro no cambió.</string>
+    <string name="enterprise_fuelings_directory">Elegir estación del catálogo</string>
+    <string name="enterprise_fuelings_city">Ciudad (mínimo 2 letras)</string>
+    <string name="enterprise_fuelings_station_query">Nombre de la estación (opcional)</string>
+    <string name="enterprise_fuelings_change_city">Cambiar ciudad</string>
+    <string name="enterprise_fuelings_search">Buscar</string>
+    <string name="enterprise_fuelings_catalog_next">Siguientes estaciones</string>
+    <string name="enterprise_fuelings_catalog_empty">Sin resultados. Prueba con otro nombre.</string>
+    <string name="enterprise_fuelings_catalog_failed">Búsqueda no disponible. Inténtalo de nuevo o escribe el lugar sin vincularlo.</string>
+    <string name="enterprise_fuelings_catalog_offline">Sin conexión. Puedes escribir el lugar sin vincular una estación.</string>
+    <string name="enterprise_fuelings_catalog_privacy">Busca solo nombres públicos de estaciones. Deja el campo vacío para ver las de la ciudad.</string>
+    <string name="enterprise_fuelings_condition">Condición del precio</string>
+    <string name="enterprise_fuelings_condition_required">Elige la condición del precio para este método de pago.</string>
+    <string name="enterprise_fuelings_standard">Precio normal</string>
+    <string name="enterprise_fuelings_app">Precio de la aplicación</string>
+    <string name="enterprise_fuelings_loyalty">Programa de fidelidad</string>
+    <string name="enterprise_fuelings_unlink">Desvincular estación</string>
+    <string name="enterprise_fuelings_catalog_linked">Estación del catálogo · %1$s</string>
+    <string name="enterprise_fuelings_catalog_loading">Buscando en el catálogo…</string>
 </resources>
