@@ -12,7 +12,7 @@ from test_battery import Tools
 from test_checks import CITY, MONTH
 from test_gaps import OTHER, rows
 
-from market_audit import cli, verify
+from market_audit import cli, renavam, verify
 from market_audit.compare import Comparison
 from market_audit.edition import Edition
 from market_audit.places import Geography
@@ -204,6 +204,15 @@ class Lists(unittest.TestCase):
         at = months["columns"].index("Places without observation")
         gaps = {row[0]: row[at] for row in months["rows"]}
         self.assertEqual(gaps, dict.fromkeys(gaps, 0) | {"2026-05": 1})
+
+    def test_a_description_that_the_file_does_not_have_counts_zero(self):
+        def invented(places, _):
+            places[CITY]["models"]["top"][0]["name"] = "VW/INEXISTENTE"
+
+        found = rows(judge(invented, sources=True, deep=True), "count-mismatch")
+        self.assertEqual([(r["code"], r["expected"]) for r in found], [(CITY, 0)])
+        nobody = {"models": {"top": []}}
+        self.assertEqual(renavam._judge(nobody, {}), ({}, (0, 0), 0))
 
     def test_the_variation_that_should_be_there(self):
         def wrong(places, _):
