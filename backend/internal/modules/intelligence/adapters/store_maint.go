@@ -14,7 +14,11 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	plan "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/plan"
 	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
+	permission "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
+	reviewpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/adapters"
+	review "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/application"
+	reviewdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -507,6 +511,27 @@ func workOrderSelectors(ctx context.Context, tx pgx.Tx, org string, ids []string
 	return selectors, nil
 }
 
+// orderApprovals says who is missing on the quote of each order that waits for
+// more than one person (BR-MAINT-022, B-BR-EMP-749).
+func orderApprovals(ctx context.Context, tx pgx.Tx, org, member string, ids []string) (map[string]*review.Approvals, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := qintel.New(tx).WorkOrderApprovals(ctx, qintel.WorkOrderApprovalsParams{OrgID: org, MemberID: member, OrderIds: ids})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]*review.Approvals, len(rows))
+	for _, row := range rows {
+		a := &review.Approvals{Required: int(row.Required), OpenToYou: !row.Mine}
+		if json.Unmarshal(row.Given, &a.Given) != nil {
+			return nil, app.ErrUnavailable
+		}
+		out[row.WorkOrderID] = a
+	}
+	return out, nil
+}
+
 func lockWorkOrderInvoice(ctx context.Context, tx pgx.Tx, org, member, attached, requested string) error {
 	if requested == "" {
 		requested = attached
@@ -586,10 +611,20 @@ func (s *Store) ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor
 		if err != nil {
 			return nil, err
 		}
+		var approvals map[string]*review.Approvals
+		if !mineOnly {
+			if approvals, err = orderApprovals(ctx, tx, org, member, quoted); err != nil {
+				return nil, err
+			}
+		}
 		for i := range out {
 			w := &out[i]
 			w.SelectorID = selectors[w.ID]
 			w.QuoteRequired = w.State == "REQUESTED" || w.State == "QUOTED" && w.SelectorID == ""
+			if a := approvals[w.ID]; a != nil && !w.QuoteRequired {
+				a.OpenToYou = a.OpenToYou && member != w.RequesterID && member != w.SelectorID
+				w.Approvals = a
+			}
 			if mineOnly {
 				w.SelectorID = ""
 			}
@@ -1143,26 +1178,78 @@ func (s *Store) ReviewWorkOrder(ctx context.Context, scope kernel.OrgScope, acto
 		}
 		var approved *int64
 		if nextState == plan.WOStateApproved {
+			last, err := s.approveQuote(ctx, tx, scope, actor, member, reqMember, selector, *quoteCents, in)
+			if err != nil {
+				return err
+			}
+			if !last {
+				if err := scanWorkOrder(tx.QueryRow(ctx, `SELECT `+workOrderAnswer+` FROM org_work_orders WHERE org_id=$1::uuid AND id=$2::uuid`, org, in.WorkOrderID), &out); err != nil {
+					return mapPGErr(err)
+				}
+				approvals, err := orderApprovals(ctx, tx, org, member, []string{in.WorkOrderID})
+				if err != nil {
+					return err
+				}
+				out.Approvals = approvals[in.WorkOrderID]
+				return commandSave(ctx, tx, org, "maint.wo.review", in.OperationID, in.WorkOrderID, reqHash, out)
+			}
 			approved = quoteCents
 		}
-		if err := tx.QueryRow(ctx, `
+		if err := scanWorkOrder(tx.QueryRow(ctx, `
 			UPDATE org_work_orders SET state=$3::text, reviewer_membership_id=$4::uuid, approved_cents=COALESCE($5,approved_cents), reason=$6,
 				hold_open=hold_open AND $3::text<>'REJECTED', hold_ended_at=CASE WHEN hold_open AND $3::text='REJECTED' THEN clock_timestamp() ELSE hold_ended_at END, revision=revision+1
 			WHERE org_id=$1::uuid AND id=$2::uuid
-			RETURNING id::text,number,asset_id::text,kind,origin_kind,COALESCE(origin_id::text,''),description,state,
-			          requester_membership_id::text,COALESCE(reviewer_membership_id::text,''),selected_quote_cents,approved_cents,tolerance_percent,revision,reason,invoice_required`,
-			org, in.WorkOrderID, nextState, member, approved, in.Reason).
-			Scan(&out.ID, &out.Number, &out.AssetID, &out.Kind, &out.OriginKind, &out.OriginID, &out.Description, &out.State,
-				&out.RequesterID, &out.ReviewerID, &out.SelectedQuoteCents, &out.ApprovedCents, &out.TolerancePercent, &out.Revision, &out.Reason, &out.InvoiceRequired); err != nil {
+			RETURNING `+workOrderAnswer,
+			org, in.WorkOrderID, nextState, member, approved, in.Reason), &out); err != nil {
 			return mapPGErr(err)
 		}
 		out.QuoteRequired = nextState == plan.WOStateQuoted
 		if err := commandSave(ctx, tx, org, "maint.wo.review", in.OperationID, in.WorkOrderID, reqHash, out); err != nil {
 			return err
 		}
-		return s.appendAudit(ctx, tx, scope, actor, member, "maint.workorder.reviewed", "workorder", in.WorkOrderID, in.Decision)
+		if nextState == plan.WOStateApproved {
+			return nil // approveQuote recorded it
+		}
+		return s.appendAudit(ctx, tx, scope, actor, member, orderReviewed, "workorder", in.WorkOrderID, in.Decision)
 	})
 	return out, replayed, err
+}
+
+const orderReviewed = "maint.workorder.reviewed"
+
+// workOrderAnswer are the columns of the answer of a decision.
+const workOrderAnswer = `id::text,number,asset_id::text,kind,origin_kind,COALESCE(origin_id::text,''),description,state,
+	requester_membership_id::text,COALESCE(reviewer_membership_id::text,''),selected_quote_cents,approved_cents,tolerance_percent,revision,reason,invoice_required`
+
+func scanWorkOrder(row pgx.Row, out *app.WorkOrderView) error {
+	return row.Scan(&out.ID, &out.Number, &out.AssetID, &out.Kind, &out.OriginKind, &out.OriginID, &out.Description, &out.State,
+		&out.RequesterID, &out.ReviewerID, &out.SelectedQuoteCents, &out.ApprovedCents, &out.TolerancePercent, &out.Revision, &out.Reason, &out.InvoiceRequired)
+}
+
+// approveQuote gives one approval of the selected quote by the engine of every
+// cost (EDR-012, BR-REV-008). False keeps the order waiting for another person,
+// who has no part in the order nor in an earlier approval of this quote.
+func (s *Store) approveQuote(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.Actor, member, requester, selector string, amount int64, in app.ReviewWorkOrderInput) (bool, error) {
+	version, err := qintel.New(tx).WorkOrderQuoteVersion(ctx, qintel.WorkOrderQuoteVersionParams{OrgID: scope.OrgID().String(), WorkOrderID: in.WorkOrderID})
+	if err != nil {
+		return false, mapPGErr(err)
+	}
+	source := review.ApprovalSource{Kind: review.WorkOrderApproval, ID: in.WorkOrderID, Revision: version, Sequence: version + 1, Amount: amount}
+	allowed, err := reviewpg.Levels{}.AllowedTx(ctx, tx, scope, source, func(people []string) (bool, error) {
+		return accesspg.SettleDelegationsTx(ctx, tx, scope, in.WorkOrderID, append(people, requester, selector)...)
+	})
+	if err != nil {
+		return false, mapPGErr(err)
+	}
+	operation, err := s.recordAudit(ctx, tx, scope, actor, orderReviewed, "workorder", in.WorkOrderID, in.Decision)
+	if err != nil {
+		return false, err
+	}
+	last, err := reviewpg.Levels{}.ApproveTx(ctx, tx, scope, source, member, operation, in.Reason, []byte("{}"), allowed)
+	if errors.Is(err, reviewdomain.ErrSelfApproval) || errors.Is(err, permission.ErrPermissionDenied) {
+		return false, plan.ErrSelfApproval
+	}
+	return last, mapPGErr(err)
 }
 
 var _ = errors.Is

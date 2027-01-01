@@ -48,6 +48,9 @@ func grantF6Tables(t *testing.T, f *orgtest.Fixture) {
 		org_retention_and_holds, org_consolidation_grants, org_custom_roles, org_voluntary_price_publications
 	TO ` + role + `; GRANT USAGE ON SEQUENCE org_work_orders_number_seq TO ` + role + `;
 	GRANT EXECUTE ON FUNCTION org_fueling_import_service(uuid,uuid,text,timestamptz,timestamptz) TO ` + role + `;
+	GRANT SELECT ON org_approval_policies, org_settings_heads, org_settings_versions, org_delegations TO ` + role + `;
+	GRANT SELECT, INSERT ON org_approval_steps TO ` + role + `;
+	GRANT EXECUTE ON FUNCTION org_approval_levels(uuid,bigint),org_approval_giver(uuid,uuid),org_approval_people(uuid,text,uuid,bigint),org_approval_standing(uuid,text,uuid,bigint,bigint,uuid) TO ` + role + `;
 	GRANT SELECT ON org_imported_fuelings, org_fueling_imports, org_fueling_import_lines, org_fueling_import_reversals, org_expenses, org_expense_splits, org_expense_split_parts, org_expense_review_entries, org_fueling_review_entries, org_trip_review_entries, org_meter_reading_states, org_meter_segments, org_asset_tanks, org_fueling_warnings, org_fuelings, org_trips, org_documents, org_sync_review_items, org_sync_review_resolutions, org_meters, org_meter_readings, org_finance_periods, org_asset_unit_periods, org_asset_cost_centre_periods, org_assets, org_asset_revisions, org_asset_lifecycle_events, org_asset_blocks, org_employee_profiles, org_units, org_cost_centres TO ` + role
 	if _, err := f.Admin.Exec(t.Context(), stmt); err != nil {
 		t.Fatal("grant f6 tables:", err)

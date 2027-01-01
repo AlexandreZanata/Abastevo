@@ -1193,11 +1193,14 @@ sql:
       - db/migrations/000341_organization_suppliers.sql
       - db/migrations/000344_organization_driver_profiles.sql
       - db/migrations/000252_organization_meter_current_values.sql
+      - db/migrations/000349_organization_approval_levels.sql
+      - db/migrations/000350_organization_partial_approval.sql
       - db/migrations/000700_organization_maintenance_evaluation.sql
       - db/migrations/000701_organization_work_order_quotes.sql
       - db/migrations/000702_organization_work_order_holds.sql
       - db/migrations/000703_organization_fueling_in_maintenance.sql
       - db/migrations/000704_organization_work_order_numbers.sql
+      - db/migrations/000706_organization_work_order_levels.sql
     gen:
       go:
         package: intelligence

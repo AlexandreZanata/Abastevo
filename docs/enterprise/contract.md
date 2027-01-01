@@ -10609,8 +10609,8 @@ operator path; it does not enable anything by itself.
   name, and gets no way to change them.
 - **B-BR-EMP-746 — Set the approval limits (BR-REV-008).** Whoever holds
   `org.settings.manage` over the whole organization may say from which amount a
-  fueling or an expense needs a second approval, and from which higher amount a
-  third. The amount itself is inside the limit. A company without limits keeps
+  fueling, an expense or the selected quote of a work order needs a second
+  approval, and from which higher amount a third. The amount itself is inside the limit. A company without limits keeps
   `approval_levels_default`, which holds for every amount and is never lowered
   by a limit. Each version of the limits is kept. The person sends the version
   they saw, and a change made in between answers a conflict. A third limit
@@ -10631,8 +10631,8 @@ operator path; it does not enable anything by itself.
   one the limits ask when a person approves, so a change also reaches the
   records under review. A version that somebody already approved always needs
   one more person to close, even without a limit. For an expense the company
-  share is compared, and for a fueling the amount paid. A trip has no amount
-  and keeps one approval. The rule holds in the database: an application image
+  share is compared, for a fueling the amount paid and for a work order the
+  selected quote. A trip has no amount and keeps one approval. The rule holds in the database: an application image
   that does not know the steps cannot close alone what needs two people.
 - **B-BR-EMP-749 — Show who is missing.** The detail of a pending cost says how
   many people must approve, which approvals this version has, with date, reason

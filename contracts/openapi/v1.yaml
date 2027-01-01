@@ -41164,7 +41164,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseWorkOrdersReviewDecide
       summary: Approve, return, or reject a work order quote
-      description: Requires fresh maint.workorder.review. A reviewer must differ from the requester and quote selector. Approval requires the current selected amount. A returned quote needs a new selection. Rejection requires a reason and a requested or quoted order.
+      description: Requires fresh maint.workorder.review. A reviewer must differ from the requester and quote selector. Approval requires the current selected amount. A returned quote needs a new selection. Rejection requires a reason and a requested or quoted order. Where the approval limits of the company ask for more than one person, an approval that is not the last one keeps the order QUOTED at the same revision and answers with approvals. The next one is from another person, and a new quote starts again.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -79663,6 +79663,9 @@ components:
         occurrence_recalculated:
           type: boolean
           description: True while the order is open and the preventive occurrence from which it came went back to an earlier state after the order was created (BR-MAINT-008). The order is kept.
+        approvals:
+          description: Present while the selected quote waits for more than one person by the approval limits of the company (BR-MAINT-022). Never returned in the own requests of a member.
+          allOf: [{$ref: '#/components/schemas/EnterpriseReviewApprovals'}]
     EnterpriseF6WorkOrderSaveRequest:
       type: object
       additionalProperties: false

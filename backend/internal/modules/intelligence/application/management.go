@@ -8,6 +8,7 @@ import (
 	intel "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	plan "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/plan"
+	review "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/application"
 )
 
 type TankView struct {
@@ -248,6 +249,9 @@ type WorkOrderView struct {
 	OccurrenceRecalculated bool `json:"occurrence_recalculated,omitempty"`
 	// Quotes are the last 60 quotes of the order, newest decision first.
 	Quotes []WorkOrderQuote `json:"quotes,omitempty"`
+	// Approvals says who is missing while the quote waits for more than one
+	// person (BR-MAINT-022, B-BR-EMP-749).
+	Approvals *review.Approvals `json:"approvals,omitempty"`
 }
 
 // WorkOrderQuote is one quote as it was given. Selected marks the only quote

@@ -122,9 +122,15 @@ func optText(v string) any {
 }
 
 func (s *Store) appendAudit(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.Actor, _ string, action, targetType, targetID, reason string) error {
+	_, err := s.recordAudit(ctx, tx, scope, actor, action, targetType, targetID, reason)
+	return err
+}
+
+// recordAudit also answers the operation of the event.
+func (s *Store) recordAudit(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.Actor, action, targetType, targetID, reason string) (string, error) {
 	opID, err := s.NewID()
 	if err != nil {
-		return app.ErrUnavailable
+		return "", app.ErrUnavailable
 	}
 	sum := sha256.Sum256([]byte(action + ":" + targetType + ":" + targetID + ":" + reason))
 	ev := audit.Event{
@@ -136,7 +142,7 @@ func (s *Store) appendAudit(ctx context.Context, tx pgx.Tx, scope kernel.OrgScop
 		RequestHash: hex.EncodeToString(sum[:]),
 	}
 	_, err = s.Audit.RecordChangeTx(ctx, tx, scope, ev, func(context.Context, pgx.Tx) error { return nil })
-	return err
+	return opID, err
 }
 
 // commandCheck checks idempotency in org_f6_commands; returns (cachedResult, replayed, error).

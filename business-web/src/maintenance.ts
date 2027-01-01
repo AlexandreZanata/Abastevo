@@ -3,7 +3,7 @@ import { FleetApi, type Asset, type Meter } from './fleet.js';
 import { latest } from './meters.js';
 import { type Authority, isDataMode, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
-import { check, day, instant, known, positive } from './reviewqueue.js';
+import { check, day, instant, known, parseApprovals, positive } from './reviewqueue.js';
 import { supplierNames, type SupplierName } from './suppliers.js';
 
 export const TABS = { plans: 'maint.plan.manage', orders: 'maint.workorder.manage', review: 'maint.workorder.review' };
@@ -145,7 +145,10 @@ function parseOrder(raw: unknown) {
     (v.occurrence_recalculated === undefined || typeof v.occurrence_recalculated === 'boolean') &&
     (v.state !== 'CLOSED' || isUuid(v.expense_id) && !v.hold_open));
   check(v.created_at === undefined || instant(v.created_at));
-  return { comparison:comparison(v.comparison), quotes: quotes(v.quotes), id: v.id, created: v.created_at, number: v.number, revision: v.revision, asset: v.asset_id, state: v.state, kind: v.kind, description: v.description,
+  // BR-MAINT-022: who is missing, while the quote waits for more than one person.
+  check(v.approvals === undefined || v.state === 'QUOTED');
+  const approvals = parseApprovals(v.approvals, 'IN_REVIEW');
+  return { comparison:comparison(v.comparison), quotes: quotes(v.quotes), approvals, id: v.id, created: v.created_at, number: v.number, revision: v.revision, asset: v.asset_id, state: v.state, kind: v.kind, description: v.description,
     requester: v.requester_membership_id, selector: v.selector_membership_id, quoteRequired: v.quote_required, hold: v.hold_open, quote: v.selected_quote_cents, until: v.quote_valid_until, approved: v.approved_cents,
     tolerance: v.tolerance_percent, paid: v.paid_cents, parts: v.parts_cents, service: v.service_cents, discount: v.discount_cents,
     mismatch: v.arithmetic_mismatch, supplier: v.supplier_id, invoice: v.invoice_document_id, required: v.invoice_required, reason: v.reason,
@@ -418,7 +421,8 @@ export class Maintenance extends CompanyPanel<State> {
     if (this.state.tab === 'review') {
       const member = this.state.authority?.organization.membershipId;
       if (!this.has(TABS.review) || member === v.requester || member === v.selector) return [];
-      if (v.state === 'QUOTED' && v.selector && !v.quoteRequired && v.quote !== undefined) return ['APPROVE','RETURN','REJECT'];
+      if (v.state === 'QUOTED' && v.selector && !v.quoteRequired && v.quote !== undefined)
+        return v.approvals && !v.approvals.open ? ['RETURN','REJECT'] : ['APPROVE','RETURN','REJECT'];
       return v.state === 'REQUESTED' || v.state === 'QUOTED' ? ['REJECT'] : [];
     }
     if (this.state.tab !== 'orders' || !this.has(TABS.orders)) return [];
@@ -456,7 +460,7 @@ export class Maintenance extends CompanyPanel<State> {
       }
       if (action === 'APPROVE') payload.approved_cents = v.quote;
       if (['RETURN','CANCEL','REJECT'].includes(action) || action === 'APPROVE' && fields.reason) {
-        valid(label(fields.reason, 500)); payload.reason = fields.reason;
+        valid(label(fields.reason, action === 'APPROVE' ? 280 : 500)); payload.reason = fields.reason;
       }
       if (action === 'COMPLETE') Object.assign(payload, amounts(fields));
       if (['START','START_HOLD','COMPLETE','RELEASE_HOLD'].includes(action) && fields.at) {
@@ -487,6 +491,10 @@ export class Maintenance extends CompanyPanel<State> {
       received(); check(!signal.aborted);
       const current = await this.#read(base, tab, signal, filters);
       if (tab === 'review') {
+        if (fields.decision === 'APPROVE' && result.state === 'QUOTED') {
+          check(result.revision === fields.revision && parseApprovals(result.approvals, 'IN_REVIEW')?.given.length);
+          return { ...current, message: 'Sua aprovação foi registrada. O serviço só é liberado depois da aprovação de outra pessoa.' };
+        }
         check(result.revision === Number(fields.revision) + 1);
         if (fields.decision === 'APPROVE') {
           check(result.state === 'APPROVED' && result.approved_cents === fields.approved_cents);

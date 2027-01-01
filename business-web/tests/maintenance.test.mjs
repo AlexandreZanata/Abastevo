@@ -127,6 +127,24 @@ test('only a different reviewer can approve the exact quote and a return require
  await c.list('review');await c.change(c.state.orders[0],'APPROVE',{approved:'9999'},op);
  assert.equal(calls[1][1].approved_cents,1001);assert.equal(c.state.orders.length,0);assert.match(c.state.message,/aprovação/i);
 });
+test('BR-MAINT-022: a quote above the limit waits for another person, and who approved it does not approve again',async()=>{
+ const waits=(given,open)=>({...quoted,approvals:{required:2,given:given.map(reason=>({recorded_at:'2026-03-10T12:00:00.123456Z',reason,warning_notes:{}})),open_to_you:open}});
+ let given=[];
+ const {c,calls}=fixture((p,b)=>{
+  if(p.endsWith('list'))return order(waits(given,!given.length));
+  given=[b.reason??''];return {...mode,replayed:false,work_order:waits(given,false)};
+ },finance);
+ await c.list('review');
+ assert.deepEqual(c.actions(c.state.orders[0]),['APPROVE','RETURN','REJECT']);
+ await c.change(c.state.orders[0],'APPROVE',{reason:'x'.repeat(281)},op);assert.equal(calls.length,1);
+ await c.change(c.state.orders[0],'APPROVE',{reason:'Conferido'},op);
+ assert.match(c.state.message,/outra pessoa/);assert.equal(c.state.orders[0].state,'QUOTED');
+ assert.deepEqual(c.actions(c.state.orders[0]),['RETURN','REJECT']);
+ const before=calls.length;await c.change(c.state.orders[0],'APPROVE',{},op);assert.equal(calls.length,before);
+ for(const wrong of [{...waits([],true),state:'APPROVED',approved_cents:1001},{...quoted,approvals:{required:1,given:[],open_to_you:true}},{...quoted,approvals:{required:2,given:['a','b'],open_to_you:true}}]){
+  const f=fixture(()=>order(wrong),finance);await f.c.list('review');assert.equal(f.c.state.orders.length,0);
+ }
+});
 test('execute lines in exact milli, discount and cents; an open hold prevents closing',async()=>{
  const lines=[{kind:'PART',quantity:'1,5',price:'10,01'},{kind:'SERVICE',quantity:'1',price:'2.00'}];
  const body=amounts({lines,discount:'0,02',paid:'17,00'});

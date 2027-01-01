@@ -59,6 +59,73 @@ func (q *Queries) ReviewerIsWorkOrderOriginator(ctx context.Context, arg Reviewe
 	return column_1, err
 }
 
+const WorkOrderApprovals = `-- name: WorkOrderApprovals :many
+SELECT w.id::text AS work_order_id, GREATEST(s.required,s.given+1)::integer AS required, s.mine::boolean AS mine,
+ COALESCE((SELECT jsonb_agg(jsonb_build_object('recorded_at',to_char(p.recorded_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),'reason',p.reason,'warning_notes',p.warning_notes) ORDER BY p.step)
+  FROM org_approval_steps p WHERE (p.org_id,p.source_kind,p.source_id,p.revision)=(w.org_id,'WORK_ORDER',w.id,v.version)),'[]')::jsonb AS given
+ FROM org_work_orders w
+ CROSS JOIN LATERAL (SELECT org_work_order_quote_version(w.org_id,w.id) AS version) v
+ CROSS JOIN LATERAL org_approval_standing(w.org_id,'WORK_ORDER',w.id,v.version,w.selected_quote_cents,$1::text::uuid) s
+ WHERE w.org_id=$2::text::uuid AND w.id::text=ANY($3::text[])
+  AND w.state='QUOTED' AND w.selected_quote_cents IS NOT NULL AND (s.required>1 OR s.given>0)
+`
+
+type WorkOrderApprovalsParams struct {
+	MemberID string   `json:"member_id"`
+	OrgID    string   `json:"org_id"`
+	OrderIds []string `json:"order_ids"`
+}
+
+type WorkOrderApprovalsRow struct {
+	WorkOrderID string `json:"work_order_id"`
+	Required    int32  `json:"required"`
+	Mine        bool   `json:"mine"`
+	Given       []byte `json:"given"`
+}
+
+// The approvals of the quote of each order that waits for more than one person
+// (BR-MAINT-022). People who already approved it do not approve it again.
+func (q *Queries) WorkOrderApprovals(ctx context.Context, arg WorkOrderApprovalsParams) ([]WorkOrderApprovalsRow, error) {
+	rows, err := q.db.Query(ctx, WorkOrderApprovals, arg.MemberID, arg.OrgID, arg.OrderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkOrderApprovalsRow
+	for rows.Next() {
+		var i WorkOrderApprovalsRow
+		if err := rows.Scan(
+			&i.WorkOrderID,
+			&i.Required,
+			&i.Mine,
+			&i.Given,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const WorkOrderQuoteVersion = `-- name: WorkOrderQuoteVersion :one
+SELECT org_work_order_quote_version($1::text::uuid,$2::text::uuid)::bigint AS version
+`
+
+type WorkOrderQuoteVersionParams struct {
+	OrgID       string `json:"org_id"`
+	WorkOrderID string `json:"work_order_id"`
+}
+
+func (q *Queries) WorkOrderQuoteVersion(ctx context.Context, arg WorkOrderQuoteVersionParams) (int64, error) {
+	row := q.db.QueryRow(ctx, WorkOrderQuoteVersion, arg.OrgID, arg.WorkOrderID)
+	var version int64
+	err := row.Scan(&version)
+	return version, err
+}
+
 const WorkOrderSelectors = `-- name: WorkOrderSelectors :many
 SELECT w.id::text AS work_order_id, COALESCE(c.result_json->>'selector_membership_id','')::text AS selector
  FROM org_work_orders w JOIN org_f6_commands c ON (c.org_id,c.entity_id)=(w.org_id,w.id)

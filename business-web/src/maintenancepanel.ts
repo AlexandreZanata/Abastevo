@@ -3,6 +3,7 @@ import { dateTime, instant, money } from './format.js';
 import { controls } from './privatepanel.js';
 import { Maintenance, serviceCalendar, workshopOffer, TYRE_EVENTS, TYRE_STATES, ACTIONS, DUE, KINDS, LINES, NEW_KINDS, OCCURRENCES, USES, STATES, TABS, type Fields, type OrderFields } from './maintenance.js';
 import { KIND, supplierLabel } from './suppliers.js';
+import { approvalsHelp } from './reviewqueue.js';
 
 type State = Maintenance['state'];
 const date = (iso: string) => iso.split('-').reverse().join('/');
@@ -438,6 +439,7 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     if (v.reason) make(detail, 'p', '', 'Motivo registrado · ' + v.reason);
     if (v.quote !== undefined) make(detail, 'p', '', 'Orçamento de ' + money(v.quote) + (v.until ? ' · Válido até ' + date(v.until) : ''));
     if (v.state === 'QUOTED' && (!v.selector || v.quoteRequired)) make(detail, 'p', '', 'Registre uma nova cotação para permitir a aprovação.');
+    if (v.approvals && !v.quoteRequired) make(detail, 'p', '', approvalsHelp(v.approvals));
     if (v.approved !== undefined) make(detail, 'p', '', 'Valor aprovado de ' + money(v.approved));
     if (v.paid !== undefined) {
       make(detail, 'p', '', 'Peças ' + money(v.parts) + ' · Serviços ' + money(v.service) + ' · Desconto ' + money(v.discount) + ' · Total pago ' + money(v.paid));
@@ -459,7 +461,7 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
         collect=quoteEditor(extra,v);
       } else if (key === 'CANCEL' || key === 'REJECT' || key === 'RETURN' || key === 'APPROVE') {
         const reason = input(extra, 'reason', key === 'APPROVE' ? 'Observação (opcional)' : 'Motivo da decisão', 'text', key !== 'APPROVE');
-        reason.maxLength = 500; reason.spellcheck = false;
+        reason.maxLength = key === 'APPROVE' ? 280 : 500; reason.spellcheck = false;
         if (key === 'APPROVE') submit.textContent += ' ' + money(v.quote);
         collect = () => ({ reason: reason.value });
       } else if (key === 'COMPLETE' || key === 'CLOSE') {
