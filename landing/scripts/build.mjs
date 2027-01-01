@@ -419,6 +419,8 @@ export function build(options = {}) {
         addRoadAsset(name, content);
       }
       addRoadAsset('market-places.json', JSON.stringify(site.market.search));
+      addRoadAsset('market-chart.js', fs.readFileSync(path.join(tmpDir, 'market-chart.js'), 'utf8'));
+      addRoadAsset('market-tables.css', fs.readFileSync(path.join(staticDir, 'assets', 'market-tables.css'), 'utf8'));
       addRoadAsset('market.js', fs.readFileSync(path.join(tmpDir, 'market.js'), 'utf8'));
       addRoadAsset('market.css', fs.readFileSync(path.join(staticDir, 'assets', 'market.css'), 'utf8'));
     }
@@ -477,6 +479,18 @@ export function build(options = {}) {
     }
     fs.writeFileSync(path.join(outDir, 'assets', fingerprintedToolsName), toolsContent);
     fs.writeFileSync(path.join(outDir, 'assets', fingerprintedCssName), cssContent);
+    if (site.market) {
+      const marks = path.join(staticDir, 'assets', 'market-brands');
+      for (const file of fs.readdirSync(marks)) {
+        if (!/^[A-Za-z]+\.(svg|png)$/.test(file)) throw new Error('Invalid market mark filename');
+        const content = fs.readFileSync(path.join(marks, file));
+        if (content.length > 32 * 1024 || (file.endsWith('.svg') &&
+          /<(?:script|image|foreignObject)\b|\bon\w+\s*=|\bhref\s*=/i.test(content.toString()))) throw new Error('Invalid market mark');
+        const key = 'market-brand-' + file.toLowerCase();
+        roadAssets.set(key, { name: key.replace('.', '.' + computeHash(content) + '.'), content });
+      }
+    }
+
     for (const asset of [...storeAssets.values(), ...helpAssets.values(), ...roadAssets.values()]) fs.writeFileSync(path.join(outDir, 'assets', asset.name), asset.content);
 
     // The toll base is open data (ODbL): the reviewed file as it is, the same

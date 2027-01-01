@@ -1,123 +1,219 @@
-// Portuguese-only fleet pages. The series, ranks and source controls are
-// server-rendered. The optional client module only searches destinations.
+// The reviewed edition produces the public Portuguese fleet pages and their
+// accessible tables. The browser only enhances navigation and inspection.
 import { escapeHtml as esc } from './markdown.mjs';
 import { breadcrumbNav, breadcrumbNode, documentHtml, formatDateLong, headHtml, homeCrumb, publisherNode } from './layouts.mjs';
-import { SEARCH_ICON, section, table } from './roads.mjs';
+import { SEARCH_ICON, section } from './roads.mjs';
 import { inState, stateName } from './road-routes.mjs';
 import { priceDestination } from './market-data.mjs';
+import { fleetMonths, fleetWindows, plot, shortMonth } from './market-history.mjs';
+export { historyChart } from './market-history.mjs';
 
 const integer = new Intl.NumberFormat('pt-BR');
 const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
-const count = (value) => integer.format(value);
-const signed = (value) => (value > 0 ? '+' : value < 0 ? '−' : '') + count(Math.abs(value));
+const fixed = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const count = value => value == null ? '—' : integer.format(value);
+const signed = value => (value > 0 ? '+' : value < 0 ? '−' : '') + count(Math.abs(value));
 const monthText = (key, locale) => locale.messages.months[Number(key.slice(5)) - 1] + ' de ' + key.slice(0, 4);
-const noComparison = 'Sem dados para comparação';
+const upper = text => text.charAt(0).toUpperCase() + text.slice(1);
+const noComparison = 'Sem base de comparação';
 
-export function percent(value, sign = false) {
-  if (value === null) return '—';
+export function percent(value, sign = false, format = decimal) {
+  if (value == null) return '—';
   const prefix = value < 0 ? '−' : value > 0 && sign ? '+' : '';
-  return prefix + (value && Math.abs(value) < 0.005 ? '&lt;0,01' : decimal.format(Math.abs(value))) + '%';
+  return prefix + (value && Math.abs(value) < 0.005 ? '&lt;0,01' : format.format(Math.abs(value))) + '%';
 }
 
-function statistics(place, month) {
-  const cell = (label, value, note = '') => `<div><dt>${label}</dt><dd>${value}${note ? `<small>${note}</small>` : ''}</dd></div>`;
-  const change = (label, item) => cell(label, item ? signed(item.delta) : '—',
-    !item ? noComparison : item.percent === null ? 'Base zero · sem percentual' : percent(item.percent, true));
-  return `<dl class="road-stats market-stats">
-    ${cell('veículos registrados', count(place.total), month)}
-    ${change('no último mês', place.monthly)}
-    ${change('em 12 meses', place.annual)}
-    ${place.id === 'BR' ? '' : cell(place.id === place.uf ? 'da frota nacional' : place.uf === 'DF' ? 'da frota do DF' : 'da frota estadual', percent(place.parentShare), place.id === place.uf ? 'Brasil' : esc(stateName(place.uf)))}
+const rate = (n, sign = false) => percent(n, sign, fixed);
+const icons = {
+  car: 'M3 11l2-6h14l2 6v8h-3v-2H6v2H3zM3 11h18M6 14h2m8 0h2',
+  bike: 'M3 13l3-4 5 2h5l3 4M6 14l4-3m-6-3h3m7-3h2l4 9M8 16a3 3 0 1 1-6 0 3 3 0 1 1 6 0m14 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  truck: 'M3 17H1V5h12v12H8m5-9h5l4 5v4h-2m-5 0h-2M8 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0m12 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+  calendar: 'M3 5h18v16H3zM3 10h18M7 3v4m10-4v4M7 14h.1m5 0h.1m5 0h.1M7 17h.1m5 0h.1',
+  trend: 'M2 18l7-7 4 4 9-10m-7 0h7v7',
+  chart: 'M3 20v-3m6 3v-7m6 7v-6m6 6V9M2 13l7-7 5 3 7-7',
+  table: 'M3 3h18v18H3zM3 9h18M10 21V9',
+  info: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v6m0-10v.4',
+  check: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0m-14 0 3 3 5-6',
+  book: 'M12 6C9 4 6 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15',
+  pin: 'M12 22S4 14 4 10a8 8 0 0 1 16 0c0 4-8 12-8 12m3-12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  down: 'M6 9l6 6 6-6',
+  database: 'M3 6c0-5 18-5 18 0S3 11 3 6v12c0 5 18 5 18 0V6M3 12c0 5 18 5 18 0',
+  ministry: 'M2 8l10-5 10 5H2m3 3v8m5-8v8m4-8v8m5-8v8M2 22h20',
+  calculator: 'M4 2h16v20H4ZM8 6h8v3H8zM8 13h.1m4 0h.1m4 0h.1M8 17h.1m4 0h.1m4 0h.1',
+  arrow: 'M3 12h18m-7-7 7 7-7 7',
+  external: 'M5 19 19 5M6 5h13v13',
+};
+function icon(key) {
+  return `<svg class="fleet-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[key]}"/></svg>`;
+}
+
+function statistics(place, latest) {
+  const cell = (key, label, value, note = '') => `<div><dt>${icon(key)}${label}</dt><dd>${value}${note}</dd></div>`;
+  const change = (key, label, item) => {
+    if (!item) return cell(key, label, '—', `<small>${noComparison}</small>`);
+    const arrow = item.delta === 0 ? '→' : item.delta > 0 ? '↗' : '↘';
+    const pct = item.percent == null ? '— · base zero' : rate(item.percent, true);
+    return cell(key, label, signed(item.delta), `<small><span aria-hidden="true">${arrow}</span> ${pct}</small>`);
+  };
+  return `<dl class="market-stats">
+    ${cell('car', 'Veículos registrados', count(place.total))}
+    ${change('calendar', 'No último mês', latest?.change)}
+    ${change('trend', 'Em 12 meses', latest?.annual)}
   </dl>`;
 }
 
 function search() {
   return `<div class="road-search" data-market-search hidden>
-    <label for="localidade">Buscar cidade ou estado</label>
-    <div class="road-search-box">${SEARCH_ICON}<input type="search" id="localidade" enterkeyhint="search" aria-controls="destinos" maxlength="100" autocomplete="off" placeholder="Ex. Sorriso, MT ou São Paulo"></div>
-    <p class="road-search-status" role="status"></p>
-    <ul class="road-rows" id="destinos"></ul>
+    <label class="sr-only" for="localidade">Buscar cidade ou estado</label>
+    <div class="road-search-box">${SEARCH_ICON}<input type="search" id="localidade" enterkeyhint="search" aria-controls="destinos" maxlength="100" autocomplete="off" placeholder="Buscar cidade ou estado"></div>
+    <div class="market-results"><p class="road-search-status" role="status"></p><ul class="road-rows" id="destinos"></ul></div>
   </div>`;
 }
 
-export function historyChart(history) {
-  const months = Object.keys(history).sort();
-  const values = months.map(m => history[m]);
-  const known = values.filter(n => n !== null);
-  if (!known.length) return '';
-  const label = (m) => 'jan fev mar abr mai jun jul ago set out nov dez'.split(' ')[Number(m.slice(-2)) - 1] + '/' + m.slice(2,4);
-  const low = Math.min(...known);
-  const high = Math.max(...known);
-  const rough = Math.max(1, (high - low) / 4);
-  const unit = Math.max(1, 10 ** (Math.floor(Math.log10(rough)) - 1));
-  const base = Math.max(0, Math.floor(low / unit) * unit - (low === high ? 2 : 0) * unit);
-  const step = Math.max(1, Math.ceil((high - base) / (4 * unit))) * unit;
-  const segments = [[]];
-  const choices = [];
-  for (const [i, n] of values.entries()) {
-    if (n === null) { segments.push([]); continue; }
-    const x = Math.round(1000 * i / Math.max(1, values.length - 1));
-    const y = 210 - Math.round(50 * (n - base) / step);
-    segments.at(-1).push([x, y]);
-    choices.push(`<option value="${x}"${i === values.length - 1 ? ' selected' : ''}>${label(months[i])} · ${count(n)} veículos</option>`);
-  }
-  const curve = segments.map(points => points.length > 1
-    ? `<polygon points="${points[0][0]},210 ${points.join(' ')} ${points.at(-1)[0]},210" fill="currentColor" opacity=".09"/>
-      <polyline points="${points.join(' ')}" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : '').join('');
-  const markers = segments.flat().map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4"/>`).join('');
-  const ticks = [4,3,2,1,0].map(n => `<span>${count(base + n * step)}</span>`).join('');
-  const labels = Array.from(new Set([0, ...[.25,.5,.75].map(p => Math.round((months.length-1)*p)), months.length-1]));
-  return `<div class="market-series" data-fleet-chart>
-    <div class="market-readout"><strong>Veículos com placa</strong><select aria-label="Consultar mês no gráfico" hidden>${choices.join('')}</select></div>
-    <div class="market-plot" aria-hidden="true"><div>${ticks}</div>
-      <svg viewBox="0 0 1000 220" preserveAspectRatio="none" focusable="false">
-        <path d="M0 10H1000 M0 60H1000 M0 110H1000 M0 160H1000 M0 210H1000" fill="none" stroke="var(--line)" vector-effect="non-scaling-stroke"/>
-        ${curve}<line x1="1000" x2="1000" y1="10" y2="210" stroke="currentColor" stroke-dasharray="5 4"/>${markers}
-      </svg>
-      <div class="market-axis">${labels.map(i => `<span>${label(months[i])}</span>`).join('')}</div></div>
-  </div>`;
+function nav(place, hasDirectory) {
+  const places = place.id === 'BR' ? 'Estados e DF' : place.id === 'DF' ? 'Brasília' : 'Municípios';
+  return `<nav class="road-jump" aria-label="Nesta página">
+    <a href="#evolucao" aria-current="location">Evolução</a><a href="#tipos">Tipos de veículo</a>
+    <a href="#rankings">Marcas e modelos</a>${hasDirectory ? `<a href="#locais">${places}</a>` : ''}
+    <a href="#precos">Combustíveis</a><a href="#metodologia">${icon('book')}Fonte e metodologia</a>
+  </nav>`;
 }
 
-function evolution({ history }, locale) {
-  const months = Object.keys(history).sort();
-  const date = (month) => monthText(month, locale);
-  const absent = months.filter((key) => history[key] === null);
-  const limited = months.length - absent.length < 2;
-  const rows = months.map((key) => [date(key), history[key] === null ? 'Sem dados' : count(history[key])]);
-  return section('evolucao', 'Evolução da frota', `
-    ${limited ? '<p>Há poucos meses disponíveis para mostrar a tendência.</p>' : historyChart(history)}
-    ${absent.length ? `<p>Meses sem dados: ${absent.map(date).join(', ')}.</p>` : ''}
+function evolution(place, rows, locale) {
+  const date = key => monthText(key, locale);
+  const absent = rows.filter(r => r.value == null);
+  const limited = rows.length - absent.length < 2;
+  const windows = fleetWindows(rows);
+  const first = rows.length > 13 ? 13 : rows.length;
+  const range = window => window.length ? [window[0], window.at(-1)].map(r => shortMonth(r.key)).join(' a ') : '';
+  const option = (n, name, selected) => `<option value="${n}"${selected ? ' selected' : ''}>${name}</option>`;
+  const periods = [3, 6, 12].filter(n => n < rows.length).map(n => option(n + 1, 'Últimos ' + n + ' meses', n === 12));
+  periods.push(option('all', 'Histórico completo', rows.length < 13));
+  const entries = rows.map(({ key, value, change }) => `<tr data-month="${key}"><th scope="row" data-short="${shortMonth(key)}"><span>${upper(date(key))}</span></th>
+    <td>${value == null ? 'Sem dados' : count(value)}</td>
+    <td>${change ? signed(change.delta) : '—'}</td><td>${change ? rate(change.percent, true) : '—'}</td></tr>`);
+  return `<section class="road-section fleet-history" aria-labelledby="evolucao">
+    <div class="fleet-head"><div><h2 id="evolucao">Evolução da frota</h2><p>Veículos com placa${place.total >= 1e6 ? ', em milhões' : ''}</p></div>
+      <div class="fleet-controls" hidden>
+        <div role="group" aria-label="Visualização"><button type="button" aria-pressed="true">${icon('chart')}Gráfico</button><button type="button" aria-pressed="false">${icon('table')}Tabela</button></div>
+        <label>${icon('calendar')}<select aria-label="Período">${periods.join('')}</select>${icon('down')}</label>
+      </div>
+    </div>
+    ${limited ? '<p>Há poucos meses disponíveis para mostrar a tendência.</p>' : ''}
+    <div class="market-series">${plot(rows.slice(-first))}</div>
+    ${windows.filter(w => w.length !== first).map(w => `<template data-window="${w.length}">${plot(w)}</template>`).join('')}
+    ${absent.length ? `<p>Meses sem dados: ${absent.map(r => date(r.key)).join(', ')}.</p>` : ''}
     <details class="market-history"${limited ? ' open' : ''}><summary>Ver tabela mês a mês</summary>
-      ${table({ caption: 'Evolução mensal da frota', columns: ['Mês', 'Veículos registrados'], rows })}
-    </details>`);
+      <table class="fleet-data"><caption class="sr-only">Evolução mensal da frota</caption><thead><tr><th>Mês</th><th>Veículos</th><th>No mês</th><th>Variação</th></tr></thead>
+      <tbody>${entries.join('')}</tbody></table>
+      <p>— indica que não há base de comparação ou que a base percentual é zero.</p>
+    </details>
+    <div class="fleet-caption"><span>${place.id === 'BR' ? 'Frota nacional' : 'Frota local'} · <span data-range>${range(rows.slice(-first))}</span></span>
+      <a href="#metodologia">${icon('info')}Como calculamos</a></div>
+  </section>`;
 }
 
-function types({ types }) {
-  return section('tipos', 'Frota por tipo de veículo', table({
-    columns: ['Tipo', 'Veículos', 'Participação'], caption: 'Tipos e participação na frota com placa',
-    rows: types.map(({ name, count: n, percent: share }) => [esc(name), count(n),
-      `<span class="market-share">${percent(share)} <meter aria-hidden="true" min="0" max="100" value="${share ?? 0}"></meter></span>`]),
-  }));
+function invite() {
+  return `<aside class="market-invite">
+    <img src="/assets/art/market-city-1000w.4a7d998f.webp" alt="" width="1000" height="724" loading="lazy">
+    <div><div class="fleet-brand"><svg class="fleet-icon" aria-hidden="true" viewBox="0 0 20 20"><path d="M2 18v-2m5 2v-6m5 6V8m5 10V3" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>Abastevo Mercado <span>PRO</span></div>
+      <h2>Em quais cidades a frota <span>cresce mais?</span></h2><p>Compare até cinco cidades no mapa.</p>
+      <div class="fleet-trial"><a href="/mercado/pro/">Testar Mercado Pro ${icon('arrow')}</a>
+        <span>${icon('check')}<span>10 análises grátis por mês <br>Sem cartão</span></span></div>
+    </div></aside>`;
 }
 
-function ranking(title, data, total) {
-  const coverage = total ? percent((total - data.unknown) / total * 100) : '—';
-  const rows = data.top.map(({ name, count: n, percent: share }, i) => [
-    `<span class="market-rank">${i + 1}.</span> ${esc(name)}`, count(n), percent(share),
-  ]);
-  return `<div><h3>${title}</h3>
-    ${rows.length ? table({ caption: title, columns: ['Posição e nome', 'Veículos', 'Participação'], rows }) : '<p>Sem registros identificados.</p>'}
-    <p class="road-fine">Cobertura de identificação: ${coverage}.<br>Outros: ${count(data.other)} · Não identificado: ${count(data.unknown)}.</p></div>`;
+function bar(share) {
+  return share == null ? '' : `<meter aria-hidden="true" min="0" max="100" value="${share}"></meter>`;
+}
+
+function types(place, month) {
+  const rows = place.types.map(({ name, count: n }) => {
+    const key = /^(Motocicleta|Motoneta|Ciclomotor|Triciclo)/.test(name) ? 'bike' : /^Caminh|reboque/i.test(name) ? 'truck' : 'car';
+    const share = place.total ? n / place.total * 100 : null;
+    return `<tr><th scope="row">${icon(key)}${esc(name)}</th><td>${count(n)}</td><td><span>${bar(share)}${rate(share)}</span></td></tr>`;
+  });
+  const area = place.id === 'BR' ? 'no Brasil' : 'neste recorte';
+  return `<section class="road-section fleet-types" aria-labelledby="tipos">
+    <div class="fleet-head"><h2 id="tipos">Frota por tipo de veículo</h2>
+      ${rows.length > 5 ? `<button type="button" hidden aria-expanded="false" aria-controls="lista-tipos"><span>Ver todos os tipos</span>${icon('down')}</button>` : ''}</div>
+    <table id="lista-tipos" class="fleet-data"><caption class="sr-only">Tipos e participação na frota com placa</caption>
+      <thead><tr><th>Tipo</th><th>Veículos ↓</th><th>Participação na frota</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+    <p>${icon('info')}Percentuais sobre os ${count(place.total)} veículos com placa ${area} em ${month}.</p>
+  </section>`;
+}
+
+const brands = new Map([
+  ['honda', 'svg'], ['volkswagen', 'png'], ['fiat', 'png'], ['gm', 'svg'], ['ford', 'svg'],
+  ['chevrolet', 'png'], ['yamaha', 'png'], ['renault', 'svg'], ['toyota', 'svg'], ['hyundai', 'svg'],
+]);
+
+function badge(name) {
+  const key = name.trim().toLowerCase();
+  const mark = brands.get(key);
+  const image = mark ? `<img src="/assets/market-brand-${key}.${mark}" width="44" height="28" alt="" loading="lazy">` : '';
+  return `<span class="fleet-badge" aria-hidden="true"><span${mark ? ' hidden' : ''}>${esc(name.slice(0, 1))}</span>${image}</span>`;
+}
+
+export function ranking(title, data, total, brand) {
+  const coverage = total && data ? 100 * (total - data.unknown) / total : null;
+  const rows = (data?.top ?? []).map(({ name, count: n }, i) => `<tr>
+    <th scope="row"><span class="market-rank">${i + 1}</span>${brand ? badge(name) : ''}<span>${esc(name)}</span></th>
+    <td>${count(n)}</td><td>${rate(total ? n / total * 100 : null)}</td></tr>`);
+  return `<div class="fleet-ranking"><h3>${title}</h3>
+    ${rows.length ? `<table class="fleet-data"><caption class="sr-only">${title}</caption>
+      <thead><tr><th><span class="market-rank">#</span>${brand ? 'Marca' : 'Modelo'}</th><th>Veículos ↓</th><th>Participação</th></tr></thead>
+      <tbody>${rows.join('')}</tbody></table>` : '<p>Sem registros identificados.</p>'}
+    <div class="fleet-coverage">Cobertura de identificação <strong>${rate(coverage)}</strong>${bar(coverage)}</div>
+  </div>`;
 }
 
 function rankings(place, month) {
-  const delta = place.modelTotal - place.total;
-  return section('rankings', 'Marcas e modelos mais registrados', `
-    <p>Em ${month}, a base do RENAVAM tinha <strong>${count(place.modelTotal)} veículos</strong> com localidade atribuída neste recorte.
-    ${delta ? `A diferença em relação à frota com placa é de ${signed(delta)} veículos. As duas tabelas usam o total do RENAVAM.` : 'Esse total é a base das duas tabelas.'}
-    ${place.modelUnassigned ? `Ficam fora dos rankings ${count(place.modelUnassigned)} registros sem UF identificada.` : ''}</p>
-    <div class="market-rankings">${ranking('Marcas', place.brands, place.modelTotal)}${ranking('Modelos e versões', place.models, place.modelTotal)}</div>
-    <p class="road-fine">O Abastevo identifica parte das marcas com uma lista de equivalências. GM e Chevrolet permanecem separadas porque o código GM também aparece em outras marcas. Os modelos mantêm a descrição de marca e versão da Senatran. “Outros” reúne os identificados fora das dez primeiras posições.</p>`);
+  const { brands, models, modelTotal: total } = place;
+  const location = place.id === 'BR' ? 'Brasil' : place.id === place.uf ? place.name : place.name + ' (' + place.uf + ')';
+  const breakdown = (title, data) => data ? `<p><strong>${title}</strong> · Outros ${count(data.other)} · Não identificados ${count(data.unknown)}</p>` : '';
+  return `<section class="road-section fleet-ranks" aria-labelledby="rankings">
+    <div class="fleet-head"><div><h2 id="rankings">Marcas e modelos mais registrados</h2>
+      <p>RENAVAM · ${upper(month)} · ${total == null ? 'Sem base para esta localidade' : `<strong>${count(total)} veículos</strong> com localidade identificada`}</p></div>
+      <button class="fleet-locate" hidden type="button" aria-controls="localidade" aria-label="Alterar localidade, ${esc(location)}">${icon('pin')}${esc(location)}${icon('down')}</button>
+    </div>
+    <div class="market-rankings">${ranking('Marcas', brands, total, true)}${ranking('Modelos e versões', models, total, false)}</div>
+    <div class="fleet-note">${icon('info')}O ranking utiliza uma base diferente da contagem de veículos com placa.
+      <a href="#metodologia">Entenda a diferença ${icon('arrow')}</a></div>
+    <details class="fleet-details"><summary>Ver outros registros e critérios de identificação</summary>
+      ${breakdown('Marcas', brands)}${breakdown('Modelos', models)}
+      <p>O Abastevo identifica as marcas com uma lista de equivalências. GM e Chevrolet permanecem separadas porque o código GM também aparece em outras marcas. Os modelos mantêm as descrições oficiais. “Outros” reúne os identificados fora das dez primeiras posições.</p></details>
+  </section>`;
+}
+
+function methodology(place, entry, month, modelMonth, market, locale) {
+  const city = place.id !== place.uf;
+  const country = place.id === 'BR';
+  const comparable = place.modelTotal != null && place.total != null && month === modelMonth;
+  const difference = comparable ? `As bases são independentes. A fonte não informa a causa da diferença de <strong>${count(Math.abs(place.total - place.modelTotal))} veículos</strong>.`
+    : 'As duas bases não têm dados para o mesmo período e localidade. A diferença não está disponível.';
+  const sources = (key, title, total, text, url, label) => `<div><h3>${icon(key)}${title}</h3>
+    <strong>${count(total)}</strong><p>${text}</p><a href="${esc(url)}">${label}${icon('external')}</a></div>`;
+  const stock = `A contagem por município e tipo ${place.unassigned ? `inclui <strong>${count(place.unassigned)} veículos</strong> sem município informado` : 'considera os veículos registrados com placa'}. Entradas, transferências e baixas podem alterar o total.`;
+  const model = `${place.modelTotal == null ? 'Sem dados para esta localidade.' : 'O ranking usa os registros do RENAVAM com localidade atribuída.'}
+    ${month === modelMonth ? '' : 'Competência de ' + modelMonth + '.'}
+    ${place.modelUnassigned ? `<strong>${count(place.modelUnassigned)} registros</strong> sem UF identificada ficam fora do ranking.` : ''}`;
+  return `<section class="road-source fleet-source" aria-labelledby="metodologia">
+    <h2 id="metodologia">Fonte e metodologia</h2>
+    <div class="fleet-dates"><span>${icon('ministry')}<span>Senatran · Ministério dos Transportes · <time datetime="${place.month}">${upper(month)}</time></span></span>
+      <span>${icon('calendar')}Atualizado em ${formatDateLong(entry.lastmod, locale)}</span></div>
+    <div class="fleet-bases">${sources('car', 'Frota com placa', place.total, stock, place.source, 'Consultar dados da Senatran')}
+      ${sources('database', 'Marcas e modelos', place.modelTotal, model, place.modelSource, 'Consultar arquivo do RENAVAM')}</div>
+    <p class="fleet-difference">${icon('info')}<span><strong>Por que os totais diferem?</strong> ${difference}</span></p>
+    <div class="fleet-method"><div><h3>${icon('calculator')}Como calculamos as variações</h3>
+      <p>O Abastevo compara o total do mês com o mês anterior ou com o mesmo mês do ano anterior. Quando o total de referência é zero, a variação percentual fica indisponível.</p></div>
+      <div><h3>${icon('book')}Como interpretar os dados</h3>
+      <p>A variação mostra a mudança na frota registrada. Ela não mede vendas, novos emplacamentos, circulação, demanda por peças, liquidez ou consumo.</p></div></div>
+    <div class="fleet-end"><p>O Abastevo calcula as participações sobre o total da respectiva base.</p>
+      ${city ? `<a href="${market.routes[place.uf]}">Frota ${inState(place.uf, locale)}</a>` : ''}
+      ${country ? '' : '<a href="/mercado/">Frota no Brasil</a>'}
+      <a href="#conteudo">Voltar ao início ↑</a></div>
+  </section>`;
 }
 
 function directory(place, market) {
@@ -128,11 +224,11 @@ function directory(place, market) {
   // Compact rows keep even Minas Gerais within the HTML budget. All links
   // stay accessible to a reader with no script or a failed search request.
   const rows = children.map(({ id, name, annual, total, parentShare }) =>
-    `<tr><th scope="row"><a href="${market.routes[id]}">${esc(name)}${country ? ` (${id})` : ''}</a></th><td>${count(total)}</td><td>${percent(parentShare)}</td><td>${annual ? percent(annual.percent, true) : noComparison}</td></tr>`).join('');
+    `<tr><th scope="row"><a href="${market.routes[id]}">${esc(name)}${country ? ` (${id})` : ''}</a></th><td>${count(total)}</td><td>${rate(parentShare)}</td><td>${annual ? rate(annual.percent, true) : "—"}</td></tr>`).join('');
   return section('locais', label, `<div class="road-scroll" role="region" tabindex="0" aria-label="${label}">
     <table class="road-table road-matrix market-list"><caption class="sr-only">Frota e variação por localidade</caption>
     <thead><tr><th scope="col">${country ? 'UF' : 'Localidade'}</th><th scope="col">Veículos</th>
-    <th scope="col">${country ? 'Do Brasil' : 'Da UF'}</th><th scope="col">Em 12 meses</th></tr></thead>
+    <th scope="col">${country ? 'Do Brasil' : 'Da UF'}</th><th scope="col">12 meses</th></tr></thead>
     <tbody>${rows}</tbody></table></div>`, { count: count(children.length) });
 }
 
@@ -160,38 +256,29 @@ export function renderMarket(site, entry, origin, locale) {
       dateModified: entry.lastmod, publisher: publisherNode(origin, locale), citation: [place.source, place.modelSource] },
     breadcrumbNode(crumbs, origin, url),
   ];
-  const summary = country ? 'Encontre sua cidade e veja os tipos, marcas e modelos mais registrados segundo a Senatran.'
-    : `Acompanhe a frota registrada ${city ? 'em ' + esc(place.name) : inState(place.uf, locale)} e veja quais veículos são mais comuns.`;
+  const rows = fleetMonths(place.history);
+  const modelMonth = monthText(place.modelMonth || place.month, locale);
+  const share = city ? (place.uf === 'DF' ? 'do DF' : 'estadual') : 'nacional';
   const main = `${breadcrumbNav(crumbs, locale)}
     <article class="road-doc market">
-      <header class="road-head"><h1>${esc(headline)}</h1><p>${summary}</p></header>
-      ${statistics(place, market.month)}${search()}
-      <nav class="road-jump" aria-label="Nesta página"><ul>
-        ${city ? '' : `<li><a href="#locais">${country ? 'Estados e DF' : place.uf === 'DF' ? 'Brasília' : 'Municípios'}</a></li>`}
-        <li><a href="#evolucao">Evolução</a></li><li><a href="#tipos">Tipos</a></li>
-        <li><a href="#rankings">Marcas e modelos</a></li><li><a href="#precos">Combustíveis</a></li></ul></nav>
-      ${evolution(place, locale)}
-      <aside class="market-invite"><div><strong>Em quais cidades a frota cresce mais?</strong><p>Explore o mapa e compare até cinco cidades. São 10 análises grátis por mês, sem cartão.</p></div>
-        <a href="/mercado/pro/">Testar Mercado Pro <span aria-hidden="true">→</span></a></aside>
-      ${types(place)}
-      ${rankings(place, market.month)}
-      ${priceLinks(place, market, locale)}
+      <header class="road-head">
+        <div><h1>${esc(headline)}</h1><p>${icon('calendar')}${upper(market.month)} · Senatran${country ? '' : ` · ${rate(place.parentShare)} da frota ${share}`}</p></div>
+        ${search()}
+      </header>
+      ${nav(place, market.children.get(place.id)?.length)}
+      ${statistics(place, rows.at(-1))}
+      ${evolution(place, rows, locale)}
+      ${invite()}
+      ${types(place, market.month)}
+      ${rankings(place, modelMonth)}
       ${directory(place, market)}
-      <section class="road-source">
-        <h2>Fonte e metodologia</h2>
-        <p>Dados da Senatran / Ministério dos Transportes · ${market.month} · Atualização em ${formatDateLong(entry.lastmod, locale)}.</p>
-        <p>A <a href="${esc(place.source)}">frota por município e tipo</a> conta veículos registrados com placa. Entradas, transferências e baixas podem alterar o total.
-        ${place.unassigned ? `Inclui ${count(place.unassigned)} veículos sem município informado.` : ''}
-        A variação não mede vendas, novos emplacamentos, circulação, demanda por peças, liquidez ou consumo.</p>
-        <p>O <a href="${esc(place.modelSource)}">arquivo de marca e modelo do RENAVAM</a> é uma distribuição independente. A fonte não explica a diferença entre as duas contagens. Os percentuais e as variações são cálculos do Abastevo. Cada comparação usa o mês correspondente. Uma base zero não permite calcular a variação percentual.</p>
-        <ul class="road-links">${city ? `<li><a href="${market.routes[place.uf]}">Frota ${inState(place.uf, locale)}</a></li>` : ''}
-          ${country ? '' : '<li><a href="/mercado/">Frota no Brasil</a></li>'}</ul>
-      </section>
+      ${priceLinks(place, market, locale)}
+      ${methodology(place, entry, market.month, modelMonth, market, locale)}
     </article>`;
   return documentHtml({
     head: headHtml({ origin, route, title, description, imageAlt: 'Abastevo Mercado · Frota de veículos no Brasil',
       jsonLd: { '@context': 'https://schema.org', '@graph': graph }, locale,
-      scripts: ['/assets/market.js'], styles: ['/assets/roads.css', '/assets/market.css'] }),
-    bodyClass: 'landing-home learning-page road-page', main, locale,
+      scripts: ['/assets/market.js'], styles: ['/assets/roads.css', '/assets/market.css', '/assets/market-tables.css'] }),
+    bodyClass: 'landing-home learning-page road-page fleet-page', main, locale,
   });
 }

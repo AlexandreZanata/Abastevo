@@ -148,6 +148,13 @@
       "nativeDimensions": "1859x846",
       "sha256": "6d39a77894b71b4a0ed776dfa428b3d85ea4f8928aa2f8f730c9e1c2baffdbf9",
       "source": "Built-in image generation, 2027-01-01. Original editorial illustration of a winding road at sunset. WebP quality 82, method 6."
+    },
+    {
+      "name": "market-city",
+      "master": "docs/assets/landing/market-20270101/Banner-Mercado-Pro.png",
+      "nativeDimensions": "2172x724",
+      "sha256": "47a5dcb4459ad4710b8ef0eefe70d69177aebeedad7fff3b40ebd95224a3f81d",
+      "source": "Owner-supplied Mercado Pro banner. Rightmost 1000 pixels, original height and three pins. WebP quality 82, method 6."
     }
   ],
   "outputs": [
@@ -313,6 +320,14 @@
       "bytes": 114468,
       "width": 1144,
       "height": 521
+    },
+    {
+      "role": "market-city",
+      "file": "market-city-1000w.4a7d998f.webp",
+      "sha256": "4a7d998f8b6defdb81d9a84019fa93c354720a1bc319ac2fde0809f1a93b82b8",
+      "bytes": 86738,
+      "width": 1000,
+      "height": 724
     }
   ],
   "export4k": {

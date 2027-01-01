@@ -193,3 +193,18 @@ python3 tools/market-prep/release.py restore "$previous/manifest.json"
 python3 tools/market-prep/release.py verify
 bash scripts/preview-market.sh
 ```
+
+## Public fleet explorer
+
+B-BR-MARKET-05. The headline and stock changes describe the published
+month even when the reader explores earlier months. Plot elapsed calendar
+months, break at gaps and use the same window in the accessible table.
+The two independent distributions have their own denominators. Only
+compare aligned periods and territories. A logo identifies an exact
+canonical brand, never a rank, vehicle category or market share.
+
+BUC-MARKET-05. Find a locality, inspect a month by touch or keyboard,
+toggle its history to a table, expand vehicle types and read both sources.
+Changing the window never requests another edition. Search failure
+retains the directory. A new verified snapshot regenerates the pages,
+navigation and ranks without manual values or remote chart services.

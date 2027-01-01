@@ -59,7 +59,7 @@ test('a state with an incomplete series keeps the known value, source and price 
   const entry = { route: '/mercado/mt/', lastmod: '2026-02-01', title: 'Test', headline: 'Test', description: 'Test', place };
   site.market = { month: 'janeiro de 2026', routes: { MT: entry.route }, children: new Map(), prices: new Map() };
   const html = renderMarket(site, entry, 'https://example.org', site.defaultLocale);
-  assert.match(html, /Sem dados para comparação/);
+  assert.match(html, /Sem base de comparação/);
   assert.match(html, /Meses sem dados: dezembro de 2025/);
   assert.match(html, /Há poucos meses/);
   assert.match(html, /Sem registros identificados/);
@@ -94,4 +94,31 @@ test('the homepage selector and static Brazil summary belong to the published ed
   const expected = [market.places.BR, ...market.children.get('BR')];
   assert.deepEqual(options.map(([, id, count]) => [id, Number(count)]), expected.map(place => [place.id, place.total]));
   assert.doesNotMatch(html, /market-pro\.js|market-cities|mf-graphic/);
+});
+
+test('fleet windows use calendar distance, not row indices, across release dates', async () => {
+  const { fleetMonths, fleetWindows } = await import('../scripts/content/market-history.mjs');
+  const rows = fleetMonths({ '2027-01': 0, '2026-12': 10, '2027-02': 5, '2027-04': 6, '2028-04': 9 });
+  assert.equal(rows[1].change.delta, -10);
+  assert.deepEqual(rows[2].change, { delta: 5, percent: null });
+  assert.equal(rows[3].value, null);
+  assert.equal(rows[4].change, null);
+  assert.deepEqual(rows.at(-1).annual, { delta: 3, percent: 50 });
+  assert.deepEqual(fleetWindows(rows).map(w => w.length), [4, 7, 13, 17]);
+  const single = fleetMonths({ '2027-03': 0 });
+  assert.equal(single[0].annual, null);
+  assert.equal(fleetWindows(single).length, 1);
+  assert.doesNotMatch(historyChart({ '2027-01': 8, '2027-03': 12 }), /<polyline|NaN|Infinity/);
+  assert.match(historyChart({ '2027-03': 0 }), /cx="500"/);
+});
+
+test('market badges use the exact brand, not its rank, and handle a missing category', async () => {
+  const { ranking } = await import('../scripts/content/market.mjs');
+  const data = { top: ['GM', 'Acme', 'Chevrolet', 'Honda'].map(name => ({ name, count: 1 })), other: 75, unknown: 21 };
+  const html = ranking('Marcas', data, 100, true);
+  assert.match(html, /gm\.svg[\s\S]+Acme[\s\S]+chevrolet\.png[\s\S]+honda\.svg/);
+  assert.doesNotMatch(html, /acme\./);
+  assert.match(html, /79,00%/);
+  assert.match(html, /1,00%/);
+  assert.doesNotMatch(ranking('Modelos', data, 100, false), /<img/);
 });

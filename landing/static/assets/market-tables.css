@@ -1,0 +1,177 @@
+/* Public data tables and the inline invitation. Never loaded on Pro. */
+.market-invite {
+  position: relative;
+  isolation: isolate;
+  background: #001c15;
+  color: white;
+  padding: 1.88rem 2.25rem;
+  border-radius: 21px;
+  overflow: hidden;
+  margin-block: 1.875rem 2.15rem;
+}
+.market-invite > img { position: absolute; right: 0; top: 0; z-index: -1; width: 46%; height: 100%; object-fit: cover; object-position: 50% 30%; mask-image: linear-gradient(90deg,transparent,#000 22%); }
+.market-invite > div { max-width: 56%; }
+.fleet-brand { display: flex; align-items: center; gap: .5em; font: 800 1rem var(--display); }
+.market-invite .fleet-icon { color: var(--mint); }
+.fleet-brand span { color: var(--mint); border: 1px solid #5cc08c; border-radius: 6px; padding: .12rem .38rem; font-size: .72rem; }
+.market .market-invite h2 { max-width: 9.9em; margin-top: 1.1rem; font-size: clamp(1.88rem,3.2vw,2.36rem); line-height: 1.09; color: white; }
+.market-invite h2 span { color: var(--mint); }
+.market .market-invite p { color: white; font-size: 1.19rem; line-height: 1.4; margin: .5rem 0 1.45rem; }
+.fleet-trial { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
+.market .fleet-trial a { background: var(--mint); color: #011d14; font-weight: 800; border-radius: 99px; min-height: 46px; padding-inline: 1.35rem; gap: .85rem; }
+.market .fleet-trial a svg { color: inherit; }
+.fleet-trial > span { display: flex; align-items: center; gap: .5rem; font-size: .94rem; line-height: 1.26; }
+.fleet-data { border-collapse: collapse; color: var(--ink); width: 100%; text-align: right; }
+.fleet-data :is(th,td) { padding: .6rem .8rem; border-bottom: 1px solid var(--rule); }
+.fleet-data :is(th,td):first-child { text-align: left; }
+.fleet-data thead th { font-weight: 600; background: var(--pale); color: var(--muted); font-size: .94rem; border: none; line-height: 1.2; }
+.fleet-data thead th:first-child { border-radius: 9px 0 0 9px; }
+.fleet-data thead th:last-child { border-radius: 0 9px 9px 0; }
+.fleet-data tbody tr { height: 49px; }
+.fleet-data tbody th { font: 750 .98rem/1.35 var(--display); overflow-wrap: anywhere; }
+.fleet-data tbody td { font-weight: 550; white-space: nowrap; }
+.fleet-data td:last-child { color: var(--green); font-weight: 700; }
+.fleet-data tbody tr:hover { background: #f6faf8; }
+.fleet-data .fleet-icon { color: var(--green); width: 1.35rem; height: 1.35rem; vertical-align: middle; margin-right: .85rem; }
+.market meter { appearance: none; background: #e8efec; border-radius: 10px; overflow: hidden; border: 0; height: .55rem; width: 100%; }
+.market meter::-webkit-meter-inner-element { display: block; }
+.market meter::-webkit-meter-bar { background: transparent; border: none; height: 100%; }
+.market meter::-webkit-meter-optimum-value { height: 100%; background: #008658; border-radius: 10px; }
+.market meter::-moz-meter-bar { background: #008658; border-radius: 10px; }
+.fleet-types button[aria-expanded=true] svg { transform: rotate(180deg); }
+.fleet-types table { margin-top: 1rem; table-layout: fixed; }
+.fleet-types table tbody tr { height: 54px; }
+.fleet-types :is(th,td) { padding-inline: 1.1rem; }
+.fleet-types thead th:first-child { width: 39%; }
+.fleet-types :is(th,td):last-child { text-align: left; width: 42%; padding-left: 8%; }
+.fleet-types td span { display: grid; grid-template-columns: 1fr 5.4rem; align-items: center; text-align: right; color: #004b32; }
+.market .fleet-types p, .market .fleet-note { display: flex; align-items: center; gap: .55rem; font-size: .97rem; margin-top: 1rem; }
+.market :is(.fleet-ranks,.fleet-source) h2 { font-size: clamp(1.56rem,2.4vw,2.15rem); }
+.fleet-ranks .fleet-head p { font-size: 1.085rem; }
+.fleet-head p strong, .fleet-difference strong { color: var(--ink); }
+.market .fleet-locate { border: 1px solid #cddad4; border-radius: 10px; color: var(--ink); min-width: 12rem; max-width: 22rem; padding: .5rem .85rem; font-size: .9rem; overflow-wrap: anywhere; }
+.fleet-locate svg:last-child { margin-left: auto; }
+.market-rankings { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 2.2rem; margin-top: 1.55rem; }
+.market .fleet-ranking h3 { font-size: 1.45rem; margin-bottom: .88rem; }
+.fleet-ranking table { table-layout: fixed; }
+.fleet-ranking th:nth-child(2) { width: 22%; }
+.fleet-ranking th:last-child { width: 20%; }
+.fleet-ranking tbody th { font-size: .91rem; }
+.fleet-ranking tbody th > span:last-child { vertical-align: middle; overflow-wrap: anywhere; }
+.market-rank { display: inline-block; width: 2rem; color: var(--muted); font: 500 .91rem 'Source Sans 3',sans-serif; }
+.fleet-badge { display: inline-grid; width: 44px; height: 28px; place-items: center; margin-right: .68rem; vertical-align: middle; }
+.fleet-badge img { width: 100%; height: 28px; object-fit: contain; }
+.fleet-badge img[src*="-chevrolet."] { background: #202829; padding: 4px 5px; height: 22px; border-radius: 5px; }
+.fleet-badge > span { background: var(--pale); border-radius: 6px; width: 28px; line-height: 28px; text-align: center; }
+.fleet-coverage { display: flex; justify-content: space-between; align-items: center; gap: .65rem; flex-wrap: wrap; padding: 1.1rem .75rem 0; color: var(--muted); font-size: .97rem; }
+.fleet-coverage strong { color: var(--ink); }
+.fleet-coverage meter { height: 5px; }
+.market .fleet-note { margin-top: 1.75rem; padding: .32rem 1.23rem; color: #344940; border-radius: 12px; background: var(--pale); }
+.fleet-note > svg { color: var(--green); }
+.fleet-note a { margin-left: auto; flex: none; }
+.fleet-details { font-size: .96rem; margin-top: .65rem; }
+.market .market-list :is(td,th):not(:first-child) { text-align: right; }
+.market-list a { display: flex; align-items: center; min-height: 46px; }
+.market-list tbody th { padding-block: 0; }
+.market .road-links { margin-top: .75rem; }
+.market .road-source { padding: 0; border: 0; background: none; }
+.market .fleet-dates { color: var(--muted); font-size: .99rem; flex-wrap: wrap; margin: .75rem 0 1.65rem; }
+.fleet-dates > span, .fleet-difference, .fleet-source h3 { display: flex; align-items: center; gap: .6rem; }
+.fleet-source .fleet-icon { color: var(--green); }
+.fleet-bases, .fleet-method { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.2rem; }
+.fleet-bases > div { display: flex; flex-direction: column; padding: 1.5rem 1.75rem .9rem; border-radius: 20px; background-color: var(--pale); }
+.market .fleet-bases h3 { font-size: 1.18rem; }
+.fleet-bases > div > strong { font: 800 clamp(1.85rem,3vw,2.1rem) var(--display); margin: .75rem 0 .47rem; }
+.market .fleet-bases p, .market .fleet-method p { line-height: 1.46; font-size: 1.1rem; }
+.market .fleet-bases p { margin: 0 0 .75rem; max-width: 48ch; }
+.fleet-bases a { margin-top: auto; align-self: flex-start; }
+.market .fleet-bases > div:first-child :is(h3,p) { color: white; }
+.market .fleet-bases > div:first-child :is(a,svg) { color: var(--mint); }
+.market .fleet-difference { font-size: 1.07rem; max-width: none; margin: 1.65rem 0 1.35rem; align-items: baseline; }
+.fleet-difference svg { align-self: start; margin-top: .23em; }
+.fleet-method { border-block: 1px solid var(--rule); padding-block: 1.7rem 2.05rem; gap: 2rem; }
+.market .fleet-method p { margin: .42rem 0 0; }
+.market .fleet-end { margin-top: .5rem; font-size: .96rem; flex-wrap: wrap; }
+.fleet-end a:last-child { margin-left: auto; }
+
+@media (min-width: 64rem) {
+  /* The two real tables share heading, data and coverage tracks. */
+  @supports (grid-template-rows: subgrid) {
+    .market-rankings { grid-template-rows: repeat(13,auto); }
+    .fleet-ranking, .fleet-ranking :is(table,tbody,thead) { display: grid; grid-template-rows: subgrid; }
+    .fleet-ranking { grid-row: 1/-1; }
+    .fleet-ranking table { grid-row: 2/13; }
+    .fleet-ranking tbody { grid-row: 2/-1; }
+    .fleet-ranking tr { height: auto; display: grid; grid-template-columns: minmax(0,1fr) max(6.7rem,22%) max(7rem,20%); }
+    .fleet-ranking :is(td,th) { width: auto !important; display: flex; align-items: center; justify-content: flex-end; }
+    .fleet-ranking th:first-child { justify-content: start; }
+    .fleet-ranking th:first-child > span:not(:last-child) { flex-shrink: 0; }
+    .fleet-ranking tbody tr { min-height: 49px; }
+    .fleet-coverage { grid-row: -2/-1; }
+  }
+}
+@media (max-width: 63.999rem) {
+  .market-rankings { grid-template-columns: 1fr; gap: 2rem; }
+  .fleet-trial { gap: .75rem; }
+  .market-invite { padding: 1.6rem; }
+  .market .fleet-locate { min-width: auto; }
+}
+@media (max-width: 47.999rem) {
+  .market-invite { padding: 1.45rem 1.2rem 0; display: flex; flex-direction: column; }
+  .market-invite > div { max-width: none; }
+  .market-invite > img { position: static; order: 2; height: clamp(10rem,53vw,15.5rem); width: calc(100% + 2.4rem); max-width: none; margin: -.2rem -1.2rem 0; mask-image: linear-gradient(transparent,black 24%); }
+  .market .market-invite p { font-size: 1.065rem; margin-bottom: 1rem; }
+  .market .market-invite h2 { font-size: clamp(1.65rem,7vw,2rem); }
+  .market .fleet-trial a { width: 100%; }
+  .fleet-trial { justify-content: center; }
+  .fleet-trial span { font-size: .9rem; }
+  .market-invite > img { object-position: 50% 24%; }
+  .fleet-bases, .fleet-method { grid-template-columns: 1fr; }
+  .fleet-bases > div { padding: 1.25rem 1.15rem .9rem; }
+  .market .fleet-bases p, .market .fleet-method p { font-size: 1.025rem; }
+  .market :is(.fleet-dates,.fleet-end,.fleet-head) { gap: .5rem; }
+  .market .fleet-note { display: block; padding: 1rem 1rem .5rem; }
+  .fleet-note > svg { vertical-align: middle; margin-right: .4rem; }
+  .fleet-note a { display: flex; justify-content: start; }
+  .fleet-ranking th:last-child { width: 24%; }
+  .fleet-ranking :is(td,th) { padding-inline: .5rem; }
+  .fleet-ranking table { table-layout: auto; }
+  .fleet-types table { margin-top: .5rem; }
+  .fleet-types :is(table,tbody) { display: block; }
+  .fleet-types thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  .fleet-types tbody tr { display: grid; grid-template-columns: 1fr auto; height: auto; align-items: center; padding-block: .68rem; border-bottom: 1px solid var(--rule); }
+  .fleet-types :is(th,td) { border: none; padding: 0; }
+  .market .fleet-types td:last-child { grid-column: 1/-1; padding: .22rem 0 0; width: 100%; }
+  .fleet-types td span { grid-template-columns: 1fr 4.75rem; }
+  .fleet-types .fleet-icon { margin-right: .45rem; }
+  .market .market-list { min-width: 0; font-size: .9rem; }
+  .market .market-list :is(th,td) { padding-inline: .25rem; overflow-wrap: anywhere; }
+  .market .market-list :is(th,td):not(:first-child) { white-space: nowrap; }
+  .market .market-list :is(thead,tbody) th:first-child { min-width: 0; width: auto; }
+  .market .market-list { table-layout: auto; }
+  .market .market-list :is(td,th) { font-size: clamp(.78rem,3.5vw,.95rem); }
+  .market .market-list thead th { white-space: normal; }
+  .market .fleet-dates time { white-space: nowrap; }
+  .fleet-types .fleet-head button { min-height: 44px; }
+  .fleet-types tbody th { font-size: .9rem; }
+}
+@media (max-width: 34rem) {
+  .fleet-ranking :is(table,tbody) { display: block; }
+  .fleet-ranking thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  .fleet-ranking tbody tr { display: grid; grid-template-columns: 1fr auto; height: auto; padding-block: .55rem; border-bottom: 1px solid var(--rule); }
+  .fleet-ranking tbody :is(th,td) { border: 0; text-align: left; padding: 0; }
+  .fleet-ranking tbody th { grid-column: 1/-1; display: flex; align-items: center; min-height: 28px; }
+  .fleet-ranking tbody td { margin-left: 2rem; color: var(--muted); }
+  .fleet-ranking tbody td:last-child { color: var(--green); }
+  .fleet-ranking .market-rank, .fleet-ranking .fleet-badge { flex-shrink: 0; }
+  .market-rankings { margin-top: 1.05rem; }
+  .market .fleet-locate { width: 100%; max-width: none; }
+  .market-history :is(th,td) { padding: .52rem .2rem; font-size: clamp(.72rem,3.44vw,.92rem); white-space: normal; }
+  .market-history tbody td { white-space: nowrap; }
+  .market-history tbody th { width: auto; }
+  .market .market-history thead th { font-size: .82rem; }
+  .market .market-history tbody th span { position: absolute; clip-path: inset(50%); }
+  .market .market-history tbody th::before { content: attr(data-short); text-transform: capitalize; }
+  .market .market-history tbody :is(td,th) { font-size: clamp(.8rem,3.8vw,.935rem); }
+  .market .fleet-coverage { padding-inline: 0; font-size: .92rem; }
+}

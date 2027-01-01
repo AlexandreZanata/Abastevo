@@ -27,7 +27,7 @@ def check_layout(page, capture):
             assert page.locator("h1").evaluate(
                 "e => getComputedStyle(e).fontFamily.startsWith('Manrope')"
             )
-            assert page.locator(".road-head p").evaluate(
+            assert page.locator(".road-head p:not([role])").evaluate(
                 "e => getComputedStyle(e).fontFamily.includes('Source Sans 3')"
             )
             assert page.locator(".topbar").evaluate(
@@ -42,7 +42,9 @@ def check_layout(page, capture):
             ).evaluate_all(
                 "els => els.every(e => e.getBoundingClientRect().height >= 44)"
             )
-            expect(page.locator(".market-history summary")).to_be_visible()
+            expect(
+                page.get_by_role("button", name="Tabela", exact=True)
+            ).to_be_visible()
             if capture and width in (390, 1440):
                 capture.mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=capture / f"{key}-{width}.png", full_page=True)
@@ -108,7 +110,8 @@ def journey(page):
     expect(page.locator(".market-stats dd").first).to_contain_text(
         f"{local['total']:,}".replace(",", ".")
     )
-    page.locator(".market-history summary").click()
+    page.get_by_role("button", name="Tabela", exact=True).click()
+    expect(page.locator(".market-history table")).to_be_visible()
     expect(page.locator(".market-history tbody tr")).to_have_count(
         len(local["history"])
     )
@@ -124,6 +127,105 @@ def journey(page):
     page.go_forward()
     expect(page).to_have_url(origin + ROUTES["sorriso"])
     assert page.goto("/mercado/uf-inexistente/").status == 404
+
+
+def explore_history(page, browser, origin):
+    page.goto(ROUTES["brasil"])
+    place = page.request.get("/v1/market/fleet/BR").json()
+    history = sorted(place["history"].items())
+
+    def total(index):
+        return f"{history[index][1]:,}".replace(",", ".")
+
+    series = page.locator(".market-series")
+    tip = page.locator(".market-tip strong")
+    period = page.locator(".fleet-controls select")
+    expect(period).to_have_value("13")
+    series.focus()
+    for key, i in [("Home", -13), ("ArrowRight", -12), ("End", -1), ("ArrowLeft", -2)]:
+        series.press(key)
+        expect(tip).to_have_text(total(i))
+        expect(series).to_have_attribute("aria-valuenow", str(14 + i))
+    series.press("Escape")
+    expect(tip).to_be_hidden()
+    for value, size in [("4", 4), ("7", 7), ("all", len(history)), ("13", 13)]:
+        period.select_option(value)
+        points = page.locator(".market-plot circle")
+        assert points.evaluate_all("ls => ls.map(p => p.dataset.month)") == [
+            month for month, count in history[-size:] if count is not None
+        ]
+        page.locator(".fleet-controls button").last.click()
+        rows = page.locator(".market-history tbody tr:visible")
+        expect(rows).to_have_count(size)
+        assert rows.locator("td:first-of-type").all_text_contents() == [
+            total(i) for i in range(-size, 0)
+        ]
+        page.locator(".fleet-controls button").first.click()
+        expect(period).to_have_value(value)
+    for key in ("source", "modelSource"):
+        expect(page.locator(f'.fleet-source a[href="{place[key]}"]')).to_have_count(1)
+    expect(page.locator(".market-invite a")).to_have_attribute("href", "/mercado/pro/")
+    types = page.locator("#lista-tipos tbody tr:visible")
+    expect(types).to_have_count(5)
+    page.locator(".fleet-types button").click()
+    expect(types).to_have_count(page.locator("#lista-tipos tbody tr").count())
+    page.locator(".fleet-types button").click()
+    expect(types).to_have_count(5)
+    page.goto("/mercado/#rankings")
+    jump = page.locator('.road-jump a[href="#rankings"]')
+    expect(jump).to_have_attribute("aria-current", "location")
+    assert (
+        page.locator("#rankings").bounding_box()["y"] >= jump.bounding_box()["y"] + 44
+    )
+    badges = page.locator(".fleet-badge img")
+    expect(badges).to_have_count(10)
+    badges.evaluate_all(
+        "ls=>Promise.all(ls.map(e=>{e.loading='eager';return e.decode()}))"
+    )
+    page.locator(".fleet-locate").click()
+    expect(page.locator("#localidade")).to_be_focused()
+    page.locator("#localidade").fill("Sorriso")
+    expect(page.locator("#destinos a")).to_have_count(1)
+    page.keyboard.press("Escape")
+    expect(page.locator("#destinos a")).to_have_count(0)
+
+    phone = browser.new_page(
+        base_url=origin,
+        is_mobile=True,
+        has_touch=True,
+        reduced_motion="reduce",
+        viewport={"width": 390, "height": 844},
+    )
+    phone.goto(ROUTES["brasil"])
+    svg = phone.locator(".market-plot svg")
+    svg.evaluate("e => e.scrollIntoView({block:'center'})")
+    box = svg.bounding_box()
+    left, right = box["x"] + 2, box["x"] + box["width"] - 2
+    y = box["y"] + box["height"] / 2
+    reading = phone.locator(".market-tip strong")
+    for x, index in [(left, -13), (right, -1)]:
+        phone.touchscreen.tap(x, y)
+        expect(reading).to_have_text(total(index))
+    session = phone.context.new_cdp_session(phone)
+    for event, x in [("touchStart", left), ("touchMove", right), ("touchEnd", None)]:
+        session.send(
+            "Input.dispatchTouchEvent",
+            {
+                "type": event,
+                "touchPoints": [] if x is None else [{"x": x, "y": y}],
+            },
+        )
+        if x is not None:
+            expect(reading).to_have_text(total(-13 if x == left else -1))
+    expect(phone.locator(".market-series")).to_have_attribute("aria-valuenow", "13")
+    phone.touchscreen.tap(6, y)
+    expect(reading).to_be_hidden()
+    phone.set_viewport_size({"width": 844, "height": 390})
+    assert phone.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    phone.locator("#localidade").fill("Sorriso")
+    phone.locator("#destinos a").tap()
+    expect(phone).to_have_url(origin + ROUTES["sorriso"])
+    phone.close()
 
 
 def find(page):
@@ -187,6 +289,10 @@ if __name__ == "__main__":
         journey(page)
         check_homepage(browser, origin)
         print("Home, price portal, API, 404 and history passed", flush=True)
+        explore_history(page, browser, origin)
+        print(
+            "Chart windows, table, sources, logos, deep link, keyboard and touch passed"
+        )
         find(page)
         if args.runtime_prices:
             page.goto("/mercado/mg/serra-da-saudade/")

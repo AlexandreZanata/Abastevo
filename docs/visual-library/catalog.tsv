@@ -14955,3 +14955,299 @@ AV-014574	add	landing	token	--divider	landing/static/assets/home-pair.css
 AV-014575	add	landing	token	--link	landing/static/assets/home-pair.css
 AV-014576	add	landing	token	--pad	landing/static/assets/home-pair.css
 AV-014577	add	landing	css	.hero .field input:placeholder-shown::-webkit-search-cancel-button	landing/static/assets/national-pump.css
+AV-012425	move	landing	css	.market .market-list	landing/static/assets/market-tables.css
+AV-012426	move	landing	css	.market .market-list :is(td,th)	landing/static/assets/market-tables.css
+AV-012427	move	landing	css	.market .market-list :is(thead,tbody) th:first-child	landing/static/assets/market-tables.css
+AV-012428	move	landing	css	.market-list a	landing/static/assets/market-tables.css
+AV-012429	move	landing	css	.market-list tbody th	landing/static/assets/market-tables.css
+AV-012430	retire	landing	css	.market .market-list td	landing/static/assets/market.css
+AV-012431	move	landing	css	.market-stats > div:first-child	landing/static/assets/market.css
+AV-012432	move	landing	css	.market-stats > div:first-child dd	landing/static/assets/market.css
+AV-012433	retire	landing	css	.market .market-stats > div:last-child:nth-child(even)	landing/static/assets/market.css
+AV-012434	move	landing	css	.market-stats > div:nth-child(2)	landing/static/assets/market.css
+AV-012435	retire	landing	css	.market .market-stats > div:nth-child(3)	landing/static/assets/market.css
+AV-012436	retire	landing	css	.market .market-stats dd small	landing/static/assets/market.css
+AV-012439	move	landing	css	.market .road-links	landing/static/assets/market-tables.css
+AV-012441	retire	landing	css	.market .road-search-status:empty	landing/static/assets/market.css
+AV-012442	retire	landing	css	.market .road-source p	landing/static/assets/market.css
+AV-012443	retire	landing	css	.market .road-stats	landing/static/assets/market.css
+AV-012444	retire	landing	css	.market .road-stats dt	landing/static/assets/market.css
+AV-012445	retire	landing	css	.market .road-table td	landing/static/assets/market.css
+AV-012446	retire	landing	css	.market .road-table th:not(:first-child)	landing/static/assets/market.css
+AV-012447	retire	landing	css	.market .road-table:not(.road-matrix) td::before	landing/static/assets/market.css
+AV-012448	retire	landing	css	.market .road-table:not(.road-matrix) th:first-child	landing/static/assets/market.css
+AV-012451	retire	landing	css	.market-plot > div	landing/static/assets/market.css
+AV-012452	move	landing	css	.market-plot > svg	landing/static/assets/market.css
+AV-012453	retire	landing	css	.market-range	landing/static/assets/market.css
+AV-012454	move	landing	css	.market-rank	landing/static/assets/market-tables.css
+AV-012455	move	landing	css	.market-rankings	landing/static/assets/market-tables.css
+AV-012456	retire	landing	css	.market-rankings h3	landing/static/assets/market.css
+AV-012457	retire	landing	css	.market-share	landing/static/assets/market.css
+AV-012458	move	landing	css	.market meter	landing/static/assets/market-tables.css
+AV-012459	move	landing	css	.market meter::-moz-meter-bar	landing/static/assets/market-tables.css
+AV-012460	move	landing	css	.market meter::-webkit-meter-bar	landing/static/assets/market-tables.css
+AV-012461	move	landing	css	.market meter::-webkit-meter-optimum-value	landing/static/assets/market-tables.css
+AV-012474	move	landing	renderer	plot	landing/scripts/content/market-history.mjs
+AV-012475	move	landing	renderer	plot.curves	landing/scripts/content/market-history.mjs
+AV-012476	retire	landing	renderer	historyChart.markers	landing/scripts/content/market.mjs
+AV-012604	move	landing	css	.market .market-invite p	landing/static/assets/market-tables.css
+AV-012606	retire	landing	css	.market-axis span:nth-child(even):not(:last-child)	landing/static/assets/market.css
+AV-012607	move	landing	css	.market-invite	landing/static/assets/market-tables.css
+AV-012608	retire	landing	css	.market-invite a	landing/static/assets/market.css
+AV-012609	retire	landing	css	.market-invite a:hover	landing/static/assets/market.css
+AV-012610	retire	landing	css	.market-invite strong	landing/static/assets/market.css
+AV-012611	retire	landing	css	.market-plot > div:first-child	landing/static/assets/market.css
+AV-012613	move	landing	css	.market-plot :is(circle.selected,circle:last-of-type)	landing/static/assets/market.css
+AV-012614	retire	landing	css	.market-plot:not(:has(.selected)) circle:last-child	landing/static/assets/market.css
+AV-012615	move	landing	css	.market .fleet-controls	landing/static/assets/market.css
+AV-012616	move	landing	css	.fleet-controls label select	landing/static/assets/market.css
+AV-012638	retire	landing	renderer	historyChart.ticks	landing/scripts/content/market.mjs
+AV-012671	move	landing	renderer	mountHistory.highlight	landing/src/market-chart.ts
+AV-014578	add	landing	asset	market-city-1000w.4a7d998f	landing/static/assets/art/market-city-1000w.4a7d998f.webp
+AV-014579	add	landing	asset	Chevrolet	landing/static/assets/market-brands/Chevrolet.png
+AV-014580	add	landing	asset	Fiat	landing/static/assets/market-brands/Fiat.png
+AV-014581	add	landing	asset	Ford	landing/static/assets/market-brands/Ford.svg
+AV-014582	add	landing	asset	GM	landing/static/assets/market-brands/GM.svg
+AV-014583	add	landing	asset	Honda	landing/static/assets/market-brands/Honda.svg
+AV-014584	add	landing	asset	Hyundai	landing/static/assets/market-brands/Hyundai.svg
+AV-014585	add	landing	asset	Renault	landing/static/assets/market-brands/Renault.svg
+AV-014586	add	landing	asset	Toyota	landing/static/assets/market-brands/Toyota.svg
+AV-014587	add	landing	asset	Volkswagen	landing/static/assets/market-brands/Volkswagen.png
+AV-014588	add	landing	asset	Yamaha	landing/static/assets/market-brands/Yamaha.png
+AV-014589	add	landing	css	.fleet-badge	landing/static/assets/market-tables.css
+AV-014590	add	landing	css	.fleet-badge > span	landing/static/assets/market-tables.css
+AV-014591	add	landing	css	.fleet-badge img	landing/static/assets/market-tables.css
+AV-014592	add	landing	css	.fleet-badge img[src*="-chevrolet."]	landing/static/assets/market-tables.css
+AV-014593	add	landing	css	.fleet-bases	landing/static/assets/market-tables.css
+AV-014594	add	landing	css	.fleet-bases > div	landing/static/assets/market-tables.css
+AV-014595	add	landing	css	.fleet-bases > div > strong	landing/static/assets/market-tables.css
+AV-014596	add	landing	css	.fleet-bases a	landing/static/assets/market-tables.css
+AV-014597	add	landing	css	.fleet-brand	landing/static/assets/market-tables.css
+AV-014598	add	landing	css	.fleet-brand span	landing/static/assets/market-tables.css
+AV-014599	add	landing	css	.fleet-coverage	landing/static/assets/market-tables.css
+AV-014600	add	landing	css	.fleet-coverage meter	landing/static/assets/market-tables.css
+AV-014601	add	landing	css	.fleet-coverage strong	landing/static/assets/market-tables.css
+AV-014602	add	landing	css	.fleet-data	landing/static/assets/market-tables.css
+AV-014603	add	landing	css	.fleet-data .fleet-icon	landing/static/assets/market-tables.css
+AV-014604	add	landing	css	.fleet-data :is(th,td)	landing/static/assets/market-tables.css
+AV-014605	add	landing	css	.fleet-data :is(th,td):first-child	landing/static/assets/market-tables.css
+AV-014606	add	landing	css	.fleet-data tbody td	landing/static/assets/market-tables.css
+AV-014607	add	landing	css	.fleet-data tbody th	landing/static/assets/market-tables.css
+AV-014608	add	landing	css	.fleet-data tbody tr	landing/static/assets/market-tables.css
+AV-014609	add	landing	css	.fleet-data tbody tr:hover	landing/static/assets/market-tables.css
+AV-014610	add	landing	css	.fleet-data td:last-child	landing/static/assets/market-tables.css
+AV-014611	add	landing	css	.fleet-data thead th	landing/static/assets/market-tables.css
+AV-014612	add	landing	css	.fleet-data thead th:first-child	landing/static/assets/market-tables.css
+AV-014613	add	landing	css	.fleet-data thead th:last-child	landing/static/assets/market-tables.css
+AV-014614	add	landing	css	.fleet-dates > span	landing/static/assets/market-tables.css
+AV-014615	add	landing	css	.fleet-details	landing/static/assets/market-tables.css
+AV-014616	add	landing	css	.fleet-difference	landing/static/assets/market-tables.css
+AV-014617	add	landing	css	.fleet-difference strong	landing/static/assets/market-tables.css
+AV-014618	add	landing	css	.fleet-difference svg	landing/static/assets/market-tables.css
+AV-014619	add	landing	css	.fleet-end a:last-child	landing/static/assets/market-tables.css
+AV-014620	add	landing	css	.fleet-head p strong	landing/static/assets/market-tables.css
+AV-014621	add	landing	css	.fleet-locate svg:last-child	landing/static/assets/market-tables.css
+AV-014622	add	landing	css	.fleet-method	landing/static/assets/market-tables.css
+AV-014623	add	landing	css	.fleet-note > svg	landing/static/assets/market-tables.css
+AV-014624	add	landing	css	.fleet-note a	landing/static/assets/market-tables.css
+AV-014625	add	landing	css	.fleet-ranking	landing/static/assets/market-tables.css
+AV-014626	add	landing	css	.fleet-ranking .fleet-badge	landing/static/assets/market-tables.css
+AV-014627	add	landing	css	.fleet-ranking .market-rank	landing/static/assets/market-tables.css
+AV-014628	add	landing	css	.fleet-ranking :is(table,tbody)	landing/static/assets/market-tables.css
+AV-014629	add	landing	css	.fleet-ranking :is(table,tbody,thead)	landing/static/assets/market-tables.css
+AV-014630	add	landing	css	.fleet-ranking :is(td,th)	landing/static/assets/market-tables.css
+AV-014631	add	landing	css	.fleet-ranking table	landing/static/assets/market-tables.css
+AV-014632	add	landing	css	.fleet-ranking tbody	landing/static/assets/market-tables.css
+AV-014633	add	landing	css	.fleet-ranking tbody :is(th,td)	landing/static/assets/market-tables.css
+AV-014634	add	landing	css	.fleet-ranking tbody td	landing/static/assets/market-tables.css
+AV-014635	add	landing	css	.fleet-ranking tbody td:last-child	landing/static/assets/market-tables.css
+AV-014636	add	landing	css	.fleet-ranking tbody th	landing/static/assets/market-tables.css
+AV-014637	add	landing	css	.fleet-ranking tbody th > span:last-child	landing/static/assets/market-tables.css
+AV-014638	add	landing	css	.fleet-ranking tbody tr	landing/static/assets/market-tables.css
+AV-014639	add	landing	css	.fleet-ranking th:first-child	landing/static/assets/market-tables.css
+AV-014640	add	landing	css	.fleet-ranking th:first-child > span:not(:last-child)	landing/static/assets/market-tables.css
+AV-014641	add	landing	css	.fleet-ranking th:last-child	landing/static/assets/market-tables.css
+AV-014642	add	landing	css	.fleet-ranking th:nth-child(2)	landing/static/assets/market-tables.css
+AV-014643	add	landing	css	.fleet-ranking thead	landing/static/assets/market-tables.css
+AV-014644	add	landing	css	.fleet-ranking tr	landing/static/assets/market-tables.css
+AV-014645	add	landing	css	.fleet-ranks .fleet-head p	landing/static/assets/market-tables.css
+AV-014646	add	landing	css	.fleet-source .fleet-icon	landing/static/assets/market-tables.css
+AV-014647	add	landing	css	.fleet-source h3	landing/static/assets/market-tables.css
+AV-014648	add	landing	css	.fleet-trial	landing/static/assets/market-tables.css
+AV-014649	add	landing	css	.fleet-trial > span	landing/static/assets/market-tables.css
+AV-014650	add	landing	css	.fleet-trial span	landing/static/assets/market-tables.css
+AV-014651	add	landing	css	.fleet-types .fleet-head button	landing/static/assets/market-tables.css
+AV-014652	add	landing	css	.fleet-types .fleet-icon	landing/static/assets/market-tables.css
+AV-014653	add	landing	css	.fleet-types :is(table,tbody)	landing/static/assets/market-tables.css
+AV-014654	add	landing	css	.fleet-types :is(th,td)	landing/static/assets/market-tables.css
+AV-014655	add	landing	css	.fleet-types :is(th,td):last-child	landing/static/assets/market-tables.css
+AV-014656	add	landing	css	.fleet-types button[aria-expanded=true] svg	landing/static/assets/market-tables.css
+AV-014657	add	landing	css	.fleet-types table	landing/static/assets/market-tables.css
+AV-014658	add	landing	css	.fleet-types table tbody tr	landing/static/assets/market-tables.css
+AV-014659	add	landing	css	.fleet-types tbody th	landing/static/assets/market-tables.css
+AV-014660	add	landing	css	.fleet-types tbody tr	landing/static/assets/market-tables.css
+AV-014661	add	landing	css	.fleet-types td span	landing/static/assets/market-tables.css
+AV-014662	add	landing	css	.fleet-types thead	landing/static/assets/market-tables.css
+AV-014663	add	landing	css	.fleet-types thead th:first-child	landing/static/assets/market-tables.css
+AV-014664	add	landing	css	.market .fleet-bases > div:first-child :is(a,svg)	landing/static/assets/market-tables.css
+AV-014665	add	landing	css	.market .fleet-bases > div:first-child :is(h3,p)	landing/static/assets/market-tables.css
+AV-014666	add	landing	css	.market .fleet-bases h3	landing/static/assets/market-tables.css
+AV-014667	add	landing	css	.market .fleet-bases p	landing/static/assets/market-tables.css
+AV-014668	add	landing	css	.market .fleet-coverage	landing/static/assets/market-tables.css
+AV-014669	add	landing	css	.market .fleet-dates	landing/static/assets/market-tables.css
+AV-014670	add	landing	css	.market .fleet-dates time	landing/static/assets/market-tables.css
+AV-014671	add	landing	css	.market .fleet-difference	landing/static/assets/market-tables.css
+AV-014672	add	landing	css	.market .fleet-end	landing/static/assets/market-tables.css
+AV-014673	add	landing	css	.market .fleet-locate	landing/static/assets/market-tables.css
+AV-014674	add	landing	css	.market .fleet-method p	landing/static/assets/market-tables.css
+AV-014675	add	landing	css	.market .fleet-note	landing/static/assets/market-tables.css
+AV-014676	add	landing	css	.market .fleet-ranking h3	landing/static/assets/market-tables.css
+AV-014677	add	landing	css	.market .fleet-trial a	landing/static/assets/market-tables.css
+AV-014678	add	landing	css	.market .fleet-trial a svg	landing/static/assets/market-tables.css
+AV-014679	add	landing	css	.market .fleet-types p	landing/static/assets/market-tables.css
+AV-014680	add	landing	css	.market .fleet-types td:last-child	landing/static/assets/market-tables.css
+AV-014681	add	landing	css	.market .market-history tbody :is(td,th)	landing/static/assets/market-tables.css
+AV-014682	add	landing	css	.market .market-history tbody th span	landing/static/assets/market-tables.css
+AV-014683	add	landing	css	.market .market-history tbody th::before	landing/static/assets/market-tables.css
+AV-014684	add	landing	css	.market .market-history thead th	landing/static/assets/market-tables.css
+AV-014685	add	landing	css	.market .market-invite h2	landing/static/assets/market-tables.css
+AV-014686	add	landing	css	.market .market-list :is(td,th):not(:first-child)	landing/static/assets/market-tables.css
+AV-014687	add	landing	css	.market .market-list :is(th,td)	landing/static/assets/market-tables.css
+AV-014688	add	landing	css	.market .market-list :is(th,td):not(:first-child)	landing/static/assets/market-tables.css
+AV-014689	add	landing	css	.market .market-list thead th	landing/static/assets/market-tables.css
+AV-014690	add	landing	css	.market .road-source	landing/static/assets/market-tables.css
+AV-014691	add	landing	css	.market :is(.fleet-dates,.fleet-end,.fleet-head)	landing/static/assets/market-tables.css
+AV-014692	add	landing	css	.market :is(.fleet-ranks,.fleet-source) h2	landing/static/assets/market-tables.css
+AV-014693	add	landing	css	.market meter::-webkit-meter-inner-element	landing/static/assets/market-tables.css
+AV-014694	add	landing	css	.market-history :is(th,td)	landing/static/assets/market-tables.css
+AV-014695	add	landing	css	.market-history tbody td	landing/static/assets/market-tables.css
+AV-014696	add	landing	css	.market-history tbody th	landing/static/assets/market-tables.css
+AV-014697	add	landing	css	.market-invite .fleet-icon	landing/static/assets/market-tables.css
+AV-014698	add	landing	css	.market-invite > div	landing/static/assets/market-tables.css
+AV-014699	add	landing	css	.market-invite > img	landing/static/assets/market-tables.css
+AV-014700	add	landing	css	.market-invite h2 span	landing/static/assets/market-tables.css
+AV-014701	add	landing	css	.fleet-bases > div:first-child	landing/static/assets/market.css
+AV-014702	add	landing	css	.fleet-bases > div:first-child::after	landing/static/assets/market.css
+AV-014703	add	landing	css	.fleet-caption	landing/static/assets/market.css
+AV-014704	add	landing	css	.fleet-caption > span::before	landing/static/assets/market.css
+AV-014705	add	landing	css	.fleet-caption a	landing/static/assets/market.css
+AV-014706	add	landing	css	.fleet-controls :is(div,label)	landing/static/assets/market.css
+AV-014707	add	landing	css	.fleet-controls :is(label,div)	landing/static/assets/market.css
+AV-014708	add	landing	css	.fleet-controls div	landing/static/assets/market.css
+AV-014709	add	landing	css	.fleet-controls label	landing/static/assets/market.css
+AV-014710	add	landing	css	.fleet-controls label svg	landing/static/assets/market.css
+AV-014711	add	landing	css	.fleet-controls label svg:last-child	landing/static/assets/market.css
+AV-014712	add	landing	css	.fleet-details summary	landing/static/assets/market.css
+AV-014713	add	landing	css	.fleet-page .legal-page	landing/static/assets/market.css
+AV-014714	add	landing	css	.fleet-page .legal-page > .shell	landing/static/assets/market.css
+AV-014715	add	landing	css	.fleet-page .site-crumb:focus-within	landing/static/assets/market.css
+AV-014716	add	landing	css	.fleet-page .site-crumb:has(+ .market .market-stats):not(:has(a:nth-of-type(2)))	landing/static/assets/market.css
+AV-014717	add	landing	css	.market	landing/static/assets/market.css
+AV-014718	add	landing	css	.market .fleet-controls button	landing/static/assets/market.css
+AV-014719	add	landing	css	.market .fleet-controls button svg	landing/static/assets/market.css
+AV-014720	add	landing	css	.market .fleet-controls button[aria-pressed=true]	landing/static/assets/market.css
+AV-014721	add	landing	css	.market .fleet-controls label	landing/static/assets/market.css
+AV-014722	add	landing	css	.market .fleet-controls label svg:first-child	landing/static/assets/market.css
+AV-014723	add	landing	css	.market .fleet-head	landing/static/assets/market.css
+AV-014724	add	landing	css	.market .fleet-head p	landing/static/assets/market.css
+AV-014725	add	landing	css	.market .fleet-icon	landing/static/assets/market.css
+AV-014726	add	landing	css	.market .road-head h1	landing/static/assets/market.css
+AV-014727	add	landing	css	.market .road-head p	landing/static/assets/market.css
+AV-014728	add	landing	css	.market .road-jump a	landing/static/assets/market.css
+AV-014729	add	landing	css	.market .road-jump a:focus-visible	landing/static/assets/market.css
+AV-014730	add	landing	css	.market .road-jump a:is(:hover,[aria-current])	landing/static/assets/market.css
+AV-014731	add	landing	css	.market .road-jump a:last-child	landing/static/assets/market.css
+AV-014732	add	landing	css	.market .road-search-box	landing/static/assets/market.css
+AV-014733	add	landing	css	.market .road-search-box input	landing/static/assets/market.css
+AV-014734	add	landing	css	.market .road-search-box input::placeholder	landing/static/assets/market.css
+AV-014735	add	landing	css	.market .road-section	landing/static/assets/market.css
+AV-014736	add	landing	css	.market .road-source	landing/static/assets/market.css
+AV-014737	add	landing	css	.market .search-icon	landing/static/assets/market.css
+AV-014738	add	landing	css	.market :is(.fleet-caption,.fleet-end,.fleet-bases,.fleet-note) a	landing/static/assets/market.css
+AV-014739	add	landing	css	.market :is(.road-head,.fleet-head,.fleet-caption,.fleet-end,.fleet-dates)	landing/static/assets/market.css
+AV-014740	add	landing	css	.market :is(.road-section,.road-source)	landing/static/assets/market.css
+AV-014741	add	landing	css	.market :is(button,.fleet-caption a,.fleet-end a,.fleet-bases a,.fleet-note a,.market-invite a)	landing/static/assets/market.css
+AV-014742	add	landing	css	.market :is(button,a,select)	landing/static/assets/market.css
+AV-014743	add	landing	css	.market :is(button,select)	landing/static/assets/market.css
+AV-014744	add	landing	css	.market :is(h1,h2,h3)	landing/static/assets/market.css
+AV-014745	add	landing	css	.market :is(h2,#localidade)	landing/static/assets/market.css
+AV-014746	add	landing	css	.market [hidden]	landing/static/assets/market.css
+AV-014747	add	landing	css	.market a:hover	landing/static/assets/market.css
+AV-014748	add	landing	css	.market h1	landing/static/assets/market.css
+AV-014749	add	landing	css	.market h2	landing/static/assets/market.css
+AV-014750	add	landing	css	.market h3	landing/static/assets/market.css
+AV-014751	add	landing	css	.market-axis .selected	landing/static/assets/market.css
+AV-014752	add	landing	css	.market-axis span	landing/static/assets/market.css
+AV-014753	add	landing	css	.market-axis span:only-child	landing/static/assets/market.css
+AV-014754	add	landing	css	.market-history	landing/static/assets/market.css
+AV-014755	add	landing	css	.market-plot:not(.measured) .market-axis span:not(:first-child	landing/static/assets/market.css
+AV-014756	add	landing	css	.market-plot:not(.measured) .market-axis span:not(:first-child,:last-child)	landing/static/assets/market.css
+AV-014757	add	landing	css	.market-results	landing/static/assets/market.css
+AV-014758	add	landing	css	.market-results .road-rows	landing/static/assets/market.css
+AV-014759	add	landing	css	.market-results .road-search-status	landing/static/assets/market.css
+AV-014760	add	landing	css	.market-results:has([role=status]:empty)	landing/static/assets/market.css
+AV-014761	add	landing	css	.market-stats	landing/static/assets/market.css
+AV-014762	add	landing	css	.market-stats > div	landing/static/assets/market.css
+AV-014763	add	landing	css	.market-stats > div + div	landing/static/assets/market.css
+AV-014764	add	landing	css	.market-stats dd	landing/static/assets/market.css
+AV-014765	add	landing	css	.market-stats dt	landing/static/assets/market.css
+AV-014766	add	landing	css	.market-stats dt .fleet-icon	landing/static/assets/market.css
+AV-014767	add	landing	css	.market-stats dt svg	landing/static/assets/market.css
+AV-014768	add	landing	css	.market-stats small	landing/static/assets/market.css
+AV-014769	add	landing	css	.market-stats::after	landing/static/assets/market.css
+AV-014770	add	landing	css	.market-tip	landing/static/assets/market.css
+AV-014771	add	landing	css	.market-tip small	landing/static/assets/market.css
+AV-014772	add	landing	css	.market-tip strong	landing/static/assets/market.css
+AV-014773	add	landing	css	.market-tip.on-left::after	landing/static/assets/market.css
+AV-014774	add	landing	css	.market-tip::after	landing/static/assets/market.css
+AV-014775	add	landing	css	.market-y	landing/static/assets/market.css
+AV-014776	add	landing	css	:last-child	landing/static/assets/market.css
+AV-014777	add	landing	css	:nth-child(3n + 1))	landing/static/assets/market.css
+AV-014778	add	landing	icon	icons.arrow	landing/scripts/content/market.mjs
+AV-014779	add	landing	icon	icons.bike	landing/scripts/content/market.mjs
+AV-014780	add	landing	icon	icons.book	landing/scripts/content/market.mjs
+AV-014781	add	landing	icon	icons.calculator	landing/scripts/content/market.mjs
+AV-014782	add	landing	icon	icons.calendar	landing/scripts/content/market.mjs
+AV-014783	add	landing	icon	icons.car	landing/scripts/content/market.mjs
+AV-014784	add	landing	icon	icons.chart	landing/scripts/content/market.mjs
+AV-014785	add	landing	icon	icons.check	landing/scripts/content/market.mjs
+AV-014786	add	landing	icon	icons.database	landing/scripts/content/market.mjs
+AV-014787	add	landing	icon	icons.down	landing/scripts/content/market.mjs
+AV-014788	add	landing	icon	icons.external	landing/scripts/content/market.mjs
+AV-014789	add	landing	icon	icons.info	landing/scripts/content/market.mjs
+AV-014790	add	landing	icon	icons.ministry	landing/scripts/content/market.mjs
+AV-014791	add	landing	icon	icons.pin	landing/scripts/content/market.mjs
+AV-014792	add	landing	icon	icons.table	landing/scripts/content/market.mjs
+AV-014793	add	landing	icon	icons.trend	landing/scripts/content/market.mjs
+AV-014794	add	landing	icon	icons.truck	landing/scripts/content/market.mjs
+AV-014795	add	landing	renderer	badge	landing/scripts/content/market.mjs
+AV-014796	add	landing	renderer	badge.image	landing/scripts/content/market.mjs
+AV-014797	add	landing	renderer	bar	landing/scripts/content/market.mjs
+AV-014798	add	landing	renderer	evolution.entries	landing/scripts/content/market.mjs
+AV-014799	add	landing	renderer	evolution.option	landing/scripts/content/market.mjs
+AV-014800	add	landing	renderer	icon	landing/scripts/content/market.mjs
+AV-014801	add	landing	renderer	invite	landing/scripts/content/market.mjs
+AV-014802	add	landing	renderer	methodology	landing/scripts/content/market.mjs
+AV-014803	add	landing	renderer	methodology.difference	landing/scripts/content/market.mjs
+AV-014804	add	landing	renderer	methodology.model	landing/scripts/content/market.mjs
+AV-014805	add	landing	renderer	methodology.sources	landing/scripts/content/market.mjs
+AV-014806	add	landing	renderer	methodology.stock	landing/scripts/content/market.mjs
+AV-014807	add	landing	renderer	nav	landing/scripts/content/market.mjs
+AV-014808	add	landing	renderer	rankings.breakdown	landing/scripts/content/market.mjs
+AV-014809	add	landing	renderer	statistics.change	landing/scripts/content/market.mjs
+AV-014810	add	landing	renderer	types.rows	landing/scripts/content/market.mjs
+AV-014811	add	landing	renderer	mountHistory	landing/src/market-chart.ts
+AV-014812	add	landing	renderer	mountHistory.mode	landing/src/market-chart.ts
+AV-014813	add	landing	renderer	mountHistory.reset	landing/src/market-chart.ts
+AV-014814	add	landing	renderer	mountHistory.resize	landing/src/market-chart.ts
+AV-014815	add	landing	renderer	mountHistory.showWindow	landing/src/market-chart.ts
+AV-014816	add	landing	renderer	activateSections	landing/src/market.ts
+AV-014817	add	landing	renderer	activateSections.update	landing/src/market.ts
+AV-014818	add	landing	renderer	fallback	landing/src/market.ts
+AV-014819	add	landing	renderer	toggle	landing/src/market.ts
+AV-014820	add	landing	token	--green	landing/static/assets/market.css
+AV-014821	add	landing	token	--ink	landing/static/assets/market.css
+AV-014822	add	landing	token	--mint	landing/static/assets/market.css
+AV-014823	add	landing	token	--muted	landing/static/assets/market.css
+AV-014824	add	landing	token	--pale	landing/static/assets/market.css
+AV-014825	add	landing	token	--rule	landing/static/assets/market.css
