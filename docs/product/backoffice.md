@@ -91,7 +91,8 @@ only.
   when its record is no longer on screen says which one it was. A decision that
   empties a queue also updates its number in the menu.
 - **BO-113** Leaving a page, or the panel, empties its records, totals and pages
-  (B-BR-PORTAL-06), and an answer that arrives later writes nothing. In Fórum,
+  (B-BR-PORTAL-06), and an answer that arrives later writes nothing, nor does it
+  hold the page back when the person returns to it. In Fórum,
   Agenda, Chamados and Contribuidores what was typed, and the open forum post,
   wait in memory for the same person, so an ended session loses no text there.
   Elsewhere the typed text belongs to the open record and leaves with it. The
@@ -133,7 +134,8 @@ only.
   came from an address and `Servidor` when it was done on the server. The action
   is chosen by its name; an action that has none yet is found by its code.
   The name of who acted shows only what that person, or the owner, did (ADM-10),
-  until `Todas as pessoas` is pressed.
+  until `Todas as pessoas` is pressed. The rows of the earlier filter leave when a
+  new one is asked for, so without an answer none stays under another name.
 - **BO-11** At most 200 people who are not removed and 50 active roles.
 - **BO-52** The panel offers ready roles that most teams need. The first is
   "Revisor de fotos", with `coins.review` only. A ready role is created at its

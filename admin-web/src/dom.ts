@@ -225,6 +225,11 @@ export class PagedList<T> {
       status.textContent = [done, page.items.length === 0 ? nothing : ''].filter(Boolean).join(' ');
     } catch (failure) {
       if (ticket !== this.generation) return;
+      // The rows stay, but their cursor does not continue what was asked now.
+      if (!append) {
+        this.cursor = '';
+        node(this.ids.more).hidden = true;
+      }
       status.textContent = done;
       if (!isUnauthorized(failure)) node(this.ids.error).textContent = errorMessage(failure);
     } finally {
