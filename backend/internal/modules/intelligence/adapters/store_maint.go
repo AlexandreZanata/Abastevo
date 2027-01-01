@@ -1283,7 +1283,15 @@ func scanWorkOrder(row pgx.Row, out *app.WorkOrderView) error {
 // cost (EDR-012, BR-REV-008). False keeps the order waiting for another person,
 // who has no part in the order nor in an earlier approval of this quote.
 func (s *Store) approveQuote(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.Actor, member, requester, selector string, amount int64, in app.ReviewWorkOrderInput) (bool, error) {
-	version, err := qintel.New(tx).WorkOrderQuoteVersion(ctx, qintel.WorkOrderQuoteVersionParams{OrgID: scope.OrgID().String(), WorkOrderID: in.WorkOrderID})
+	// A quote selected before 000701 exists only on the locked order.
+	// Anchor it before the first approval, while its revision still matches
+	// the order. A later workshop hold changes only the order revision.
+	queries := qintel.New(tx)
+	org := scope.OrgID().String()
+	if err := queries.KeepEarlierQuote(ctx, qintel.KeepEarlierQuoteParams{OrgID: org, WorkOrderID: in.WorkOrderID}); err != nil {
+		return false, mapPGErr(err)
+	}
+	version, err := queries.WorkOrderQuoteVersion(ctx, qintel.WorkOrderQuoteVersionParams{OrgID: org, WorkOrderID: in.WorkOrderID})
 	if err != nil {
 		return false, mapPGErr(err)
 	}

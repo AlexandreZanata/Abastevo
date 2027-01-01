@@ -192,3 +192,43 @@ func TestAnApprovalDoesNotCountForAQuoteOfTheEarlierServer(t *testing.T) {
 		}
 	}
 }
+
+// BR-MAINT-022: a selection that predates 000701 has an immutable command
+// but no quote history. The first approval must survive a workshop hold.
+func TestAHoldKeepsTheFirstApprovalOfAPreUpgradeQuote(t *testing.T) {
+	x := payableHTTP(t)
+	worker := func(role string) matrixPerson {
+		t.Helper()
+		v := matrixNewPerson(t, x.deviceFixtureState, x.router)
+		matrixAssign(t, x.deviceFixtureState, v, role, "ORG", "ACTIVE")
+		return v
+	}
+	admin, first, second := worker("ADMIN"), worker("FINANCE"), worker("FINANCE")
+	plantRow(t, x.f, `INSERT INTO org_approval_policies(org_id,revision,second_centavos,operation_id,changed_by) VALUES($1,1,100000,gen_random_uuid(),$2)`, x.org, x.owner.member)
+	const save, decide = "/maintenance/work-orders/save", "/maintenance/work-orders/review/decide"
+	order := x.ask(t, x.owner, save, advanceCommand(t, 0, map[string]any{"action": "CREATE", "asset_id": x.vehicle.AssetID, "description": "Synthetic repair"}), 200, "")["result"].(map[string]any)["work_order_id"].(string)
+	// Seed the command before the quoted state to reproduce the stored
+	// rows of a pre-upgrade order without disabling the new trigger.
+	if err := supplierAdminExec(t, x.f.Admin, x.org, `INSERT INTO org_f6_commands(org_id,scope_kind,operation_id,entity_id,request_hash,result_json)
+ VALUES($1,'maint.wo.save',gen_random_uuid(),$2::uuid,repeat('0',64),jsonb_build_object('work_order_id',$2::uuid,'state','QUOTED','revision',2,'selector_membership_id',$3::text))`, x.org, order, admin.member); err != nil {
+		t.Fatal(err)
+	}
+	if err := supplierAdminExec(t, x.f.Admin, x.org, `UPDATE org_work_orders SET state='QUOTED',selected_quote_cents=100000,revision=2 WHERE org_id=$1 AND id=$2`, x.org, order); err != nil {
+		t.Fatal(err)
+	}
+	var recorded bool
+	if err := x.f.Admin.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM org_work_order_quotes WHERE org_id=$1 AND work_order_id=$2)`, x.org, order).Scan(&recorded); err != nil || recorded {
+		t.Fatal("expected a legacy selection without history", recorded, err)
+	}
+	approve := func(who matrixPerson, revision int) string {
+		t.Helper()
+		return x.ask(t, who, decide, advanceCommand(t, revision, map[string]any{"work_order_id": order, "decision": "APPROVE", "approved_cents": 100_000, "reason": "Synthetic approval"}), 200, "")["work_order"].(map[string]any)["state"].(string)
+	}
+	if state := approve(first, 2); state != "QUOTED" {
+		t.Fatal("the first person alone approved the quote", state)
+	}
+	x.ask(t, x.owner, save, advanceCommand(t, 2, map[string]any{"action": "START_HOLD", "work_order_id": order}), 200, "")
+	if state := approve(second, 3); state != "APPROVED" {
+		t.Fatal("the hold lost the first approval of the pre-upgrade quote", state)
+	}
+}
