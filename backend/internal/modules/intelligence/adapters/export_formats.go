@@ -384,6 +384,11 @@ const (
 
 // produceFullZIP streams each table into the package. A ceiling refuses the
 // whole package, so no table is ever shortened.
+// missingCategories are the kinds of record of the company that the package does
+// not hold yet (BR-RPT-012). A category leaves this list with its first file.
+var missingCategories = []string{"organization_structure", "employees", "memberships_and_roles", "assets", "meters_and_readings", "missions", "trips", "track_summaries",
+	"fuelings", "documents", "expenses", "payables_and_payments", "budgets", "maintenance_plans", "stock_movements", "price_comparisons", "notifications"}
+
 func produceFullZIP(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org, orgName, orgTZ, exportID, memberID string, asOf, generatedAt time.Time) error {
 	zw := zip.NewWriter(zipSinkWriter{sink: sink})
 	type entrySpec struct {
@@ -464,6 +469,7 @@ func produceFullZIP(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org, orgN
 		"generated_at":            generatedAt.UTC().Format(time.RFC3339Nano),
 		"row_count":               totalRows,
 		"files":                   mFiles,
+		"missing_categories":      missingCategories,
 	}, "", "  ")
 	mw, err := zw.CreateHeader(&zip.FileHeader{Name: domain.ListManifestName, Method: zip.Deflate, Modified: asOf.UTC()})
 	if err != nil {

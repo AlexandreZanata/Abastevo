@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -112,6 +113,13 @@ func TestAccountingFileComesWithItsManifest(t *testing.T) {
 	}
 	if inside["organization_time_zone"] != zone || inside["review_basis_label"] != "inclui pendentes" || inside["filters"] == nil {
 		t.Fatal("the basis of the package", inside)
+	}
+	// BR-RPT-012: until the package is complete, it says what it does not hold.
+	missing, _ := inside["missing_categories"].([]any)
+	for _, category := range []string{"employees", "assets", "trips", "fuelings", "documents", "expenses"} {
+		if !slices.Contains(missing, any(category)) {
+			t.Fatal("the package does not declare the missing category", category, missing)
+		}
 	}
 }
 
