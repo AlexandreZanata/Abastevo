@@ -256,6 +256,47 @@ class FuelingSwitchTest(unittest.TestCase):
         self.assertEqual({self.SCREEN}, {name for name in readers if "ENTERPRISE_FUELING_UI_ENABLED" in android()[name]})
 
 
+class CommunityOrderTest(unittest.TestCase):
+    """B-BR-FOR-01: on Comunidade the contribution of a price comes first, the forum after it, and the feed last."""
+
+    UI = "app/src/main/kotlin/com/anpfuel/app/ui"
+    SHELL = "iosApp/Sources/AnpFuelShell"
+
+    def order(self, text, *names):
+        """Each name once, in this order, and the first one before everything else of the block."""
+        self.assertEqual([1] * len(names), [text.count(name) for name in names], names)
+        places = [text.index(name) for name in names]
+        self.assertEqual(sorted(places), places, names)
+        return places
+
+    def test_the_android_screen(self):
+        text = code(ROOT / self.UI / "community/CommunityScreen.kt")
+        page = text[text.index("LazyColumn(Modifier.fillMaxSize()"):]
+        on, off = re.match(r"LazyColumn\([^{]*\{\s*if \(withCoins != null\) \{\n(.*?)\n {12}\} else \{\n(.*?)\n {12}\}\n", page, re.S).groups()
+        self.assertEqual(0, self.order(on.strip(), "communityCoins(", "ForumEntryRow(")[0])
+        self.order(off, "ContributePriceCard(onContribute = { onNavigate(Routes.CAPTURE) })", "ForumCommunityCard(")
+        self.assertRegex(off, r"^\s*item \{\s*ContributePriceCard\(")
+        self.order(page, "ForumCommunityCard(onExplore", "R.string.feed_prices_title")
+        self.assertIn("onLocationClick = { onNavigate(Routes.LOCATION) }", text[:text.index("LazyColumn(Modifier.fillMaxSize()")])
+        coins = code(ROOT / self.UI / "coins/CommunityCoinsSection.kt")
+        section = re.search(r"fun LazyListScope\.communityCoins\(.*?\n\) \{\n(.*?)\n\}\n", coins, re.S)[1]
+        first = re.findall(r"(?m)^ {4}item\(key = \"([\w-]+)\"\) \{\n(.*?)^ {4}\}", section, re.S)[0]
+        self.assertEqual("coins-hero", first[0])
+        self.assertEqual(["Routes.capture(hero.stationId)", "Routes.CAPTURE"], re.findall(r"onContribute = \{ onNavigate\((.*?)\) \}\)", first[1]))
+        self.assertLess(section.index('"coins-hero"'), section.index("if (tab.board.rows"))
+
+    def test_the_iphone_screen(self):
+        text = code(ROOT / self.SHELL / "CommunityFeedViews.swift")
+        page = re.search(r"VStack\(alignment: \.leading, spacing: 12\) \{\n(.*?)\n {16}\}\n", text, re.S)[1]
+        self.assertEqual(0, self.order(page.strip(), "entries", "feedHeading", "CommunityPriceFeed(")[0])
+        on, off = re.search(r"private var entries: some View \{\s*if let tab = [\w.]+ \{\n(.*?)\n {8}\} else \{\n(.*?)\n {8}\}\n", text, re.S).groups()
+        self.assertEqual(0, self.order(on.strip(), "CommunityCoinsSection(", "android.forum_card_title")[0])
+        self.assertEqual(0, self.order(off.strip(), "ContributePriceCard {", "ForumEntryCard {")[0])
+        coins = code(ROOT / self.SHELL / "CommunityCoinsViews.swift")
+        body = coins[coins.index("struct CommunityCoinsSection: View {"):].split("var body: some View {", 1)[1]
+        self.assertEqual("hero", body.split()[0])
+
+
 class AppleExitTest(unittest.TestCase):
     """B-BR-STORE-09 on the iPhone: who deletes the account reads that the store keeps charging, and where to stop it."""
 
