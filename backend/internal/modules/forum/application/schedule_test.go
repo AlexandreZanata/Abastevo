@@ -293,3 +293,38 @@ func TestEditorialWithoutTextIsNotApproved(t *testing.T) {
 		t.Errorf("a news item without text was refused: %v", err)
 	}
 }
+
+// B-BR-FOR-06: a post scheduled before the rule of the text keeps its date.
+func TestScheduleOlderThanTheTextRuleIsPublished(t *testing.T) {
+	_, store, _ := agendaService(t)
+	store.posts[agendaPost].BodyText = ""
+	store.schedules[agendaPost] = &domain.PostSchedule{PostID: agendaPost, PublishAt: agendaNow, ApprovedRevision: 3,
+		State: domain.ScheduleWaiting, Format: domain.FormatNews, AuditRef: "audit"}
+	worker := forumapp.ScheduledPublisher{Store: leanAgenda{store}, DB: leanDB{}, Clock: func() time.Time { return agendaNow }}
+	if report, err := worker.PublishDue(t.Context()); err != nil || report.Published != 1 || len(report.Refused) != 0 {
+		t.Fatalf("report %+v, %v", report, err)
+	}
+	if got := store.posts[agendaPost]; got.PublicationState != domain.StatePublished || got.FirstPublishedAt == nil || !got.FirstPublishedAt.Equal(agendaNow) {
+		t.Fatalf("published post: %+v", got)
+	}
+}
+
+// B-BR-FOR-06: the text is stored as it was written, without the outer spaces.
+func TestDraftKeepsItsTextAsWritten(t *testing.T) {
+	service, store, _ := agendaService(t)
+	service.NewID = func() (string, error) { return "55555555-5555-4555-8555-555555555555", nil }
+	const text = "Primeira linha\nsegunda linha\n\n- **item** <b>x</b> [link](https://example.com) @nome"
+	post, err := service.CreateDraft(t.Context(), agendaMutation(), forumapp.CreateDraftInput{Kind: "EDITORIAL", Category: "FUELS",
+		Title: " <i>Preço</i> ", Excerpt: " \n ", Body: "\n" + text + " \n", SourceID: "source"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := store.posts[post.ID]; got.Title != "<i>Preço</i>" || got.Excerpt != "" || got.BodyText != text {
+		t.Fatalf("stored text: %q %q %q", got.Title, got.Excerpt, got.BodyText)
+	}
+	// A draft may still have no text, and an edit may take it away.
+	edit := forumapp.EditPostInput{ID: agendaPost, Title: "Preço", Body: " ", Category: "FUELS", ExpectedRevision: 3}
+	if _, err := service.EditPost(t.Context(), agendaMutation(), edit); err != nil || store.posts[agendaPost].BodyText != "" {
+		t.Fatalf("a draft was not emptied: %v", err)
+	}
+}

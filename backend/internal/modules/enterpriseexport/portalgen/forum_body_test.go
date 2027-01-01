@@ -11,7 +11,7 @@ func paragraph(text string) forumBlock   { return forumBlock{Kind: blockParagrap
 func bullets(items ...string) forumBlock { return forumBlock{Kind: blockBullets, Items: items} }
 
 // TestParseForumBodyMatchesAndroid mirrors app/.../ForumBodyParserTest.kt
-// case by case (first three rows) and pins the edge cases of the Kotlin
+// case by case (first four rows) and pins the edge cases of the Kotlin
 // rules: blank-line split (\n\s*\n with Java's ASCII \s), Kotlin trim
 // (Char.isWhitespace), lines() on \r too, the 80 UTF-16-unit heading bound
 // and the .:;,!?… final-character exclusion.
@@ -31,6 +31,9 @@ func TestParseForumBodyMatchesAndroid(t *testing.T) {
 		{"android: mixed list and text block is a paragraph",
 			"Steps:\n- one\nnot a bullet",
 			[]forumBlock{paragraph("Steps:\n- one\nnot a bullet")}},
+		{"android: marks, mentions and addresses stay text",
+			"# Título **forte**\n\n* item\n* outro\n\n**Negrito** e # título, [link](https://example.com), @nome e https://example.com ficam.\n\n<b>x</b>",
+			[]forumBlock{heading("# Título **forte**"), paragraph("* item\n* outro"), paragraph("**Negrito** e # título, [link](https://example.com), @nome e https://example.com ficam."), heading("<b>x</b>")}},
 		{"empty body", "", nil},
 		{"whitespace only", " \n\t\n   ", nil},
 		{"crlf line endings", "Título\r\n\r\nTexto final.", []forumBlock{heading("Título"), paragraph("Texto final.")}},

@@ -66,7 +66,7 @@ theorem removed_post_is_never_public_again (list : List Move) (p : Post) (gone :
     | hide => exact gone
     | restore => exact gone
 
-/-! ### Text of topics and comments. No theorem carries B-BR-FOR-06: editorials break it (blank body). -/
+/-! ### Text of topics and comments. No theorem carries B-BR-FOR-06: posts of the team and the layout are only tested. -/
 
 /-- `domain.ValidateTopicTitle`, `ValidateTopicBody` and `ValidateCommentBody`. -/
 def plain (limit : Nat) (raw : List Char) : Option (List Char) :=

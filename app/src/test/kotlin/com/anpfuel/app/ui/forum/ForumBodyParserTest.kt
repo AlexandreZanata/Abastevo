@@ -33,6 +33,20 @@ class ForumBodyParserTest {
     }
 
     @Test
+    fun `marks mentions and addresses stay text`() {
+        val marks = "**Negrito** e # título, [link](https://example.com), @nome e https://example.com ficam."
+        assertEquals(
+            listOf(
+                ForumBodyBlock.Heading("# Título **forte**"),
+                ForumBodyBlock.Paragraph("* item\n* outro"),
+                ForumBodyBlock.Paragraph(marks),
+                ForumBodyBlock.Heading("<b>x</b>"),
+            ),
+            parseForumBody("# Título **forte**\n\n* item\n* outro\n\n$marks\n\n<b>x</b>"),
+        )
+    }
+
+    @Test
     fun `mixed list and text block is kept as a paragraph`() {
         val body = "Steps:\n- one\nnot a bullet"
         assertEquals(listOf(ForumBodyBlock.Paragraph(body)), parseForumBody(body))

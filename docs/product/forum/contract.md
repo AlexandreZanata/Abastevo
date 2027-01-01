@@ -66,7 +66,10 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   body; it is not scheduled or published like that, and an edit does not empty
   one that is public. A post scheduled before this rule keeps its date. Preserve
   meaningful line breaks. Do not interpret HTML, Markdown, scripts, mentions,
-  remote embeds or automatic link previews.
+  remote embeds or automatic link previews. The body of a post is laid out only
+  by its own lines, in both apps and on the web (B-BR-FOR-19): a short line alone
+  without final punctuation looks like a subheading, and lines that all start
+  with `- ` look like a list. Every other sign stays in the text as written.
 - **B-BR-FOR-07 — Categories and regions.** One code-owned primary category per
   post: `FUELS`, `ELECTRIC`, `TRAFFIC_RULES`, `VEHICLES_TECH`, `ROADS_MOBILITY`,
   `DRIVER_ECONOMY`, `ABASTEVO_DATA`. Localize labels in the client. Optional UF,

@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func TestCategoryValidation(t *testing.T) {
@@ -196,6 +197,40 @@ func TestPostValidation(t *testing.T) {
 		p.BodyText = strings.Repeat("B", 4001)
 		if err := p.Validate(); err != ErrBodyTooLong {
 			t.Fatalf("Validate() = %v, want ErrBodyTooLong", err)
+		}
+	})
+
+	// The limits count Unicode scalars, whatever their bytes (B-BR-FOR-06).
+	t.Run("limits_count_scalars", func(t *testing.T) {
+		for name, c := range map[string]struct {
+			limit int
+			put   func(*Post, string)
+			long  error
+		}{
+			"title":   {120, func(p *Post, text string) { p.Title = text }, ErrTitleTooLong},
+			"excerpt": {400, func(p *Post, text string) { p.Excerpt = text }, ErrExcerptTooLong},
+			"body":    {4000, func(p *Post, text string) { p.BodyText = text }, ErrBodyTooLong},
+		} {
+			for _, scalar := range []string{"a", "é", "€", "🚗"} {
+				for text, want := range map[string]error{
+					scalar:                            nil,
+					strings.Repeat(scalar, c.limit):   nil,
+					strings.Repeat(scalar, c.limit+1): c.long,
+				} {
+					p := validEditorial()
+					c.put(p, text)
+					if err := p.Validate(); err != want {
+						t.Errorf("%s of %d times %q: Validate() = %v, want %v", name, utf8.RuneCountInString(text), scalar, err, want)
+					}
+				}
+			}
+			for _, broken := range []string{"\xff", "pre\xc3", "\xed\xa0\x80"} {
+				p := validEditorial()
+				c.put(p, broken)
+				if err := p.Validate(); err != ErrInvalidUTF8 {
+					t.Errorf("%s with malformed bytes %q: Validate() = %v, want ErrInvalidUTF8", name, broken, err)
+				}
+			}
 		}
 	})
 
