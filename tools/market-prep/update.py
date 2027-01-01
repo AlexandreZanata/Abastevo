@@ -27,6 +27,7 @@ DRIFT = {
     "duplicate",
     "mismatch",
     "missing_place",
+    "unexpected_title",
 }
 FIELDS = ("kind", "month", "sha256", "url", "id")
 

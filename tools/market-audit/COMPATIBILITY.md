@@ -76,7 +76,7 @@ before the change in the reader.
 |---|---|---|
 | A grand total without a label ends the fuel table. Official, August 2026 | accepted when it is the sum of the rows above | `one control-grand-total` |
 | The last row of the fuel table has only another number, or rows follow it | refused, `mismatch`, `invalid_schema` | `one control-grand-total-wrong`, `one control-grand-total-inside` |
-| Title with two months, or of a partial table | accepted | `one title-two-periods`, `one title-other-scope` |
+| Title with two months, or of a partial table | refused, `unexpected_title` | `one title-two-periods`, `one title-other-scope` |
 | No percentage table | accepted, the audit stays incomplete | `one percentages-absent` |
 | HTML with status 200 | stored, then refused by the reader | `one html-with-status-200`, `one archive-html` |
 | The connection closes in the middle of a file | reported as drift, no new attempt | `one short-body-without-retry` |

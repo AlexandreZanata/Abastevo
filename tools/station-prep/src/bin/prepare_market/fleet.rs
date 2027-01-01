@@ -129,6 +129,27 @@ impl Layout {
     }
 }
 
+// Every word between the subject and the month names the table. A second
+// month or a partial scope there says that the counts are of something else.
+fn title(text: &str, month: &str, geo: &Geography, city: bool) -> Result<()> {
+    let period = geo.period(month);
+    let (period, scope) = if city {
+        (period, ",SEGUNDOOSMUNICIPIOSDAFEDERACAO")
+    } else {
+        (&period[..3], ",SEGUNDOASGRANDESREGIOESEUNIDADESDAFEDERACAO")
+    };
+    let mut text = fold(text);
+    text.retain(|c| !matches!(c, '–' | '—'));
+    let words = text
+        .strip_prefix("FROTADEVEICULOS,PORTIPOECOMPLACA")
+        .and_then(|rest| rest.strip_suffix(&format!("{period}/{}", &month[..4])))
+        .ok_or(Error::InvalidSchema)?;
+    if words != scope {
+        return Err(Error::UnexpectedTitle);
+    }
+    Ok(())
+}
+
 fn table(source: &Source, geo: &Geography) -> Result<(Table, Option<u64>)> {
     let city = source.kind == Kind::City;
     let mut results = Table::new();
@@ -142,14 +163,7 @@ fn table(source: &Source, geo: &Geography) -> Result<(Table, Option<u64>)> {
         }
         if first {
             first = false;
-            let period = geo.period(&source.month);
-            let period = if city { period } else { &period[..3] };
-            let title = fold(&cells.join(" "));
-            if !title.starts_with("FROTADEVEICULOS,PORTIPOECOMPLACA")
-                || !title.ends_with(&format!("{period}/{}", &source.month[..4]))
-            {
-                return Err(Error::InvalidSchema);
-            }
+            title(&cells.join(" "), &source.month, geo, city)?;
         } else if city && total.is_none() {
             let mut values = cells.iter().filter(|v| !v.is_empty());
             total = Some(count(values.next().ok_or(Error::InvalidSchema)?)?);
@@ -368,6 +382,48 @@ mod tests {
         );
         assert_eq!(reconcile(&mut cities, states, &geo, Some(63)).unwrap(), 21);
         assert!(!cities.contains_key("unknown-SP"));
+    }
+
+    #[test]
+    fn the_whole_title_names_one_month_and_one_complete_table() {
+        let geo = Geography::new().unwrap();
+        let city = "Frota de veículos, por tipo e com placa, segundo os Municípios da Federação - ";
+        let state = "Frota de veículos, por tipo e com placa, segundo as Grandes Regiões e Unidades da Federação - ";
+        let check =
+            |text: &str, end: &str, city| title(&format!("{text}{end}"), "2026-03", &geo, city);
+        assert_eq!(check(city, "MARÇO/2026", true), Ok(()));
+        assert_eq!(check(state, "MAR/2026", false), Ok(()));
+        // Spaces, capitals and the kind of dash do not change a title.
+        assert_eq!(check(state, "mar / 2026", false), Ok(()));
+        assert_eq!(check(&city.replace('-', "–"), "MARÇO/2026", true), Ok(()));
+        for (text, end, is_city) in [
+            (city, "FEVEREIRO/2026", true),
+            (city, "MARÇO/2025", true),
+            (city, "MAR/2026", true),
+            (state, "MARÇO/2026", false),
+            ("Frota de tratores - ", "MARÇO/2026", true),
+        ] {
+            assert_eq!(
+                check(text, end, is_city),
+                Err(Error::InvalidSchema),
+                "{end}"
+            );
+        }
+        let partial = city.replace("Municípios", "Municípios (parcial)");
+        for (text, end, is_city) in [
+            (city, "FEVEREIRO/2026 e MARÇO/2026", true),
+            (state, "FEV/2026 a MAR/2026", false),
+            (partial.as_str(), "MARÇO/2026", true),
+            // The table of the other workbook.
+            (state, "MARÇO/2026", true),
+            (city, "MAR/2026", false),
+        ] {
+            assert_eq!(
+                check(text, end, is_city),
+                Err(Error::UnexpectedTitle),
+                "{end}"
+            );
+        }
     }
 
     fn series(rows: [(&str, History); 2]) -> HashMap<String, History> {

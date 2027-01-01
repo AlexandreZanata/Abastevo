@@ -29,6 +29,7 @@ enum Error {
     Duplicate,
     Mismatch,
     MissingPlace,
+    UnexpectedTitle,
     OutputExists,
     Io,
 }

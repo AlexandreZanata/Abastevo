@@ -23,6 +23,12 @@ without ANP observations stay eligible. Never estimate a missing month.
   [IBGE table](../../backend/internal/platform/municipalities/ibge-municipalities.json)
   has no creation dates, so that edition is refused too. Accepting it needs
   the IBGE date in the table first, then a change of this rule.
+* **B-BR-MARKET-INGEST-02 · The whole title.** The title of a workbook names
+  the subject, the table and one month, and nothing more. Case, accents,
+  spaces and dashes do not count. A wrong subject or last month is
+  `invalid_schema`. Any other word between them, such as a second month or
+  “parcial”, is `unexpected_title`, because the counts may be of another
+  period or of a part of the country.
 
 ## BUC-MARKET-IMPORT — prepare a local review
 

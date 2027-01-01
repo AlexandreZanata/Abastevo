@@ -330,10 +330,6 @@ def last_year_in_address():
     return c
 
 
-def two_scopes(lines):
-    lines[0] = [lines[0][0].replace("Municípios", "Municípios (parcial)")]
-
-
 FLEET = (
     Case("baseline", "supported", "Coherent edition of 13 months", corpus),
     Case(
@@ -410,20 +406,34 @@ FLEET = (
         rows("state", title("OUT/2026", "OUT / 2026")),
     ),
     Case(
+        "title-other-dash",
+        "supported",
+        "Another dash before the month",
+        rows("city", title(" - OUTUBRO", " – OUTUBRO")),
+    ),
+    Case(
         "title-two-periods",
-        "review",
+        "reject",
         "Title names two months, the right one last",
         rows("city", title("OUTUBRO/2026", "SETEMBRO/2026 e OUTUBRO/2026")),
-        audit="divergence",
-        finds="other-period",
+        "unexpected_title",
+        "city",
+    ),
+    Case(
+        "title-state-two-periods",
+        "reject",
+        "UF title names two months, the right one last",
+        rows("state", title("OUT/2026", "SET/2026 e OUT/2026")),
+        "unexpected_title",
+        "state",
     ),
     Case(
         "title-other-scope",
-        "review",
+        "reject",
         "Title declares a partial table",
-        rows("city", two_scopes),
-        audit="review",
-        finds="title-changed",
+        rows("city", title("Municípios", "Municípios (parcial)")),
+        "unexpected_title",
+        "city",
     ),
     Case(
         "percentages-absent",

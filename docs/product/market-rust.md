@@ -55,7 +55,8 @@ Exit status 1 carries a single JSON diagnostic on stderr. Inspect `kind`
 and `month` for the affected source, or `inputs` with an empty month for
 manifest/output problems. Error codes distinguish invalid_input,
 invalid_digest, invalid_archive, invalid_schema, invalid_location,
-invalid_count, duplicate, mismatch, missing_place, output_exists and io.
+invalid_count, duplicate, mismatch, missing_place, unexpected_title,
+output_exists and io.
 The [incident table](market-health.md#format-changes-and-recovery) says what
 each one means. The diagnostic does not contain the failing row, a local
 filename or a URL.
@@ -64,9 +65,9 @@ filename or a URL.
 
 - The XLSX reader caps packed data at 4 MiB, expanded data at 16 MiB,
   members at 128 and columns at Z. Exactly one worksheet is accepted.
-  Resolve shared strings and numeric cells in column order. Validate the
-  scope and month in the title of each fleet table, including the state
-  table's abbreviated month. A tab name can be stale. Use named columns
+  Resolve shared strings and numeric cells in column order. Compare the
+  whole title of each fleet table, including the state table's abbreviated
+  month. A tab name can be stale. Use named columns
   and accept the known repeated municipal header. Ignore the percentage
   table after its explicit marker. Check every municipal and UF
   distribution, the municipal control total and the national row. Preserve
