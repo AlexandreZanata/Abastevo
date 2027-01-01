@@ -81,7 +81,13 @@ Play plans on sale while only `ads` is active, and the status card shows
   `loadAndShowConsentFormIfRequired`. Only when `canRequestAds()` it sets
   `MAX_AD_CONTENT_RATING_T` and `PublisherPrivacyPersonalizationState.DISABLED`
   and calls `MobileAds.initialize` once per process. A load that takes more
-  than 30 s is dropped and never shown.
+  than 30 s is dropped and never shown. A second consent check before
+  loading and another before presentation cover revocation while waiting.
+  Timeout, failure and success compete for the same single delivery.
+  Invalid ticket shapes stop before UMP. The bridge accepts only the
+  canonical ticket ID format of `AdRewardIds`. The offline SDK doubles in
+  `scripts/android/test_rewarded_privacy.py` record the order, settings and
+  verification fields without requesting an ad.
 - **Reward.** `EARNED` only when `onUserEarnedReward` fired before
   `onAdDismissedFullScreenContent`. The custom data is the ticket ID; the SSV
   `user_id` is never set.

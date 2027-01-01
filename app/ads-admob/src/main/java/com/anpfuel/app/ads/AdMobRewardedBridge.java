@@ -55,7 +55,8 @@ public final class AdMobRewardedBridge {
      */
     public void show(Activity activity, String customData, Listener listener) {
         Delivery delivery = new Delivery(listener);
-        if (unitId == null || unitId.isEmpty() || activity == null || activity.isFinishing()) {
+        if (unitId == null || unitId.isEmpty() || activity == null || activity.isFinishing() || activity.isDestroyed()
+                || customData == null || !customData.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")) {
             delivery.send(UNAVAILABLE);
             return;
         }
@@ -78,13 +79,17 @@ public final class AdMobRewardedBridge {
 
     /** Opens the consent privacy options form; {@code done} runs when it closes. */
     public static void showPrivacyOptions(Activity activity, Runnable done) {
+        if (!consentChecked || activity == null || activity.isFinishing() || activity.isDestroyed()) {
+            done.run();
+            return;
+        }
         UserMessagingPlatform.showPrivacyOptionsForm(activity, formError -> done.run());
     }
 
     private void afterConsent(Activity activity, ConsentInformation consent, String customData, Delivery delivery) {
         consentChecked = true;
         // Consent from an earlier session may still allow ads after a failed update.
-        if (!consent.canRequestAds() || activity.isFinishing()) {
+        if (!consent.canRequestAds() || activity.isFinishing() || activity.isDestroyed()) {
             delivery.send(UNAVAILABLE);
             return;
         }
@@ -95,24 +100,31 @@ public final class AdMobRewardedBridge {
                     .setPublisherPrivacyPersonalizationState(
                             RequestConfiguration.PublisherPrivacyPersonalizationState.DISABLED)
                     .build());
-            MobileAds.initialize(activity.getApplicationContext(), status -> load(activity, customData, delivery));
+            MobileAds.initialize(activity.getApplicationContext(), status -> load(activity, consent, customData, delivery));
         } else {
-            load(activity, customData, delivery);
+            load(activity, consent, customData, delivery);
         }
     }
 
-    private void load(Activity activity, String customData, Delivery delivery) {
-        AtomicBoolean timedOut = new AtomicBoolean(false);
-        Runnable timeout = () -> {
-            timedOut.set(true);
+    private void load(Activity activity, ConsentInformation consent, String customData, Delivery delivery) {
+        // Consent or the host can change during either asynchronous step.
+        if (!consent.canRequestAds() || activity.isFinishing() || activity.isDestroyed()) {
             delivery.send(UNAVAILABLE);
+            return;
+        }
+        AtomicBoolean pending = new AtomicBoolean(true);
+        Runnable timeout = () -> {
+            if (pending.compareAndSet(true, false)) {
+                delivery.send(UNAVAILABLE);
+            }
         };
         main.postDelayed(timeout, LOAD_TIMEOUT_MILLIS);
         RewardedAd.load(activity, unitId, new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
             @Override
             public void onAdLoaded(RewardedAd ad) {
+                if (!pending.compareAndSet(true, false)) return;
                 main.removeCallbacks(timeout);
-                if (timedOut.get() || activity.isFinishing() || activity.isDestroyed()) {
+                if (!consent.canRequestAds() || activity.isFinishing() || activity.isDestroyed()) {
                     delivery.send(UNAVAILABLE);
                     return;
                 }
@@ -121,6 +133,7 @@ public final class AdMobRewardedBridge {
 
             @Override
             public void onAdFailedToLoad(LoadAdError error) {
+                if (!pending.compareAndSet(true, false)) return;
                 main.removeCallbacks(timeout);
                 delivery.send(UNAVAILABLE);
             }
