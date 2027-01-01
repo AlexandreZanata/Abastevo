@@ -29,10 +29,11 @@ type serviceState struct {
 	revision   int64
 	today      time.Time
 	readingDay *time.Time
+	silentDays int
 }
 
 func (v serviceState) silent() bool {
-	return v.readingDay != nil && plan.Silent(*v.readingDay, v.today)
+	return v.readingDay != nil && plan.Silent(*v.readingDay, v.today, v.silentDays)
 }
 
 func wide(v pgtype.Int8) *int64 {
@@ -74,7 +75,7 @@ func localDate(v time.Time, zone *time.Location) time.Time {
 // and a trigger whose use is not known decides nothing (BR-MAINT-009).
 func (s *Store) evaluateService(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, o qintel.OpenServicesRow) (serviceState, error) {
 	zone := companyZone(o.Zone)
-	out := serviceState{today: o.Today.Time}
+	out := serviceState{today: o.Today.Time, silentDays: int(o.SilentDays)}
 	in := plan.PlanEvalInput{EvalDay: o.Today.Time, Plan: plan.PlanSpec{
 		DistanceIntervalM: wide(o.DistanceIntervalM), DistanceLeadM: wide(o.DistanceLeadM), HourIntervalS: wide(o.HourIntervalS), HourLeadS: wide(o.HourLeadS),
 		TimeIntervalDays: whole(o.TimeIntervalDays), TimeIntervalMonths: whole(o.TimeIntervalMonths), TimeLeadDays: whole(o.TimeLeadDays),
@@ -213,7 +214,7 @@ func planView(row qintel.PlansWithServiceRow, now *serviceState) app.PlanView {
 		DueOdometerM: wide(row.DueOdometerM), DueHourS: wide(row.DueHourS), RemainingM: wide(row.RemainingM), RemainingS: wide(row.RemainingS), DaysToDue: whole(row.DaysToDue),
 		DecidingTrigger: row.DecidingTrigger, ReadingRevision: row.ReadingRevision}
 	usedM, usedS, evaluated, projected := wide(row.UsedM), wide(row.UsedS), row.EvaluatedDay.Valid, row.ProjectedDueDay
-	p.MissingReading = row.ReadingDay.Valid && row.EvaluatedDay.Valid && plan.Silent(row.ReadingDay.Time, row.EvaluatedDay.Time)
+	p.MissingReading = row.ReadingDay.Valid && row.EvaluatedDay.Valid && plan.Silent(row.ReadingDay.Time, row.EvaluatedDay.Time, int(row.SilentDays))
 	if now != nil {
 		p.OccurrenceState, p.DecidingTrigger, p.ReadingRevision = string(now.State), string(now.DecidingTrigger), now.revision
 		p.RemainingM, p.RemainingS, p.DaysToDue = now.RemainingM, now.RemainingS, now.DaysToDue

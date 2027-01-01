@@ -256,7 +256,7 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     if (v.seconds !== undefined) make(detail, 'p', '', 'Horímetro previsto em ' + (v.seconds / 3600).toLocaleString('pt-BR') + ' h');
     if (v.projected) make(detail, 'p', '', 'Estimativa de vencimento pelo uso em ' + date(v.projected));
     for (const use of v.unknown) make(detail, 'p', '', 'Faltam dados sobre ' + USES[use] + ': nenhuma leitura válida depois do último serviço. Os outros critérios decidem.');
-    if (v.silent) make(detail, 'p', '', 'O veículo está há 30 dias ou mais sem leitura do medidor.');
+    if (v.silent) make(detail, 'p', '', 'O veículo está sem leitura do medidor além do prazo da empresa.');
     if (!c.active || !v.active) return;
     const actions = form(detail, 'occurrence'), grid = area(actions, 'field-grid');
     const action = select(grid, 'step', 'Ação no plano', OCCURRENCES);

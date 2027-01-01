@@ -462,7 +462,7 @@ func (s *Store) ReadFindingSettings(ctx context.Context, scope kernel.OrgScope, 
 	org := scope.OrgID().String()
 	return withOrgReadTx(ctx, s, scope, actor, member, org, app.FindingSettingsReadPolicy(), false, func(tx pgx.Tx) (map[string]any, error) {
 		cfg := intel.DefaultFindingSettings()
-		stored := intelligence.FindingSettingsRow{ReferenceSource: "OFFICIAL"}
+		stored := intelligence.FindingSettingsRow{ReferenceSource: "OFFICIAL", MissingReadingDays: plan.SilentDays}
 		for _, kind := range intel.FindingTypes() {
 			stored.Enabled = append(stored.Enabled, string(kind))
 		}
@@ -480,6 +480,10 @@ func (s *Store) ReadFindingSettings(ctx context.Context, scope kernel.OrgScope, 
 			out[limit.Name] = limit.Value
 			limits[limit.Name] = map[string]int64{"min": limit.Min, "max": limit.Max}
 		}
+		// The limit of BR-MAINT-009 judges no record, so it is not one of the
+		// finding thresholds.
+		out["missing_reading_days"] = stored.MissingReadingDays
+		limits["missing_reading_days"] = map[string]int64{"min": plan.MinSilentDays, "max": plan.MaxSilentDays}
 		return out, nil
 	})
 }
@@ -502,6 +506,9 @@ func (s *Store) SaveFindingSettings(ctx context.Context, scope kernel.OrgScope, 
 		cfg.LateEntryDays = *in.LateEntryDays
 	}
 	if err := cfg.Validate(); err != nil {
+		return nil, false, app.ErrInvalid
+	}
+	if d := in.MissingReadingDays; d != nil && (*d < plan.MinSilentDays || *d > plan.MaxSilentDays) {
 		return nil, false, app.ErrInvalid
 	}
 	enabled, err := intel.EnabledFindingTypes(in.EnabledTypes)
@@ -535,8 +542,8 @@ func (s *Store) SaveFindingSettings(ctx context.Context, scope kernel.OrgScope, 
 		}
 		var rev int64
 		if err := tx.QueryRow(ctx, `
-			INSERT INTO org_finding_settings(org_id,duplicate_window_minutes,max_speed_kmh,tank_tolerance_percent,outlier_threshold_percent,doc_quantity_tolerance_percent,doc_date_tolerance_days,price_threshold_percent,price_min_diff_cents,reference_source,enabled_types_json,late_entry_days)
-			VALUES($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,COALESCE($13::int,7))
+			INSERT INTO org_finding_settings(org_id,duplicate_window_minutes,max_speed_kmh,tank_tolerance_percent,outlier_threshold_percent,doc_quantity_tolerance_percent,doc_date_tolerance_days,price_threshold_percent,price_min_diff_cents,reference_source,enabled_types_json,late_entry_days,missing_reading_days)
+			VALUES($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,COALESCE($13::int,7),COALESCE($14::int,30))
 			ON CONFLICT(org_id) DO UPDATE SET
 			 duplicate_window_minutes=EXCLUDED.duplicate_window_minutes, max_speed_kmh=EXCLUDED.max_speed_kmh,
 			 tank_tolerance_percent=EXCLUDED.tank_tolerance_percent, outlier_threshold_percent=EXCLUDED.outlier_threshold_percent,
@@ -544,11 +551,12 @@ func (s *Store) SaveFindingSettings(ctx context.Context, scope kernel.OrgScope, 
 			 price_threshold_percent=EXCLUDED.price_threshold_percent, price_min_diff_cents=EXCLUDED.price_min_diff_cents,
 			 reference_source=EXCLUDED.reference_source, enabled_types_json=EXCLUDED.enabled_types_json,
 			 late_entry_days=COALESCE($13::int,org_finding_settings.late_entry_days),
+			 missing_reading_days=COALESCE($14::int,org_finding_settings.missing_reading_days),
 			 revision=org_finding_settings.revision+1, updated_at=clock_timestamp()
 			WHERE $12::bigint IS NULL OR org_finding_settings.revision=$12
 			RETURNING revision`,
 			org, cfg.DuplicateWindowMinutes, cfg.MaxSpeedKmh, cfg.TankTolerancePercent, cfg.OutlierThresholdPercent,
-			cfg.DocQtyTolerancePercent, cfg.DocDateToleranceDays, cfg.PriceThresholdPercent, cfg.PriceMinDiffCents, refSrc, typesJSON, in.Revision, in.LateEntryDays).Scan(&rev); errors.Is(err, pgx.ErrNoRows) {
+			cfg.DocQtyTolerancePercent, cfg.DocDateToleranceDays, cfg.PriceThresholdPercent, cfg.PriceMinDiffCents, refSrc, typesJSON, in.Revision, in.LateEntryDays, in.MissingReadingDays).Scan(&rev); errors.Is(err, pgx.ErrNoRows) {
 			return app.ErrConflict
 		} else if err != nil {
 			return mapPGErr(err)

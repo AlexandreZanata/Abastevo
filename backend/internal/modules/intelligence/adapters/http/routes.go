@@ -597,6 +597,7 @@ type findingSettingsSaveRequest struct {
 	ReferenceSource         string   `json:"reference_source"`
 	EnabledTypes            []string `json:"enabled_types"`
 	LateEntryDays           *int     `json:"late_entry_days"`
+	MissingReadingDays      *int     `json:"missing_reading_days"`
 }
 
 func (findingSettingsSaveRequest) Credentials() orgapi.Session { return orgapi.Session{} }
@@ -1024,7 +1025,7 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 			TankTolerancePercent: in.TankTolerancePercent, OutlierThresholdPercent: in.OutlierThresholdPercent,
 			DocQtyTolerancePercent: in.DocQtyTolerancePercent, DocDateToleranceDays: in.DocDateToleranceDays,
 			PriceThresholdPercent: in.PriceThresholdPercent, PriceMinDiffCents: in.PriceMinDiffCents,
-			ReferenceSource: in.ReferenceSource, EnabledTypes: in.EnabledTypes, LateEntryDays: in.LateEntryDays,
+			ReferenceSource: in.ReferenceSource, EnabledTypes: in.EnabledTypes, LateEntryDays: in.LateEntryDays, MissingReadingDays: in.MissingReadingDays,
 		})
 		if err != nil {
 			return nil, mappedError(err)

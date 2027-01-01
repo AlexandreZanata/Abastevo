@@ -1201,6 +1201,7 @@ sql:
       - db/migrations/000703_organization_fueling_in_maintenance.sql
       - db/migrations/000704_organization_work_order_numbers.sql
       - db/migrations/000706_organization_work_order_levels.sql
+      - db/migrations/000707_organization_missing_reading_days.sql
     gen:
       go:
         package: intelligence

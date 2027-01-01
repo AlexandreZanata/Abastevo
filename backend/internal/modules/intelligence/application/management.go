@@ -526,8 +526,9 @@ type FindingSettingsInput struct {
 	PriceMinDiffCents       int64    `json:"price_min_diff_cents"`
 	ReferenceSource         string   `json:"reference_source"`
 	EnabledTypes            []string `json:"enabled_types"`
-	// Absent keeps the stored value: earlier clients do not send it.
-	LateEntryDays *int `json:"late_entry_days,omitempty"`
+	// Absent keeps the stored value: earlier clients do not send them.
+	LateEntryDays      *int `json:"late_entry_days,omitempty"`
+	MissingReadingDays *int `json:"missing_reading_days,omitempty"`
 }
 
 type AuditEventView struct {

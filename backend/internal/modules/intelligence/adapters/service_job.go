@@ -95,7 +95,12 @@ func (w ServiceEvaluator) tell(ctx context.Context, scope kernel.OrgScope) error
 	org := scope.OrgID().String()
 	return database.WithOrgTx(ctx, w.Store.Pool, scope, func(tx pgx.Tx) error {
 		q := intelligence.New(tx)
-		due, err := q.HasServiceAlert(ctx, intelligence.HasServiceAlertParams{OrgID: org, SilentDays: plan.SilentDays})
+		chosen, err := q.MissingReadingDays(ctx, org)
+		if err != nil {
+			return app.ErrUnavailable
+		}
+		days := int32(plan.SilentLimit(int(chosen)))
+		due, err := q.HasServiceAlert(ctx, intelligence.HasServiceAlertParams{OrgID: org, SilentDays: days})
 		if err != nil {
 			return app.ErrUnavailable
 		}
@@ -116,7 +121,7 @@ func (w ServiceEvaluator) tell(ctx context.Context, scope kernel.OrgScope) error
 		if err != nil {
 			return mapPGErr(err)
 		}
-		silent, err := q.MarkSilentServices(ctx, intelligence.MarkSilentServicesParams{OrgID: org, SilentDays: plan.SilentDays})
+		silent, err := q.MarkSilentServices(ctx, intelligence.MarkSilentServicesParams{OrgID: org, SilentDays: days})
 		if err != nil {
 			return mapPGErr(err)
 		}

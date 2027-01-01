@@ -56,7 +56,7 @@ function notice(raw: unknown) {
     const services = params.count;
     check(Object.keys(params).length === 1 && typeof services === 'string' && /^[1-9]\d{0,8}$/.test(services));
     text = v.kind === serviceOverdue ? (services === '1' ? '1 manutenção preventiva venceu.' : services + ' manutenções preventivas venceram.') + ' Confira em Manutenção.' :
-      (services === '1' ? '1 plano de manutenção depende' : services + ' planos de manutenção dependem') + ' de um veículo sem leitura do medidor há 30 dias ou mais. Confira em Manutenção.';
+      (services === '1' ? '1 plano de manutenção depende' : services + ' planos de manutenção dependem') + ' de um veículo sem leitura do medidor além do prazo da empresa. Confira em Manutenção.';
   } else if (v.kind === ready || v.kind === paused) {
     check(Object.keys(params).length === 1 && known(REPORTS, params.report));
     text = v.kind === ready ? 'O relatório agendado ' + REPORTS[params.report] + ' está pronto. Baixe em Exportações em até 24 horas.' :

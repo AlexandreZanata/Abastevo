@@ -260,6 +260,65 @@ func TestThirtyDaysWithoutAReadingAreTold(t *testing.T) {
 	}
 }
 
+// BR-MAINT-009: the company chooses from 7 to 90 days. A client that does not
+// send the limit keeps it, and a longer limit withdraws an early alert.
+func TestTheCompanyChoosesTheDaysWithoutAReading(t *testing.T) {
+	x := payableHTTP(t)
+	w := serviceEvaluation(t, x)
+	x.since(t, 90)
+	x.reads(t, 184000000, 10)
+	x.plan(t, map[string]any{"baseline_day": daysAgo(60), "baseline_odometer_m": 183500000, "current_odometer_m": 184000000})
+	limit := func() any {
+		t.Helper()
+		got := x.ask(t, x.owner, "/intelligence/settings/read", map[string]any{}, 200, "")["settings"].(map[string]any)
+		if err := x.schemas["EnterpriseFindingSettings"].Value.VisitJSON(got); err != nil {
+			t.Fatal("the limits violate their contract", err, got)
+		}
+		return got["missing_reading_days"]
+	}
+	choose := func(days any, status int, code string) {
+		t.Helper()
+		body := advanceCommand(t, 0, map[string]any{"duplicate_window_minutes": 30, "max_speed_kmh": 150, "tank_tolerance_percent": 5, "outlier_threshold_percent": 20,
+			"doc_quantity_tolerance_percent": 1, "doc_date_tolerance_days": 1, "price_threshold_percent": 5, "price_min_diff_cents": 1000})
+		if days != nil {
+			body["missing_reading_days"] = days
+		}
+		x.ask(t, x.owner, "/intelligence/settings/save", body, status, code)
+	}
+	silent := func() any {
+		t.Helper()
+		plans := x.ask(t, x.owner, "/maintenance/plans/list", map[string]any{}, 200, "")["plans"].([]any)
+		return plans[0].(map[string]any)["missing_reading"]
+	}
+	w.run(t)
+	if limit() != float64(30) || silent() != nil || w.told(t, "maint.reading.missing") != "" {
+		t.Fatal("ten days are inside the initial limit", limit(), silent())
+	}
+	choose(6, 422, "VALIDATION_FAILED")
+	choose(91, 422, "VALIDATION_FAILED")
+	choose(nil, 200, "")
+	if limit() != float64(30) {
+		t.Fatal("the first save without the limit", limit())
+	}
+	nextDay := func() {
+		plantRow(t, x.f, `UPDATE org_maintenance_occurrences SET evaluated_day=evaluated_day-1 WHERE org_id=$1`, x.org)
+		w.run(t)
+	}
+	choose(10, 200, "")
+	choose(nil, 200, "")
+	w.run(t)
+	nextDay()
+	nextDay()
+	if limit() != float64(10) || silent() != true || w.told(t, "maint.reading.missing") != "1" {
+		t.Fatal("the limit of the company", limit(), silent(), w.told(t, "maint.reading.missing"))
+	}
+	choose(90, 200, "")
+	nextDay()
+	if got := x.value(t, `SELECT count(*)::text FROM org_maintenance_occurrences WHERE org_id=$1 AND reading_alerted_at IS NOT NULL`); got != "0" || silent() != nil {
+		t.Fatal("a longer limit kept the early alert", got, silent())
+	}
+}
+
 // BR-MAINT-013: an overdue service stops the asset only when the organization
 // marked the plan as blocking, and only while it is overdue.
 func TestOnlyABlockingPlanStopsTheVehicle(t *testing.T) {

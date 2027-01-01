@@ -3,8 +3,17 @@ package plan
 import "time"
 
 // SilentDays is the default of BR-MAINT-009: how long an asset with a usage
-// trigger may go without a reading before its managers are told.
-const SilentDays = 30
+// trigger may go without a reading before its managers are told. The company
+// may choose from MinSilentDays to MaxSilentDays.
+const SilentDays, MinSilentDays, MaxSilentDays = 30, 7, 90
+
+// SilentLimit is the choice of the company, zero while it made none.
+func SilentLimit(chosen int) int {
+	if chosen == 0 {
+		return SilentDays
+	}
+	return chosen
+}
 
 // ServiceUsage is what the meter history knows about the use of an asset since
 // a service (BR-MAINT-003). Every reading in it is valid now.
@@ -36,5 +45,7 @@ func (u ServiceUsage) Used() (int64, bool) {
 	return used, true
 }
 
-// Silent says that the last reading is too old.
-func Silent(last, today time.Time) bool { return !today.Before(last.AddDate(0, 0, SilentDays)) }
+// Silent says that the last reading is older than the limit of the company.
+func Silent(last, today time.Time, chosen int) bool {
+	return !today.Before(last.AddDate(0, 0, SilentLimit(chosen)))
+}

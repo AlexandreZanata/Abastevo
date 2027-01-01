@@ -77,6 +77,18 @@ func (q *Queries) MarkSilentServices(ctx context.Context, arg MarkSilentServices
 	return marked, err
 }
 
+const MissingReadingDays = `-- name: MissingReadingDays :one
+SELECT COALESCE((SELECT s.missing_reading_days FROM org_finding_settings s WHERE s.org_id=$1::text::uuid),0)::int AS silent_days
+`
+
+// Zero while the company never chose its limit (BR-MAINT-009).
+func (q *Queries) MissingReadingDays(ctx context.Context, orgID string) (int32, error) {
+	row := q.db.QueryRow(ctx, MissingReadingDays, orgID)
+	var silent_days int32
+	err := row.Scan(&silent_days)
+	return silent_days, err
+}
+
 const OpenServices = `-- name: OpenServices :many
 WITH placed AS (
  SELECT p.org_id, p.id, p.operation_id, p.asset_id, p.unit_id, p.cost_centre_id, p.name, p.tasks_json, p.distance_interval_m, p.distance_lead_m, p.hour_interval_s, p.hour_lead_s, p.time_interval_days, p.time_interval_months, p.time_lead_days, p.baseline_day, p.baseline_odometer_m, p.baseline_hour_s, p.rebase_rule, p.blocking, p.state, p.revision, p.created_at, p.updated_at,o.id AS occurrence_id,o.sequence,o.state AS occurrence_state,o.due_odometer_m,o.due_hour_s,o.due_day,o.evaluated_day,o.reading_revision,
@@ -91,7 +103,7 @@ WITH placed AS (
  LEFT JOIN org_maintenance_occurrences b ON b.org_id=o.org_id AND b.plan_id=o.plan_id AND b.sequence=o.sequence-1
  LEFT JOIN org_asset_unit_periods x ON x.org_id=p.org_id AND x.asset_id=p.asset_id AND x.valid_from<=statement_timestamp() AND (x.valid_to IS NULL OR statement_timestamp()<x.valid_to)
  LEFT JOIN org_units u ON u.org_id=x.org_id AND u.id=x.unit_id
- WHERE p.org_id=$3::text::uuid AND p.state='ACTIVE'
+ WHERE p.org_id=$1::text::uuid AND p.state='ACTIVE'
   AND ($4::text='' OR p.id=NULLIF($4::text,'')::uuid)
   AND ($5::text='' OR p.asset_id=NULLIF($5::text,'')::uuid)
 )
@@ -101,17 +113,18 @@ SELECT id::text AS plan_id,asset_id::text AS asset_id,
  COALESCE(due_odometer_m-distance_interval_m,baseline_odometer_m) AS baseline_odometer_m,
  COALESCE(due_hour_s-hour_interval_s,baseline_hour_s) AS baseline_hour_s,
  occurrence_id::text AS occurrence_id,due_day,zone,(statement_timestamp() AT TIME ZONE zone)::date AS today,
- statement_timestamp()::timestamptz AS evaluated_at,meter_revision
+ statement_timestamp()::timestamptz AS evaluated_at,meter_revision,
+ COALESCE((SELECT s.missing_reading_days FROM org_finding_settings s WHERE s.org_id=$1::text::uuid),0)::int AS silent_days
 FROM placed
-WHERE NOT $1::boolean OR asset_state NOT IN ('DISPOSED','ARCHIVED')
+WHERE NOT $2::boolean OR asset_state NOT IN ('DISPOSED','ARCHIVED')
   AND (evaluated_day IS DISTINCT FROM (statement_timestamp() AT TIME ZONE zone)::date OR reading_revision<>meter_revision)
-ORDER BY asset_id,id LIMIT $2::int
+ORDER BY asset_id,id LIMIT $3::int
 `
 
 type OpenServicesParams struct {
+	OrgID     string `json:"org_id"`
 	StaleOnly bool   `json:"stale_only"`
 	RowLimit  int32  `json:"row_limit"`
-	OrgID     string `json:"org_id"`
 	PlanID    string `json:"plan_id"`
 	AssetID   string `json:"asset_id"`
 }
@@ -136,6 +149,7 @@ type OpenServicesRow struct {
 	Today              pgtype.Date        `json:"today"`
 	EvaluatedAt        pgtype.Timestamptz `json:"evaluated_at"`
 	MeterRevision      int64              `json:"meter_revision"`
+	SilentDays         int32              `json:"silent_days"`
 }
 
 // The open occurrence of each active plan with what its state depends on: the
@@ -145,9 +159,9 @@ type OpenServicesRow struct {
 // revision of its meter, so a stored state is current while both values match.
 func (q *Queries) OpenServices(ctx context.Context, arg OpenServicesParams) ([]OpenServicesRow, error) {
 	rows, err := q.db.Query(ctx, OpenServices,
+		arg.OrgID,
 		arg.StaleOnly,
 		arg.RowLimit,
-		arg.OrgID,
 		arg.PlanID,
 		arg.AssetID,
 	)
@@ -178,6 +192,7 @@ func (q *Queries) OpenServices(ctx context.Context, arg OpenServicesParams) ([]O
 			&i.Today,
 			&i.EvaluatedAt,
 			&i.MeterRevision,
+			&i.SilentDays,
 		); err != nil {
 			return nil, err
 		}
@@ -195,7 +210,8 @@ SELECT p.id::text AS id,p.asset_id::text AS asset_id,p.name,p.rebase_rule,p.bloc
  COALESCE(o.id::text,'')::text AS occurrence_id,COALESCE(o.revision,0)::bigint AS occurrence_revision,COALESCE(o.state,'')::text AS occurrence_state,
  o.due_odometer_m,o.due_hour_s,o.due_day,o.used_m,o.remaining_m,o.used_s,o.remaining_s,o.days_to_due,o.projected_due_day,
  COALESCE(o.deciding_trigger,'')::text AS deciding_trigger,COALESCE(o.reading_revision,0)::bigint AS reading_revision,
- o.evaluated_day,o.reading_day
+ o.evaluated_day,o.reading_day,
+ COALESCE((SELECT s.missing_reading_days FROM org_finding_settings s WHERE s.org_id=p.org_id),0)::int AS silent_days
 FROM org_maintenance_plans p
 LEFT JOIN LATERAL (
  SELECT org_id, id, plan_id, asset_id, sequence, state, due_odometer_m, due_hour_s, due_day, used_m, remaining_m, used_s, remaining_s, days_to_due, projected_due_day, deciding_trigger, reading_revision, completed_day, completed_odometer_m, completed_hour_s, skip_reason, work_order_id, revision, updated_at, evaluated_day, reading_day, previous_state, recalculated_at, overdue_at, overdue_alerted_at, reading_alerted_at FROM org_maintenance_occurrences x WHERE x.org_id=p.org_id AND x.plan_id=p.id ORDER BY x.sequence DESC LIMIT 1
@@ -235,6 +251,7 @@ type PlansWithServiceRow struct {
 	ReadingRevision    int64       `json:"reading_revision"`
 	EvaluatedDay       pgtype.Date `json:"evaluated_day"`
 	ReadingDay         pgtype.Date `json:"reading_day"`
+	SilentDays         int32       `json:"silent_days"`
 }
 
 func (q *Queries) PlansWithService(ctx context.Context, arg PlansWithServiceParams) ([]PlansWithServiceRow, error) {
@@ -272,6 +289,7 @@ func (q *Queries) PlansWithService(ctx context.Context, arg PlansWithServicePara
 			&i.ReadingRevision,
 			&i.EvaluatedDay,
 			&i.ReadingDay,
+			&i.SilentDays,
 		); err != nil {
 			return nil, err
 		}

@@ -208,6 +208,7 @@ media_type
 membership_id
 meter_value
 method
+missing_reading_days
 missing_reading_reason
 mode
 model

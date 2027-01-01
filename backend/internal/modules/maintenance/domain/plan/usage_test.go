@@ -55,8 +55,14 @@ func TestAProjectionCountsFromTheLastReading(t *testing.T) {
 func TestAMeterIsSilentAfterThirtyDays(t *testing.T) {
 	today := localDate("2026-09-30")
 	for day, silent := range map[string]bool{"2026-09-30": false, "2026-09-01": false, "2026-08-31": true, "2026-01-01": true} {
-		if Silent(localDate(day), today) != silent {
+		if Silent(localDate(day), today, 0) != silent {
 			t.Errorf("last reading on %s: want silent %v", day, silent)
+		}
+	}
+	// The company chose another limit.
+	for day, silent := range map[string]bool{"2026-09-24": false, "2026-09-23": true} {
+		if Silent(localDate(day), today, 7) != silent {
+			t.Errorf("seven days, last reading on %s: want silent %v", day, silent)
 		}
 	}
 }

@@ -27,7 +27,8 @@ SELECT id::text AS plan_id,asset_id::text AS asset_id,
  COALESCE(due_odometer_m-distance_interval_m,baseline_odometer_m) AS baseline_odometer_m,
  COALESCE(due_hour_s-hour_interval_s,baseline_hour_s) AS baseline_hour_s,
  occurrence_id::text AS occurrence_id,due_day,zone,(statement_timestamp() AT TIME ZONE zone)::date AS today,
- statement_timestamp()::timestamptz AS evaluated_at,meter_revision
+ statement_timestamp()::timestamptz AS evaluated_at,meter_revision,
+ COALESCE((SELECT s.missing_reading_days FROM org_finding_settings s WHERE s.org_id=sqlc.arg(org_id)::text::uuid),0)::int AS silent_days
 FROM placed
 WHERE NOT sqlc.arg(stale_only)::boolean OR asset_state NOT IN ('DISPOSED','ARCHIVED')
   AND (evaluated_day IS DISTINCT FROM (statement_timestamp() AT TIME ZONE zone)::date OR reading_revision<>meter_revision)
@@ -59,13 +60,18 @@ SELECT p.id::text AS id,p.asset_id::text AS asset_id,p.name,p.rebase_rule,p.bloc
  COALESCE(o.id::text,'')::text AS occurrence_id,COALESCE(o.revision,0)::bigint AS occurrence_revision,COALESCE(o.state,'')::text AS occurrence_state,
  o.due_odometer_m,o.due_hour_s,o.due_day,o.used_m,o.remaining_m,o.used_s,o.remaining_s,o.days_to_due,o.projected_due_day,
  COALESCE(o.deciding_trigger,'')::text AS deciding_trigger,COALESCE(o.reading_revision,0)::bigint AS reading_revision,
- o.evaluated_day,o.reading_day
+ o.evaluated_day,o.reading_day,
+ COALESCE((SELECT s.missing_reading_days FROM org_finding_settings s WHERE s.org_id=p.org_id),0)::int AS silent_days
 FROM org_maintenance_plans p
 LEFT JOIN LATERAL (
  SELECT * FROM org_maintenance_occurrences x WHERE x.org_id=p.org_id AND x.plan_id=p.id ORDER BY x.sequence DESC LIMIT 1
 ) o ON true
 WHERE p.org_id=sqlc.arg(org_id)::text::uuid AND (sqlc.arg(asset_id)::text='' OR p.asset_id=NULLIF(sqlc.arg(asset_id)::text,'')::uuid)
 ORDER BY p.created_at,p.id;
+
+-- name: MissingReadingDays :one
+-- Zero while the company never chose its limit (BR-MAINT-009).
+SELECT COALESCE((SELECT s.missing_reading_days FROM org_finding_settings s WHERE s.org_id=sqlc.arg(org_id)::text::uuid),0)::int AS silent_days;
 
 -- name: HasServiceAlert :one
 SELECT EXISTS(SELECT 1 FROM org_maintenance_occurrences o
