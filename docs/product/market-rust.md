@@ -55,16 +55,19 @@ Exit status 1 carries a single JSON diagnostic on stderr. Inspect `kind`
 and `month` for the affected source, or `inputs` with an empty month for
 manifest/output problems. Error codes distinguish invalid_input,
 invalid_digest, invalid_archive, invalid_schema, invalid_location,
-invalid_count, duplicate, mismatch, output_exists and io. The diagnostic
-does not contain the failing row, a local filename or a URL.
+invalid_count, duplicate, mismatch, missing_place, unexpected_title,
+repeated_month, sudden_zero, output_exists and io.
+The [incident table](market-health.md#format-changes-and-recovery) says what
+each one means. The diagnostic does not contain the failing row, a local
+filename or a URL.
 
 ## Limits and changes in source format
 
 - The XLSX reader caps packed data at 4 MiB, expanded data at 16 MiB,
   members at 128 and columns at Z. Exactly one worksheet is accepted.
-  Resolve shared strings and numeric cells in column order. Validate the
-  scope and month in the title of each fleet table, including the state
-  table's abbreviated month. A tab name can be stale. Use named columns
+  Resolve shared strings and numeric cells in column order. Compare the
+  whole title of each fleet table, including the state table's abbreviated
+  month. A tab name can be stale. Use named columns
   and accept the known repeated municipal header. Ignore the percentage
   table after its explicit marker. Check every municipal and UF
   distribution, the municipal control total and the national row. Preserve
@@ -88,7 +91,9 @@ does not contain the failing row, a local filename or a URL.
   trail for raw labels.
 - The fuel file controls the RENAVAM total for each city and each
   unassigned geography independently. A duplicate fuel dimension or
-  difference fails validation. No fuel category is inferred for any
+  difference fails validation. One last row with only a count is the
+  [grand total](market-models.md#october-2026--two-official-universes) and
+  must equal the rows above it. No fuel category is inferred for any
   combined description. Compare the separate totals to the plated fleet
   and retain the count of differing areas in the metadata.
 
@@ -117,6 +122,14 @@ version changed. The reader independently limits input, expansion and row
 length. CRC checks transport consistency, and SHA-256 binds the cache
 object to the manifest. The acquisition layer remains responsible for the
 trusted origin and source license.
+
+`unicode-normalization` 0.1.26 converts descriptions to NFC, as the Python
+reference does with its standard library. Rust's standard library has no
+normalization, and a local table would miss letters without notice. It brings
+`tinyvec` 1.13.3. The first is MIT or Apache-2.0, with its character tables
+under Unicode-3.0. The second is Zlib, MIT or Apache-2.0. Both are pure Rust
+without input, output or build scripts. They see one description at a time,
+once for each distinct spelling, inside the row limit above.
 
 One process reads workbooks sequentially, keeps the 13 totals and only
 the two required type distributions per place. RENAVAM tracks years for

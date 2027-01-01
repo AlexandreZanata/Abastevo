@@ -23,6 +23,7 @@ from market_audit.synthetic import (
     address,
     archive,
     model_member,
+    shift,
     window,
     workbook,
 )
@@ -205,6 +206,16 @@ def percent_label(value):
     return run
 
 
+def grand_total(extra=0, before=0):
+    """The sum of the fuel table in a row of its own, as in August 2026."""
+
+    def run(lines):
+        at = len(lines) - before
+        lines.insert(at, [None, None, None, sum(r[3] for r in lines[1:at]) + extra])
+
+    return run
+
+
 def without_percentages(lines):
     stop = next(i for i, r in enumerate(lines) if str(r[0]).startswith("Tabela 2"))
     return lines[:stop]
@@ -236,6 +247,19 @@ def field(index, value):
     return edit_line(change)
 
 
+def missing_label(value):
+    """The rows of the missing description with another spelling of it."""
+
+    def run(body):
+        lines = [line.split(";") for line in body.split("\r\n")]
+        for cells in lines:
+            if cells[2:3] == [UNKNOWN]:
+                cells[2] = value
+        return "\r\n".join(";".join(cells) for cells in lines)
+
+    return text(run)
+
+
 def text_columns(body):
     order = (4, 2, 0, 3, 1)
     lines = [v.split(";") for v in body.split("\r\n") if v]
@@ -254,19 +278,32 @@ def missing_place(month):
     return make
 
 
-def zero_place():
-    world = World()
-    for i in range(21):
-        world.revise("2026-06", CITY, i, 0)
-    return of(world, ["2026-06"])
+def zero_place(before=None):
+    """One month without any vehicle. `before` is the fleet of the other months."""
+
+    def make():
+        world = World()
+        for month in window(MONTH) if before is not None else ():
+            for i in range(21):
+                world.revise(month, CITY, i, 0 if i else before)
+        for i in range(21):
+            world.revise("2026-06", CITY, i, 0)
+        return of(world, window(MONTH), models=True)
+
+    return make
 
 
-def repeated_month():
-    world = World()
-    for code in world.codes:
-        for i, n in enumerate(world.counts("2026-09", code)):
-            world.revise(MONTH, code, i, n)
-    return of(world, models=True)
+def repeated_month(month, back=1):
+    """The numbers of an earlier month in the files of this one."""
+
+    def make():
+        world = World()
+        for code in world.codes:
+            for i, n in enumerate(world.counts(shift(month, -back), code)):
+                world.revise(month, code, i, n)
+        return of(world, [month], models=True)
+
+    return make
 
 
 def smaller_fleet():
@@ -305,10 +342,6 @@ def last_year_in_address():
         url.replace("janeiro_2027", "janeiro_2026"),
     )
     return c
-
-
-def two_scopes(lines):
-    lines[0] = [lines[0][0].replace("Municípios", "Municípios (parcial)")]
 
 
 FLEET = (
@@ -387,20 +420,34 @@ FLEET = (
         rows("state", title("OUT/2026", "OUT / 2026")),
     ),
     Case(
+        "title-other-dash",
+        "supported",
+        "Another dash before the month",
+        rows("city", title(" - OUTUBRO", " – OUTUBRO")),
+    ),
+    Case(
         "title-two-periods",
-        "review",
+        "reject",
         "Title names two months, the right one last",
         rows("city", title("OUTUBRO/2026", "SETEMBRO/2026 e OUTUBRO/2026")),
-        audit="divergence",
-        finds="other-period",
+        "unexpected_title",
+        "city",
+    ),
+    Case(
+        "title-state-two-periods",
+        "reject",
+        "UF title names two months, the right one last",
+        rows("state", title("OUT/2026", "SET/2026 e OUT/2026")),
+        "unexpected_title",
+        "state",
     ),
     Case(
         "title-other-scope",
-        "review",
+        "reject",
         "Title declares a partial table",
-        rows("city", two_scopes),
-        audit="review",
-        finds="title-changed",
+        rows("city", title("Municípios", "Municípios (parcial)")),
+        "unexpected_title",
+        "city",
     ),
     Case(
         "percentages-absent",
@@ -497,23 +544,76 @@ FLEET = (
         rows("city", lambda r: remove_place(r)),
         "mismatch",
     ),
+    *(
+        Case(
+            f"coverage-{name}",
+            "reject",
+            f"Municipality absent from both workbooks of {title}",
+            missing_place(month),
+            "missing_place",
+            "city",
+        )
+        for name, title, month in (
+            ("previous-month", "the month before", "2026-09"),
+            ("year-ago", "the same month one year before", "2025-10"),
+        )
+    ),
+    Case(
+        "coverage-other-month",
+        "review",
+        "Municipality absent from both workbooks of a month that no variation uses",
+        missing_place("2026-04"),
+        "accepted",
+        audit="review",
+        finds="place-without-observation",
+    ),
     Case(
         "place-becomes-zero",
-        "review",
+        "reject",
         "Municipality with 21 zeros in one month",
-        zero_place,
+        zero_place(),
+        "sudden_zero",
+        "city",
+    ),
+    Case(
+        "place-very-small-becomes-zero",
+        "review",
+        "Municipality with ten vehicles, then none",
+        zero_place(before=10),
         "accepted",
         audit="review",
         finds="sudden-zero",
     ),
     Case(
-        "month-repeated",
-        "review",
-        "September numbers with the October title",
-        repeated_month,
+        "place-stays-zero",
+        "supported",
+        "Municipality without vehicles in all 13 months",
+        zero_place(before=0),
         "accepted",
-        audit="review",
-        finds="repeated-month",
+    ),
+    Case(
+        "month-repeated",
+        "reject",
+        "September numbers with the October title",
+        repeated_month(MONTH),
+        "repeated_month",
+        "city",
+    ),
+    Case(
+        "month-repeated-past",
+        "reject",
+        "February numbers with the March title",
+        repeated_month("2026-03"),
+        "repeated_month",
+        "city",
+    ),
+    Case(
+        "month-repeated-older",
+        "reject",
+        "August numbers with the October title",
+        repeated_month(MONTH, back=2),
+        "repeated_month",
+        "city",
     ),
     Case(
         "smaller-fleet",
@@ -666,6 +766,18 @@ RENAVAM = (
         text(field(2, lambda v: f'"{v}"')),
     ),
     Case(
+        "missing-label-capitals",
+        "supported",
+        "Missing description written in capitals",
+        missing_label("SEM INFORMAÇÃO"),
+    ),
+    Case(
+        "missing-label-decomposed",
+        "supported",
+        "Missing description with decomposed accents",
+        missing_label("Sem Informac\u0327a\u0303o"),
+    ),
+    Case(
         "text-invalid-utf8",
         "reject",
         "One byte that is not UTF-8",
@@ -808,6 +920,28 @@ RENAVAM = (
         "models-control",
     ),
     Case(
+        "control-grand-total",
+        "supported",
+        "Unlabelled grand total after the last row, seen in August 2026",
+        rows("models-control", grand_total()),
+    ),
+    Case(
+        "control-grand-total-wrong",
+        "reject",
+        "Unlabelled last row that is not the sum of the rows above",
+        rows("models-control", grand_total(extra=1)),
+        "mismatch",
+        "models-control",
+    ),
+    Case(
+        "control-grand-total-inside",
+        "reject",
+        "Unlabelled sum with one more row below it",
+        rows("models-control", grand_total(before=1)),
+        "invalid_schema",
+        "models-control",
+    ),
+    Case(
         "control-other-address",
         "review",
         "The address of the fuel table names September",
@@ -816,18 +950,6 @@ RENAVAM = (
         finds="address-names-no-period",
     ),
 )
-
-
-def _label(change, **fields):
-    """Rows of the missing description written in another way."""
-
-    def run(body):
-        return "\r\n".join(
-            ";".join([*v[:2], change(v[2]), *v[3:]]) if len(v) == 5 else ";".join(v)
-            for v in (line.split(";") for line in body.split("\r\n"))
-        )
-
-    return text(run, **fields)
 
 
 @dataclass(frozen=True)
@@ -848,79 +970,7 @@ class Defect:
     finds: str = ""
 
 
-def missing_label(value):
-    return _label(lambda v: value if v == UNKNOWN else v)
-
-
-def grand_total(lines):
-    lines.append([None, None, None, sum(r[3] for r in lines[1:])])
-
-
-DEFECTS = (
-    Defect(
-        "control-grand-total",
-        "Unlabelled grand total after the last row of the fuel table",
-        rows("models-control", grand_total),
-        now="invalid_location",
-        wanted="same",
-        kind="models-control",
-        rule="Official file of August 2026",
-        impact="The August 2026 edition cannot be built. The next file may repeat it.",
-        priority="P1",
-        fix="models.rs, `control`: accept one last row that has only a count, and require it to equal the sum of the rows above.",
-    ),
-    Defect(
-        "coverage-previous-month",
-        "Municipality absent from both workbooks of the comparison month",
-        missing_place("2026-09"),
-        now="accepted",
-        wanted="refused",
-        rule="docs/product/market-health.md, loss of geography",
-        impact="UF and Brazil publish a growth that did not happen.",
-        priority="P1",
-        fix="fleet.rs, `prepare`: compare the municipalities of the month before with those of the current one, and refuse the edition with its own code when one is absent.",
-        audit="review",
-        finds="variation-with-another-coverage",
-    ),
-    Defect(
-        "coverage-year-ago",
-        "Municipality absent from both workbooks of the same month one year before",
-        missing_place("2025-10"),
-        now="accepted",
-        wanted="refused",
-        rule="docs/product/market-health.md, loss of geography",
-        impact="UF and Brazil publish an annual growth that did not happen.",
-        priority="P1",
-        fix="fleet.rs, `prepare`: the same rule for the annual base. A new code with an IBGE date is the only exception.",
-        audit="review",
-        finds="variation-with-another-coverage",
-    ),
-    Defect(
-        "missing-label-capitals",
-        "Missing description written in capitals",
-        missing_label("SEM INFORMAÇÃO"),
-        now="accepted",
-        wanted="same",
-        rule="docs/product/market-models.md, unknown descriptions",
-        impact="Vehicles without a description become a ranked model.",
-        priority="P2",
-        fix="models.rs, `stream`: compare the folded description with the folded RESIDUAL list, as models.py does with accents.",
-        audit="divergence",
-        finds="missing-label-ranked",
-    ),
-    Defect(
-        "missing-label-decomposed",
-        "Missing description with decomposed accents",
-        missing_label("Sem Informac\u0327a\u0303o"),
-        now="accepted",
-        wanted="same",
-        rule="docs/product/market-models.md, NFC. The Python reference follows it",
-        impact="Vehicles without a description become a ranked model.",
-        priority="P2",
-        fix="models.rs, `stream`: normalize the description to NFC before the comparison and before the ranking, as `labels` does in models.py.",
-        audit="divergence",
-        finds="missing-label-ranked",
-    ),
-)
+# The reader has none today. `admission.DEFECTS` lists those of the importer.
+DEFECTS = ()
 GROUPS = {"fleet": FLEET, "renavam": RENAVAM}
 WINDOW = window(MONTH)

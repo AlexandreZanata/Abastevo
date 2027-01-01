@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from support import HOME, READER, Case, needs_reader, september, shared
+from support import HOME, INVENTED, READER, Case, needs_reader, september, shared
 from test_replay import Replay
 
 from market_audit import admission, bundle, cases, cli, matrix, replay, workbook
@@ -246,18 +246,17 @@ class Command(Case):
             )
             self.assertNotIn("defects", captured["groups"])
             self.setUp()
-            self.assertEqual(
-                self.call(
+            with patch.object(matrix, "DEFECTS", (INVENTED,)):
+                code = self.call(
                     "matrix",
                     "--reader",
                     reader,
                     "--case",
-                    "control-grand-total",
+                    "invented",
                     "--output",
                     self.out,
-                ),
-                0,
-            )
+                )
+            self.assertEqual(code, 0)
             self.assertEqual(captured["groups"], ["defects"])
             self.setUp()
             self.assertEqual(
@@ -510,7 +509,7 @@ class Judgement(Case):
             (
                 "verdict",
                 "fleet",
-                C("b", "review", "x", cases.repeated_month, "accepted", audit="pass"),
+                C("b", "review", "x", cases.gap("2026-04"), "accepted", audit="pass"),
             ),
             (
                 "class",
@@ -519,7 +518,7 @@ class Judgement(Case):
                     "c",
                     "review",
                     "x",
-                    cases.repeated_month,
+                    cases.gap("2026-04"),
                     "accepted",
                     audit="review",
                     finds="sudden-zero",
@@ -559,10 +558,10 @@ class Judgement(Case):
         self.assertEqual(code, 1)
 
     def test_a_defect_with_another_behaviour_is_told_apart(self):
-        defect = next(d for d in cases.DEFECTS if d.name == "control-grand-total")
         from dataclasses import replace
 
-        with patch.object(matrix, "DEFECTS", (replace(defect, now="duplicate"),)):
+        defect = replace(INVENTED, now="duplicate")
+        with patch.object(matrix, "DEFECTS", (defect,)):
             args = (
                 "matrix",
                 "--reader",

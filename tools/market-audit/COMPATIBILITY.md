@@ -74,17 +74,16 @@ before the change in the reader.
 
 | Situation | Current answer | Reproduction |
 |---|---|---|
-| A grand total without a label ends the fuel table. Official, August 2026 | refused, `invalid_location` | `one control-grand-total` |
-| Title with two months, or of a partial table | accepted | `one title-two-periods`, `one title-other-scope` |
+| A grand total without a label ends the fuel table. Official, August 2026 | accepted when it is the sum of the rows above | `one control-grand-total` |
+| The last row of the fuel table has only another number, or rows follow it | refused, `mismatch`, `invalid_schema` | `one control-grand-total-wrong`, `one control-grand-total-inside` |
+| Title with two months, or of a partial table | refused, `unexpected_title` | `one title-two-periods`, `one title-other-scope` |
 | No percentage table | accepted, the audit stays incomplete | `one percentages-absent` |
 | HTML with status 200 | stored, then refused by the reader | `one html-with-status-200`, `one archive-html` |
 | The connection closes in the middle of a file | reported as drift, no new attempt | `one short-body-without-retry` |
 
 Evidence to accept a new layout: the official file and its digest, a synthetic
 case that fails before the change and passes after it, the same output digests
-for the editions already prepared, and `verify` on the new one. For the August
-case the last row must equal the sum of the rows above it. A row with only a
-number and another value must stay refused.
+for the editions already prepared, and `verify` on the new one.
 
 ## A month is missing
 
@@ -92,8 +91,11 @@ number and another value must stay refused.
 |---|---|---|
 | A past month has no files | the scheduled path refuses, the reader leaves it empty | `one past-month-unlisted`, `one month-missing` |
 | Only one of the two files | refused | `one month-half-missing` |
-| A municipality left both files of the month before, or of one year before | **accepted, with a false growth of the UF and of Brazil.** `verify` asks for a review | `one coverage-previous-month`, `one coverage-year-ago` |
-| Every count of a month repeats the month before | accepted | `one month-repeated` |
+| A municipality left both files of the month before, or of one year before | refused, `missing_place` | `one coverage-previous-month`, `one coverage-year-ago` |
+| A municipality left both files of another month | accepted, the month stays empty. `verify` asks for a review | `one coverage-other-month` |
+| Every count of a month repeats an earlier month of the window | refused, `repeated_month` | `one month-repeated`, `one month-repeated-past`, `one month-repeated-older` |
+| A municipality with more than ten vehicles has only zeros in one month | refused, `sudden_zero` | `one place-becomes-zero` |
+| A municipality with ten vehicles or fewer has only zeros in one month | accepted. `verify` asks for a review | `one place-very-small-becomes-zero` |
 | RENAVAM repeats the files of the month before | accepted | `python3 -m unittest discover -s tests -k test_the_renavam_files_of_the_earlier_month_under_a_new_name` |
 
 Evidence to accept an edition with a gap: the publisher says that the month does
@@ -114,7 +116,9 @@ Evidence to accept: the IBGE publication with the new code and its date, the sam
 code in both Senatran files, a decision about the past months, and the UF total
 unchanged by the substitution. A new municipality starts without a past. Its
 first months must be empty, not zero, and the older municipality keeps its own
-history. Counts are never moved by similarity of names.
+history. The table has no creation dates, so the reader refuses the edition with
+`missing_place` while the month before, or the same month one year before, does
+not have the new municipality. Counts are never moved by similarity of names.
 
 ## The change of year
 

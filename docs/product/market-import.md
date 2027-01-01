@@ -14,6 +14,38 @@ Use the repository's seven-character IBGE code, matching only an unambiguous
 state plus normalized name or an explicit versioned alias. Municipalities
 without ANP observations stay eligible. Never estimate a missing month.
 
+* **B-BR-MARKET-INGEST-01 · Comparable months.** The month before and the same
+  month one year before must have a count for exactly the municipalities of
+  the current month, or no files at all. Otherwise the UF and Brazil would
+  show a movement that did not happen, so the edition is refused with
+  `missing_place` and the month without the municipality. Only a municipality
+  that IBGE created after the compared month could be an exception. The
+  [IBGE table](../../backend/internal/platform/municipalities/ibge-municipalities.json)
+  has no creation dates, so that edition is refused too. Accepting it needs
+  the IBGE date in the table first, then a change of this rule.
+* **B-BR-MARKET-INGEST-02 · The whole title.** The title of a workbook names
+  the subject, the table and one month, and nothing more. Case, accents,
+  spaces and dashes do not count. A wrong subject or last month is
+  `invalid_schema`. Any other word between them, such as a second month or
+  “parcial”, is `unexpected_title`, because the counts may be of another
+  period or of a part of the country.
+* **B-BR-MARKET-INGEST-03 · A month is not a copy.** When every municipality
+  has the same total as in an earlier month of the window, the file is an old
+  one with a new title. The edition is refused with `repeated_month`. Some
+  equal totals are usual: 63 to 102 municipalities from each official month to
+  the next, from July 2025 to October 2026.
+* **B-BR-MARKET-INGEST-04 · A sudden zero.** A municipality with more than ten
+  vehicles does not go to zero in one month. It is a failure of coverage until
+  a person says otherwise, so the edition is refused with `sudden_zero`.
+  Neither the reader nor the updater has a place to record such an answer: a
+  real case needs a reviewed change of this rule. Two zeros are accepted: in a
+  municipality that already had none, and after ten vehicles or fewer, where
+  the next official zero can be real. The [auditor](../../tools/market-audit/README.md)
+  still asks for a review of the second. In those 16 months no municipality
+  had zero, and the smallest count was 6. A zero in the first month of the
+  window has nothing before it, and only the auditor points at the growth that
+  follows.
+
 ## BUC-MARKET-IMPORT — prepare a local review
 
 Discover municipal and state workbooks in the annual catalog. Download only
@@ -119,9 +151,10 @@ deployment. An unpublished current month, a missing member of a published
 pair or removal of a previously verified month aborts preparation. A historical
 month entirely absent from the catalog and previously unseen yields a gap.
 A municipality first appearing during the series has nulls before its first
-observation. Preserve the last reviewed release on failure and investigate the
-reported month, file or geography. Verify changed source hashes before
-preparing [the local edition](market.md).
+observation, and the edition waits while one of the compared months is among
+them (B-BR-MARKET-INGEST-01). Preserve the last reviewed release on failure
+and investigate the reported month, file or geography. Verify changed source
+hashes before preparing [the local edition](market.md).
 
 The cache holds content-addressed raw workbooks, validated monthly summaries
 and `receipts.json` with source URLs, SHA-256, acquisition timestamps, parsing

@@ -20,7 +20,7 @@ from pathlib import Path
 HOME = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HOME))
 
-from market_audit import cli, synthetic
+from market_audit import cases, cli, synthetic
 from market_audit.edition import Edition, Sources
 from market_audit.places import Geography
 from market_audit.report import Report
@@ -72,6 +72,20 @@ Report.row = checked(Report.row)
 READER = os.environ.get("MARKET_READER")
 needs_reader = unittest.skipUnless(
     READER, "set MARKET_READER to the release build of prepare_market"
+)
+
+
+# The tests of the group of defects do not depend on the defects that exist today.
+INVENTED = cases.Defect(
+    "invented",
+    "A behaviour that no document asks for",
+    cases.corpus,
+    now="accepted",
+    wanted="refused",
+    rule="None",
+    impact="None.",
+    priority="P3",
+    fix="fleet.rs, `prepare`: nothing to correct.",
 )
 
 

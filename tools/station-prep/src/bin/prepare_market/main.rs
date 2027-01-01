@@ -28,6 +28,10 @@ enum Error {
     InvalidArchive,
     Duplicate,
     Mismatch,
+    MissingPlace,
+    UnexpectedTitle,
+    RepeatedMonth,
+    SuddenZero,
     OutputExists,
     Io,
 }

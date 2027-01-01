@@ -40,6 +40,7 @@ MEASURES = (
 REFUSALS = {
     *("invalid_input", "invalid_digest", "invalid_archive", "invalid_schema"),
     *("invalid_location", "invalid_count", "duplicate", "mismatch"),
+    *("missing_place", "unexpected_title", "repeated_month", "sudden_zero"),
 }
 WORD = re.compile(r"[a-z_-]{1,40}")
 ENVIRONMENT = {"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8"}
