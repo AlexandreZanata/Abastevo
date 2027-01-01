@@ -25,6 +25,10 @@ CREATE FUNCTION org_driver_licence_expired(selected_org UUID,selected_employee U
     AND r.category=h.category AND r.target_id IS NOT DISTINCT FROM h.target_id AND NOT r.hold_active AND(r.created_at,r.id)>(h.created_at,h.id)))
 $$;
 
+-- The purge holds the company while it asks for each person, and the indexes of
+-- before reach only an access that lasts.
+CREATE INDEX org_memberships_employee ON org_memberships(org_id,employee_id);
+
 -- Nothing else deletes a profile. TRUNCATE stays refused. Every command that
 -- writes a hold, a membership or a merge first takes the row of the company, so
 -- the check after that lock sees all of them.

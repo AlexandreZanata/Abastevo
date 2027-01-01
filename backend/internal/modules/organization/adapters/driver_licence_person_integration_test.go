@@ -239,6 +239,32 @@ func TestDriverLicencePeriodEndsAtItsInstant(t *testing.T) {
 
 // A company that is closed or suspended keeps the same period: nobody writes
 // there any more, and the daily job still deletes what is due.
+// The purge asks once for each person while it holds the company, so one answer
+// must not read the accesses of all the others.
+func TestDriverLicenceReadsOnlyThePerson(t *testing.T) {
+	p := newLicencePeople(t)
+	employee := p.record(t, "", endedAccess(200*24*time.Hour))
+	p.exec(t, `INSERT INTO org_employee_identities(org_id,id,state) SELECT $1,md5('person'||i)::uuid,'ACTIVE' FROM generate_series(1,3000) i`, p.org)
+	p.exec(t, `INSERT INTO org_memberships(org_id,id,employee_id,account_id,access_model,state,end_reason,created_at,started_at,ended_at)
+ SELECT $1,md5('access'||i)::uuid,md5('person'||i)::uuid,md5('account'||i)::uuid,'EXISTING_ACCOUNT','ENDED','LEFT',now()-interval '300 days',now()-interval '300 days',now()-interval '200 days' FROM generate_series(1,3000) i`, p.org)
+	if _, err := p.fx.f.Admin.Exec(t.Context(), `ANALYZE org_memberships`); err != nil {
+		t.Fatal(err)
+	}
+	var expired bool
+	var read int64
+	if err := pgx.BeginFunc(t.Context(), p.fx.f.Admin, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(t.Context(), `SELECT org_driver_licence_expired($1,$2,now()-interval '200 days',now())`, p.org, employee).Scan(&expired); err != nil {
+			return err
+		}
+		return tx.QueryRow(t.Context(), `SELECT seq_tup_read+COALESCE(idx_tup_fetch,0) FROM pg_stat_xact_user_tables WHERE relid='org_memberships'::regclass`).Scan(&read)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !expired || read > 10 {
+		t.Errorf("expired %v with %d accesses read", expired, read)
+	}
+}
+
 func TestDriverLicenceEndsInACompanyThatNoLongerWorks(t *testing.T) {
 	p := newLicencePeople(t)
 	for _, state := range []string{"SUSPENDED", "ARCHIVED", "CLOSED"} {
