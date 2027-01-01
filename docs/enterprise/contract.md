@@ -10222,7 +10222,11 @@ operator path; it does not enable anything by itself.
   proposal and accepts. Carla's panel stops offering the owner's commands.
 - **B-BR-EMP-661 — Hourly detection of findings.** Every hour the worker visits
   each `ACTIVE` company whose fuelings, readings or thresholds changed since its
-  last run and evaluates the enabled types FT-001..FT-004 over the last 35 days.
+  last run and evaluates the enabled types FT-001..FT-004 and FT-006 over
+  the last 35 days. A price finding uses the company's selected source
+  and thresholds with the stored comparison of the current revision.
+  Changing the source rechecks open questions even if no comparable price
+  remains. The results show the two unit prices and the signed difference.
   The window grows, to 400 days at most, to reach a record accepted late and the
   oldest finding still open. "Accepted" is accepted by the server
   (BR-FIND-012): a rejected or voided fueling no longer counts, and a fueling

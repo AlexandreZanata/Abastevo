@@ -331,6 +331,9 @@ func (h *intakeHandler) Apply(ctx context.Context, db syncapp.DBTX, source synca
 	if err := h.costs.ProjectFuelingTx(ctx, syncapp.Borrow(db), scope, v.FuelingID, 1); err != nil {
 		return syncapp.Outcome{}, syncapp.ErrUnavailable
 	}
+	if err := h.store.CapturePricesTx(ctx, syncapp.Borrow(db), scope, v); err != nil {
+		return syncapp.Outcome{}, syncapp.ErrUnavailable
+	}
 	if disposition, err := h.classify(ctx, db, source, v); err != nil || disposition != app.Apply {
 		if err == nil {
 			err = syncapp.ErrUnavailable

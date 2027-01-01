@@ -218,6 +218,8 @@ Every scenario is written as Given, When, Then. Amounts are integer centavos, qu
 
 ### VAL-15 — A price difference against a comparable reference
 
+The panel action `EXPLAIN` records the justified decision as `EXPLAINED` on the wire. The two runs use independent sources from the same immutable snapshot.
+
 - **Given** the approved fueling of 150 000 mL of diesel S10 at 6 490 milli-BRL per litre, and the fixture reference of 6 090 milli-BRL per litre for the same product, municipality, week and payment condition.
 - **When** the price comparison runs; a reviewer then marks the finding `JUSTIFIED` with a reason; the detection runs again; and the same fueling is compared in a second run where the only reference is for another product.
 - **Then** the difference is `(6 490 − 6 090) × 150 000 / 10 000 = 400 × 150 000 / 10 000 = 6 000` centavos, R$ 60.00, which is `150 × 0.40`; one finding is `OPEN` and its text says a difference to review, never a loss, fraud or saving; it stores the reference, its source, place, period, conditions and the method version; after the decision it is `JUSTIFIED`, and the second detection opens no duplicate. In the second run the result is `INSUFFICIENT_DATA` with the reason that no adequate reference exists, and no finding and no amount are produced.

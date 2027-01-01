@@ -480,9 +480,22 @@ the expense and the selected asset. When multiple active records exist, the
 latest one wins, breaking ties by ID. Each fueling contributes once. The
 positive and negative sums and the share compared cover the entire selection.
 Only readers with `fuel.fueling.read` can receive examples, capped at 50 and
-further limited to fit the 64 KiB response budget. The reference capture and
-comparison writer remain pending. Without a stored comparison the dashboard
-reports `NO_REFERENCE` and does not infer a price from the amount paid.
+further limited to fit the 64 KiB response budget. The same transaction as the expense freezes one record for each source.
+It uses the unit's reporting day. No catalog match gives `PLACE_UNKNOWN`,
+which counts as excluded without a station example. A historical purchase
+with no snapshot cannot be reconstructed from today's prices.
+
+The official candidate comes from the latest eligible published survey,
+preferring a station price to the municipality's station-weighted mean
+within the same week. A community projection must be available at the
+fueling instant and respect moderation, removal and expiration. An announcement
+must be active. A negotiated price requires an active agreement of that same
+organization and station accepted by the fueling instant. Only explicit,
+matching terms are comparable. A free-text offer or a promotion without a
+shared identifier has no numeric difference. A corrected amount creates a
+new analysis linked to the earlier one, keeping the original reference and
+source revision. A replay cannot change either the expense or its four
+snapshots. A partial capture aborts the transaction.
 
 | Criterion | Rule | When it is not met |
 |---|---|---|

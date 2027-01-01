@@ -214,5 +214,8 @@ func (o HeldFuelings) AcceptHeldTx(ctx context.Context, db syncapp.DBTX, scope k
 	if err := o.Store.InsertFuelingTx(ctx, db, scope, source, command, facts, arithmetic); err != nil {
 		return err
 	}
-	return o.Costs.ProjectFuelingTx(ctx, db, scope, v.FuelingID, 1)
+	if err := o.Costs.ProjectFuelingTx(ctx, db, scope, v.FuelingID, 1); err != nil {
+		return err
+	}
+	return o.Store.CapturePricesTx(ctx, db, scope, v)
 }

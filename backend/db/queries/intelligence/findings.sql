@@ -1,5 +1,6 @@
 -- name: FindingRules :one
 SELECT duplicate_window_minutes,max_speed_kmh,tank_tolerance_percent,outlier_threshold_percent,min_sample_intervals,
+ price_threshold_percent,price_min_diff_cents,reference_source,
  ARRAY(SELECT jsonb_array_elements_text(enabled_types_json))::text[] AS enabled
 FROM org_finding_settings WHERE org_id=sqlc.arg(org_id)::text::uuid;
 

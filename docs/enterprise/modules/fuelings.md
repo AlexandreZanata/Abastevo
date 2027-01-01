@@ -146,6 +146,8 @@ Price reference:
 
 **UC-FUEL-10 — Allocate fuel to trips.** Actor: system job. Preconditions: interval `COMPUTED`; trips of the asset with start and end readings inside the interval. Main flow: split the interval usage among trips and "no trip" → divide quantity and cost by those shares → store the parts. Alternatives: a trip crosses an anchor → it receives a part from each interval; one of them is not computed → the trip shows `INSUFFICIENT_DATA`. Result: allocated fuel and cost per trip, labelled as an attribution.
 
+The signed `place` for a catalog selection contains exactly `kind=CATALOG_STATION`, `station_id` and `price_condition`. A bare station ID stays unsupported. Cash, debit and credit conditions must agree with the payment method. An author who did not choose a station can leave the place empty or type a name as before. Neither a typed name nor a later supplier match authorizes a price lookup. The station choice has no effect on registration or the public catalog.
+
 **UC-FUEL-11 — Store the price reference.** Actor: system, when a fueling is accepted. Main flow: for each price source read the reference for the product and place → store value and basis, or "unavailable" with the reason. Result: a fixed snapshot that [intelligence](intelligence.md) compares later.
 
 ### Company review API

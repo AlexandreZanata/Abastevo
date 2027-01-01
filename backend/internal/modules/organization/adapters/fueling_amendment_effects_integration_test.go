@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/csv"
+	intelpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/adapters"
 	"slices"
 	"strconv"
 	"strings"
@@ -34,6 +35,7 @@ func fuelingAmendsFixture(t *testing.T) amendsFixture {
 	t.Helper()
 	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
 	x := expenseFixture(t)
+	x.fuelingState.store.Prices = intelpg.PriceWriter{}
 	fx := x.deviceFixtureState
 	accounts := *fx.accounts
 	accounts.Store = accountpg.NewPGStore(fx.f.Runtime)

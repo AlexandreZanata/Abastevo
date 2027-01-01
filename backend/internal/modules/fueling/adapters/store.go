@@ -27,6 +27,7 @@ const ProductNotAccepted = "PRODUCT_NOT_ACCEPTED"
 // Store is the fueling persistence owner. Allocations is the FLEET-005
 // snapshot port read on the borrowed intake transaction.
 type Store struct {
+	Prices      app.PriceRecorder
 	Allocations fleetapp.AllocationSnapshotPort
 }
 
@@ -192,6 +193,19 @@ func (s *Store) InsertFuelingTx(ctx context.Context, db syncapp.DBTX, scope kern
 		return storeError(err)
 	}
 	return nil
+}
+
+// CapturePricesTx runs after expense projection so it uses the exact reporting day.
+func (s *Store) CapturePricesTx(ctx context.Context, db syncapp.DBTX, scope kernel.OrgScope, v app.CommandInput) error {
+	if s.Prices == nil {
+		// A legacy intake cannot silently discard a signed selection.
+		if v.StationID != "" {
+			return app.ErrUnavailable
+		}
+		return nil
+	}
+	c := v.Candidate.Snapshot()
+	return s.Prices.CaptureTx(ctx, db, scope, app.PriceBasis{ID: v.FuelingID, Station: v.StationID, Condition: v.PriceCondition, Revision: 1, Quantity: c.Quantity.Amount(), Paid: c.Amounts.Snapshot().Paid})
 }
 
 func optionalText(v pgtype.Text) *string {

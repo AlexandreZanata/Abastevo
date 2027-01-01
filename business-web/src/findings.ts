@@ -1,4 +1,4 @@
-import { consumptionRate, count, dateTime, distance, duration, money, product, quantity } from './format.js';
+import { consumptionRate, count, dateTime, distance, duration, money, pricePerUnit, product, quantity } from './format.js';
 
 export const FINDING_TYPES: Record<string, string> = {
   'FT-001': 'Possível abastecimento duplicado', 'FT-002': 'Leitura de medidor incoerente', 'FT-003': 'Volume acima da capacidade do tanque',
@@ -46,6 +46,17 @@ export function evidenceLine(type: string, e: Evidence, per100 = false): string 
     if (seen) parts.push(`${seen} neste intervalo`);
     if (usual) parts.push(`${usual} nos ${count(e.baseline_spans)} intervalos anteriores`);
     if (seen && usual && number(e.threshold_percent) !== null) parts.push(`limite de ${count(e.threshold_percent)}% de diferença`);
+  } else if (type === 'FT-006') {
+    const source = written(e.reference_source);
+    const labels: Record<string, string> = { OFFICIAL: 'oficial', COMMUNITY: 'comunitária', ANNOUNCED: 'anunciada', NEGOTIATED: 'negociada' };
+    const unit = written(e.unit), paid = number(e.effective_unit_milli), reference = number(e.reference_unit_milli);
+    const difference = number(e.difference_centavos), threshold = number(e.price_threshold_percent), minimum = number(e.price_min_diff_cents);
+    if (Object.hasOwn(labels, source) && ['L', 'M3', 'KG_13'].includes(unit) && paid && reference && reference > 0 &&
+        paid > reference && difference !== null && difference >= 0 && threshold !== null && minimum !== null) {
+      const percent = ((paid - reference) / reference).toLocaleString('pt-BR', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      parts.push(`Pago ${pricePerUnit(paid, unit)}`, `referência ${labels[source]} de ${pricePerUnit(reference, unit)}`,
+        `${percent} acima da referência`, `diferença de ${money(difference)}`, `limites de ${count(threshold)}% e ${money(minimum)}`);
+    }
   }
   const at = dateTime(written(e.occurred_at), '');
   if (at) parts.push(at);

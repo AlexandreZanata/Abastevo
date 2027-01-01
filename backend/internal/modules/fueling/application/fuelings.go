@@ -114,8 +114,21 @@ type Reading struct {
 	Value                         meter.Value
 }
 
+// PriceBasis contains the signed selector and the accepted amounts. A later
+// revision can change only amounts, preserving the original source selection.
+type PriceBasis struct {
+	private
+	ID, Station, Condition   string
+	Revision, Quantity, Paid int64
+}
+
+type PriceRecorder interface {
+	CaptureTx(context.Context, syncapp.DBTX, kernel.OrgScope, PriceBasis) error
+}
+
 // CommandInput is one parsed, validated fueling.submit operation.
 type CommandInput struct {
+	StationID, PriceCondition string
 	private
 	TankNumber                                                                        int32
 	TankReason                                                                        string
@@ -189,6 +202,7 @@ type CostProjection interface {
 
 // Store persists fuelings in the borrowed intake transaction.
 type Store interface {
+	CapturePricesTx(context.Context, syncapp.DBTX, kernel.OrgScope, CommandInput) error
 	AuthorEmployeeTx(context.Context, syncapp.DBTX, kernel.OrgScope, string) (string, error)
 	PrepareFuelingTx(context.Context, syncapp.DBTX, kernel.OrgScope, syncapp.Source, Command) (Prepared, error)
 	InsertFuelingTx(context.Context, syncapp.DBTX, kernel.OrgScope, syncapp.Source, Command, Prepared, fuel.Arithmetic) error

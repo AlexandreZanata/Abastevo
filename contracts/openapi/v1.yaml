@@ -49794,6 +49794,14 @@ components:
               - CATALOG_STATION
               - ORG_SUPPLIER
               - INTERNAL_TANK
+            station_id:
+              type: string
+              format: uuid
+              description: Public station chosen by the author. A name or position never selects a price.
+            price_condition:
+              type: string
+              enum: [STANDARD, CASH, DEBIT, CREDIT, APP, LOYALTY, OTHER]
+              description: Required together with station_id for CATALOG_STATION. Cash, debit and credit have to match the payment method. No promotional comparison without an exact offer.
             name:
               type: string
               minLength: 1

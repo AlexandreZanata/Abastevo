@@ -62,15 +62,14 @@ func instant(v time.Time) string        { return v.UTC().Format(time.RFC3339Nano
 // ones that no record supports any more. The reads come first: the first
 // insert locks the company.
 //
-// FT-005 and FT-006 have no input yet: no document is compared and no price
-// comparison is stored. Nor has the access key of FT-001: no document keeps it.
+// FT-005 needs the document comparison. FT-001 does not use a fiscal key.
 func detectTx(ctx context.Context, tx pgx.Tx, newID func() (string, error), d detection) (raised, superseded int, err error) {
 	q := intelligence.New(tx)
 	rules, err := q.FindingRules(ctx, d.org)
 	if errors.Is(err, pgx.ErrNoRows) {
 		cfg := intel.DefaultFindingSettings()
 		rules = intelligence.FindingRulesRow{DuplicateWindowMinutes: int32(cfg.DuplicateWindowMinutes), OutlierThresholdPercent: int32(cfg.OutlierThresholdPercent),
-			TankTolerancePercent: int32(cfg.TankTolerancePercent), MinSampleIntervals: intel.DefaultMinSample, Enabled: []string{"FT-001", "FT-002", "FT-003", "FT-004"}}
+			TankTolerancePercent: int32(cfg.TankTolerancePercent), MinSampleIntervals: intel.DefaultMinSample, PriceThresholdPercent: int32(cfg.PriceThresholdPercent), PriceMinDiffCents: cfg.PriceMinDiffCents, ReferenceSource: "OFFICIAL", Enabled: []string{"FT-001", "FT-002", "FT-003", "FT-004", "FT-006"}}
 	} else if err != nil {
 		return 0, 0, err
 	}
@@ -81,9 +80,18 @@ func detectTx(ctx context.Context, tx pgx.Tx, newID func() (string, error), d de
 		if d.onlyType != "" && kind != d.onlyType {
 			continue
 		}
+		if kind == string(intel.FindingPriceAboveReference) {
+			ready, err := q.HasPriceInputs(ctx, d.org)
+			if err != nil {
+				return 0, 0, err
+			}
+			if !ready {
+				continue
+			}
+		}
 		detect := map[intel.FindingType]func(context.Context, *intelligence.Queries, detection, intelligence.FindingRulesRow) ([]detected, bool, error){
 			intel.FindingDuplicateFueling: repeatedFuelings, intel.FindingIncoherentReading: incoherentReadings,
-			intel.FindingTankOverCapacity: tankMismatches, intel.FindingConsumptionOutlier: consumptionOutliers,
+			intel.FindingTankOverCapacity: tankMismatches, intel.FindingConsumptionOutlier: consumptionOutliers, intel.FindingPriceAboveReference: priceMismatches,
 		}[intel.FindingType(kind)]
 		if detect == nil {
 			continue
@@ -103,7 +111,8 @@ func detectTx(ctx context.Context, tx pgx.Tx, newID func() (string, error), d de
 	}
 	// BR-FIND-011: what this run applied, whatever the company changes later.
 	parameters, err := json.Marshal(map[string]any{"types": used, "duplicate_window_minutes": rules.DuplicateWindowMinutes, "outlier_threshold_percent": rules.OutlierThresholdPercent,
-		"min_sample_intervals": rules.MinSampleIntervals, "meter_distance_per_hour": meter.DefaultDistancePerHour})
+		"min_sample_intervals": rules.MinSampleIntervals, "meter_distance_per_hour": meter.DefaultDistancePerHour,
+		"reference_source": rules.ReferenceSource, "price_threshold_percent": rules.PriceThresholdPercent, "price_min_diff_cents": rules.PriceMinDiffCents})
 	if err != nil {
 		return 0, 0, app.ErrUnavailable
 	}
@@ -248,6 +257,27 @@ func incoherentReadings(ctx context.Context, q *intelligence.Queries, d detectio
 		evidence["invalidates"] = invalidated
 		out = append(out, detected{signal: intel.EvaluateFT002IncoherentMeter(true, 0, 0, 0, false).InvalidatingFigure(len(invalidated) > 0), subject: "reading:" + r.ID, asset: r.AssetID, author: r.AuthorID,
 			at: r.OccurredAt.Time, evidence: evidence})
+	}
+	return out, len(rows) < maxDetected, nil
+}
+
+func priceMismatches(ctx context.Context, q *intelligence.Queries, d detection, rules intelligence.FindingRulesRow) ([]detected, bool, error) {
+	rows, err := q.PriceFindingCandidates(ctx, intelligence.PriceFindingCandidatesParams{OrgID: d.org,
+		StartsAt: at(d.from), EndsAt: at(d.to), RowLimit: maxDetected, Source: rules.ReferenceSource,
+		MinimumDifference: rules.PriceMinDiffCents, Threshold: rules.PriceThresholdPercent})
+	if err != nil {
+		return nil, false, err
+	}
+	out := make([]detected, 0, len(rows))
+	for _, r := range rows {
+		signal := intel.EvaluateFT006PriceAboveRef(r.EffectiveUnitPriceMilli, r.ReferencePrice, r.Difference, int(rules.PriceThresholdPercent), rules.PriceMinDiffCents)
+		if !signal.Raised {
+			continue
+		}
+		out = append(out, detected{signal: signal, subject: "fueling:" + r.ID, asset: r.AssetID, unit: r.UnitID, centre: r.CostCentreID, author: r.AuthorID, at: r.OccurredAt.Time,
+			evidence: map[string]any{"fueling_ids": []string{r.ID}, "fueling_revision": r.FuelingRevision, "comparison_id": r.ComparisonID,
+				"product": r.Product, "unit": r.Unit, "reference_source": r.ReferenceSource, "effective_unit_milli": r.EffectiveUnitPriceMilli,
+				"reference_unit_milli": r.ReferencePrice, "difference_centavos": r.Difference, "price_threshold_percent": rules.PriceThresholdPercent, "price_min_diff_cents": rules.PriceMinDiffCents}})
 	}
 	return out, len(rows) < maxDetected, nil
 }

@@ -465,3 +465,14 @@ test('IND-016: show one named source, both signed totals and the coverage togeth
     await assert.rejects(shown({ values: [value(inconsistent)] }));
   }
 });
+
+test('FT-006 shows the source, matched units, difference and thresholds without echoing commercial terms', async () => {
+  const { evidenceLine } = await load('findings');
+  const evidence = { reference_source: 'COMMUNITY', effective_unit_milli: 6490, reference_unit_milli: 6090,
+    unit: 'L', difference_centavos: 6000, price_threshold_percent: 5, price_min_diff_cents: 1000, terms: '<b>private</b>' };
+  const text = evidenceLine('FT-006', evidence).replace(/\u00a0/g, ' ');
+  assert.match(text, /6,490\/L.*comunitária.*6,090\/L.*6,57%.*60,00.*5%.*10,00/);
+  assert.doesNotMatch(text, /private|prejuízo|perda|fraude/i);
+  assert.equal(evidenceLine('FT-006', { ...evidence, reference_source: '__proto__' }), '');
+  assert.equal(evidenceLine('FT-006', { ...evidence, reference_unit_milli: 0 }), '');
+});

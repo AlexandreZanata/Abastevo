@@ -258,3 +258,42 @@ func TestFuelingTankDeclarationIsOptionalBoundedAndDoesNotOverwritePlace(t *test
 		}
 	}
 }
+
+func TestCatalogSelectionRequiresCompleteSignedPriceTerms(t *testing.T) {
+	for _, c := range []struct {
+		condition, payment string
+		valid              bool
+	}{
+		{"STANDARD", "FUEL_CARD", true}, {"CREDIT", "CREDIT_CARD", true}, {"DEBIT", "DEBIT_CARD", true}, {"CASH", "CASH", true},
+		{"APP", "PIX", true}, {"LOYALTY", "PIX", true}, {"OTHER", "PIX", true},
+		{"CASH", "PIX", false}, {"CREDIT", "DEBIT_CARD", false}, {"DEBIT", "CREDIT_CARD", false}, {"standard", "FUEL_CARD", false}, {"", "FUEL_CARD", false},
+	} {
+		cmd, err := app.ParseOperation(operation(t, func(_, p map[string]any) {
+			p["payment_method"] = c.payment
+			p["place"] = map[string]any{"kind": "CATALOG_STATION", "station_id": id(52), "price_condition": c.condition}
+		}))
+		if !c.valid {
+			if !errors.Is(err, app.ErrMalformed) {
+				t.Error(c, "unexpected acceptance", err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(c, err)
+		}
+		got, err := cmd.Snapshot()
+		if err != nil || got.StationID != id(52) || got.PriceCondition != c.condition || got.PlaceName != nil {
+			t.Error("lost signed station", c, err)
+		}
+	}
+	for _, field := range []string{"station_id", "name", "amount_milli_brl"} {
+		_, err := app.ParseOperation(operation(t, func(_, p map[string]any) {
+			station := map[string]any{"kind": "CATALOG_STATION", "station_id": id(52), "price_condition": "STANDARD"}
+			station[field] = "unverified"
+			p["place"] = station
+		}))
+		if !errors.Is(err, app.ErrMalformed) {
+			t.Error("accepted extra or invalid", field)
+		}
+	}
+}

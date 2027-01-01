@@ -68,6 +68,7 @@ type ReviewAuthority interface {
 }
 
 type ReviewStore struct {
+	Prices    app.PriceRecorder
 	Trips     tripapp.CostSummary
 	Pool      *pgxpool.Pool
 	Authority ReviewAuthority

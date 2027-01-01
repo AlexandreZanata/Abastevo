@@ -114,6 +114,17 @@ func TestCorrectedFuelingReachesEveryReaderOnceAndOnlyFromItsAuthor(t *testing.T
 	if ack := signed.dispatch(t, change(fx, d.source.EnrollmentID, "fueling.correct", id, 1, values), 200); ack.Result() != protocol.Accepted {
 		t.Fatal("correction refused", ack.Result(), ack.Code())
 	}
+	// A returned record gets fresh arithmetic against the same frozen
+	// references. No station was declared for this purchase.
+	var captured bool
+	if err := x.f.Admin.QueryRow(t.Context(), `SELECT count(*)=4 AND count(DISTINCT c.reference_source)=4
+ AND bool_and(c.paid_cents=31152 AND c.quantity_milli=48000 AND original.paid_cents=32450
+ AND c.insufficiency_reason='PLACE_UNKNOWN' AND c.difference_cents IS NULL)
+ FROM org_price_comparisons c JOIN org_price_comparisons original
+ ON (original.org_id,original.id,original.reference_source)=(c.org_id,c.previous_comparison_id,c.reference_source)
+ WHERE c.org_id=$1 AND c.fueling_id=$2 AND c.fueling_revision=2`, org, id).Scan(&captured); err != nil || !captured {
+		t.Fatal("missing or rewritten author correction reference", err)
+	}
 	// The same day already has this quantity and amount. The check reads the
 	// corrected values, and the author's cancellation clears it.
 	twin := purchase(x.declaredNow(t), "48000", "31152", "184340000")

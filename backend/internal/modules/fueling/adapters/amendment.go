@@ -290,8 +290,14 @@ func (s ReviewStore) DecideAmendment(ctx context.Context, scope kernel.OrgScope,
 				}
 			}
 			// The database takes the values from the open proposal.
-			return queries.InsertFuelingReviewDecision(ctx, q.InsertFuelingReviewDecisionParams{OrgID: org, FuelingID: fueling, ReviewSequence: view.Sequence + 1, Revision: view.Revision + 1,
-				Kind: string(app.Amend), State: string(review.Approved), Reason: input.Reason, Member: member, OperationID: operation, WarningNotes: notes})
+			if err := queries.InsertFuelingReviewDecision(ctx, q.InsertFuelingReviewDecisionParams{OrgID: org, FuelingID: fueling, ReviewSequence: view.Sequence + 1, Revision: view.Revision + 1,
+				Kind: string(app.Amend), State: string(review.Approved), Reason: input.Reason, Member: member, OperationID: operation, WarningNotes: notes}); err != nil {
+				return err
+			}
+			if s.Prices == nil {
+				return nil
+			}
+			return s.Prices.CaptureTx(ctx, tx, scope, app.PriceBasis{ID: fueling, Revision: view.Revision + 1, Quantity: open.Quantity, Paid: open.PaidCentavos})
 		},
 		result: func(ctx context.Context, tx pgx.Tx, queries *q.Queries) (app.AmendmentStatus, error) {
 			if !approve {

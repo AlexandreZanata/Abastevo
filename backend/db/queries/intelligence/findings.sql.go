@@ -190,6 +190,7 @@ func (q *Queries) FindingResponsibles(ctx context.Context, arg FindingResponsibl
 
 const FindingRules = `-- name: FindingRules :one
 SELECT duplicate_window_minutes,max_speed_kmh,tank_tolerance_percent,outlier_threshold_percent,min_sample_intervals,
+ price_threshold_percent,price_min_diff_cents,reference_source,
  ARRAY(SELECT jsonb_array_elements_text(enabled_types_json))::text[] AS enabled
 FROM org_finding_settings WHERE org_id=$1::text::uuid
 `
@@ -200,6 +201,9 @@ type FindingRulesRow struct {
 	TankTolerancePercent    int32    `json:"tank_tolerance_percent"`
 	OutlierThresholdPercent int32    `json:"outlier_threshold_percent"`
 	MinSampleIntervals      int32    `json:"min_sample_intervals"`
+	PriceThresholdPercent   int32    `json:"price_threshold_percent"`
+	PriceMinDiffCents       int64    `json:"price_min_diff_cents"`
+	ReferenceSource         string   `json:"reference_source"`
 	Enabled                 []string `json:"enabled"`
 }
 
@@ -212,6 +216,9 @@ func (q *Queries) FindingRules(ctx context.Context, orgID string) (FindingRulesR
 		&i.TankTolerancePercent,
 		&i.OutlierThresholdPercent,
 		&i.MinSampleIntervals,
+		&i.PriceThresholdPercent,
+		&i.PriceMinDiffCents,
+		&i.ReferenceSource,
 		&i.Enabled,
 	)
 	return i, err

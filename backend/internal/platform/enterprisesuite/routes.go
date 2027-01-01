@@ -682,7 +682,7 @@ func Register(router chi.Router, o Options) error {
 	heldCostStructure := &orgpg.ResourceStructure{Kind: orgpg.HeldCostStructure, Pool: o.Pool}
 	costStore := &expensepg.Store{Allocations: assets, NewID: jobs.NewUUIDv4}
 	heldCosts := &heldpg.Store{Pool: o.Pool, Authority: orgpg.HeldCostAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags, Structure: heldCostStructure}, Audit: auditStore,
-		Fuelings: fuelpg.HeldFuelings{Store: &fuelpg.Store{Allocations: assets}, Readings: meters, Reviewed: reviews, Costs: costStore},
+		Fuelings: fuelpg.HeldFuelings{Store: &fuelpg.Store{Allocations: assets, Prices: intelpg.PriceWriter{}}, Readings: meters, Reviewed: reviews, Costs: costStore},
 		Expenses: expensepg.HeldExpenses{Store: costStore, Lifecycle: meters}}
 	heldCostAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: heldweb.Records{}, Structure: heldCostStructure, Now: time.Now}
 	if err := heldweb.Register(router, heldapp.Service{Enabled: true, Repository: heldCosts}, cookies, gateway, heldCostAuthorization); err != nil {
@@ -721,7 +721,7 @@ func Register(router chi.Router, o Options) error {
 	}
 	fuelingStructure := &orgpg.ResourceStructure{Kind: orgpg.FuelingReviewStructure, Pool: o.Pool}
 	fuelingAuthority := orgpg.FuelingReviewAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags, Structure: fuelingStructure}
-	fuelingReviews := fuelpg.ReviewStore{Pool: o.Pool, Notices: decisions, Budgets: budgetExceptions, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{}, Levels: reviewpg.Levels{}, Authority: fuelingAuthority}
+	fuelingReviews := fuelpg.ReviewStore{Pool: o.Pool, Prices: intelpg.PriceWriter{}, Notices: decisions, Budgets: budgetExceptions, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{}, Levels: reviewpg.Levels{}, Authority: fuelingAuthority}
 	fuelingAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Structure: fuelingStructure, Now: time.Now}
 	if err := fuelweb.RegisterReview(router, fuelingReviews, cookies, gateway, fuelingAuthorization); err != nil {
 		return err

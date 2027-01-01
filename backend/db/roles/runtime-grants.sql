@@ -1,5 +1,5 @@
 -- GENERATED with infra/db/runtime-role.sql by backend/internal/platform/runtimegrants; do not edit by hand.
--- Schema version: 000773.
+-- Schema version: 000780.
 GRANT USAGE ON SCHEMA public TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.account_addresses TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.account_binding_audit TO :"runtime_role";
@@ -410,7 +410,7 @@ GRANT SELECT, INSERT ON TABLE public.org_payable_lines TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_payable_statements TO :"runtime_role";
 GRANT SELECT ON TABLE public.org_payables TO :"runtime_role";
 GRANT SELECT ON TABLE public.org_platform_index TO :"runtime_role";
-GRANT SELECT ON TABLE public.org_price_comparisons TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_price_comparisons TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_recurring_and_fine_costs TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_reference_feed_entries TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_reference_feed_heads TO :"runtime_role";

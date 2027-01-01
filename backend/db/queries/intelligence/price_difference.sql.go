@@ -43,7 +43,7 @@ WITH settings AS (
  SELECT id,fueling_id,reference_source,methodology_version,status,insufficiency_reason,
         place_rule,product,price_condition,coverage_stations,difference_cents,difference_per_unit_milli,
         true AS current_comparison
- FROM comparisons WHERE position=1 AND id IS NOT NULL AND $6::boolean
+ FROM comparisons WHERE position=1 AND id IS NOT NULL AND place_rule<>'UNKNOWN' AND $6::boolean
  ORDER BY computed_at DESC,id DESC LIMIT 50
 )
 SELECT (SELECT source FROM settings)::text AS source,

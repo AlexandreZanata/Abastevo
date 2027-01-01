@@ -13,6 +13,7 @@ import (
 	heldpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/heldcost/adapters"
 	identitypg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/adapters"
 	identity "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/domain"
+	intelpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/adapters"
 	maintpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/adapters"
 	maintapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/application"
 	trackingpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/tracking/adapters"
@@ -114,7 +115,7 @@ func registerIntake(router chi.Router, o Options, devices *member.DeviceStore, m
 	// with the same authority sources, asset locks and allocation port.
 	expenses := &expensepg.Store{Allocations: assets, NewID: jobs.NewUUIDv4}
 	fuelingAuthority := (*orgpg.FuelingAuthority)(meterAuthority)
-	fuelingStore := &fuelpg.Store{Allocations: assets}
+	fuelingStore := &fuelpg.Store{Allocations: assets, Prices: intelpg.PriceWriter{}}
 	tripStore := &trippg.Store{Allocations: assets, NewID: jobs.NewUUIDv4}
 	links := trippg.CostLinks{Store: tripStore}
 	var fuelingHandler app.Handler
@@ -184,7 +185,7 @@ func registerIntake(router chi.Router, o Options, devices *member.DeviceStore, m
 	}
 	handlers := []app.Handler{meterHandler, fuelingHandler, expenseHandler, tripStart, tripFinish, tripEvent, tripSubmit, missionResponse, report, run}
 	for _, kind := range []string{fuelapp.CorrectOperation, fuelapp.CancelOperation} {
-		change, err := fuelpg.NewAuthorHandler(kind, fuelingAuthority, jobs.NewUUIDv4)
+		change, err := fuelpg.NewAuthorHandler(kind, fuelingAuthority, jobs.NewUUIDv4, intelpg.PriceWriter{})
 		if err != nil {
 			return err
 		}

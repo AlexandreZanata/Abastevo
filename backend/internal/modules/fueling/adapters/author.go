@@ -16,16 +16,17 @@ import (
 )
 
 type authorHandler struct {
+	prices    app.PriceRecorder
 	kind      string
 	authority app.Authority
 	newID     func() (string, error)
 }
 
-func NewAuthorHandler(kind string, authority app.Authority, newID func() (string, error)) (syncapp.Handler, error) {
-	if kind != app.CorrectOperation && kind != app.CancelOperation || absent(authority) || newID == nil {
+func NewAuthorHandler(kind string, authority app.Authority, newID func() (string, error), prices app.PriceRecorder) (syncapp.Handler, error) {
+	if kind != app.CorrectOperation && kind != app.CancelOperation || absent(authority) || newID == nil || absent(prices) {
 		return nil, syncapp.ErrUnavailable
 	}
-	return &authorHandler{kind: kind, authority: authority, newID: newID}, nil
+	return &authorHandler{kind: kind, authority: authority, newID: newID, prices: prices}, nil
 }
 
 func (h *authorHandler) Descriptor() syncapp.Descriptor {
@@ -125,6 +126,11 @@ func (h *authorHandler) Apply(ctx context.Context, db syncapp.DBTX, s syncapp.So
 		Kind: string(entry.Kind), Revision: entry.Revision, State: string(entry.State), Reason: c.Reason, Member: v.MembershipID,
 		OperationID: op.ID(), Quantity: c.Quantity, Paid: c.Paid, Fill: c.Fill, DocumentID: c.ReceiptID}); err != nil {
 		return syncapp.Outcome{}, syncapp.ErrUnavailable
+	}
+	if h.kind == app.CorrectOperation {
+		if err := h.prices.CaptureTx(ctx, db, s.Scope, app.PriceBasis{ID: v.Entity.ID, Revision: entry.Revision, Quantity: c.Quantity, Paid: c.Paid}); err != nil {
+			return syncapp.Outcome{}, syncapp.ErrUnavailable
+		}
 	}
 	return syncapp.Outcome{Result: protocol.Accepted, EntityRevision: &entry.Revision}, nil
 }

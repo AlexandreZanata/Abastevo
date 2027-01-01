@@ -18,7 +18,7 @@ var payloadKeys = []string{"asset_id", "responsible_employee_id", "product", "un
 
 var readingKeys = []string{"meter_id", "segment_id", "reading_id", "kind", "value"}
 
-// Places whose owners do not exist yet: recognised, never accepted as facts.
+// A bare catalog id without price terms and the reserved private shapes remain unsupported.
 var retainedPlaces = map[string]bool{string(fuel.CatalogStation): true, string(fuel.OrganizationSupplier): true, string(fuel.SourceInternalTank): true}
 
 type decoder struct {
@@ -145,6 +145,7 @@ func parseOperation(op protocol.Operation, allowTrip bool) (Command, error) {
 		reading = &Reading{MeterID: d.text(r, "meter_id"), SegmentID: d.text(r, "segment_id"), ReadingID: d.text(r, "reading_id"), Value: count}
 	}
 	var place *string
+	var station, condition string
 	if raw := fields["place"]; !isNull(raw) {
 		var shape map[string]json.RawMessage
 		if json.Unmarshal(raw, &shape) != nil || shape == nil {
@@ -158,6 +159,25 @@ func parseOperation(op protocol.Operation, allowTrip bool) (Command, error) {
 			}
 			name := d.text(p, "name")
 			place = &name
+		case kind == string(fuel.CatalogStation) && shape["price_condition"] != nil:
+			p, ok := object(raw, []string{"kind", "station_id", "price_condition"})
+			if !ok {
+				return Command{}, ErrMalformed
+			}
+			station, condition = d.text(p, "station_id"), d.text(p, "price_condition")
+			if !canonicalID(station) {
+				return Command{}, ErrMalformed
+			}
+			switch condition {
+			case "STANDARD", "APP", "LOYALTY", "OTHER":
+			case "CASH", "CREDIT", "DEBIT":
+				expected := map[string]string{"CASH": "CASH", "CREDIT": "CREDIT_CARD", "DEBIT": "DEBIT_CARD"}
+				if expected[condition] != payment {
+					return Command{}, ErrMalformed
+				}
+			default:
+				return Command{}, ErrMalformed
+			}
 		case retainedPlaces[kind]:
 			d.unsupported = true
 		default:
@@ -179,7 +199,7 @@ func parseOperation(op protocol.Operation, allowTrip bool) (Command, error) {
 		return Command{}, ErrUnsupported
 	}
 	return Command{valid: true, value: CommandInput{OperationID: op.ID(), PayloadDigest: op.PayloadDigest(), FuelingID: v.Entity.ID, AssetID: asset, ResponsibleID: responsible, AuthorMembershipID: v.MembershipID,
-		Declared: *input.Declared, Candidate: candidate, Reading: reading, MissingReason: reason, PlaceName: place, TankNumber: tankNumber, TankReason: tankReason}}, nil
+		Declared: *input.Declared, Candidate: candidate, Reading: reading, MissingReason: reason, PlaceName: place, StationID: station, PriceCondition: condition, TankNumber: tankNumber, TankReason: tankReason}}, nil
 }
 
 func candidateInput(scope kernel.OrgScope, v protocol.Envelope, asset, responsible, product, unit, quantity, paid string, discount, price, priceText *string, fill, payer, payment string, reading *Reading, reason, place *string) (fuel.CandidateInput, error) {
