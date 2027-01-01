@@ -4883,8 +4883,8 @@ Evidence.
   and with `ASSET_BUSY` when another trip holds it; a reservation naming the
   member admits the start without an assignment. A trip already in progress
   is never re-decided, so a block added during a trip applies to the next
-  start. The decision is exposed for the trip-start intake (EMP-TRIP-002); no
-  start intake exists yet.
+  start. The trip-start intake (EMP-TRIP-002) asks for this decision. A mission
+  asks for it too, to warn about its assignee and to change its vehicle.
 - **B-BR-EMP-301 — Reservation and block commands need fresh
   `fleet.reservation.manage` on the asset; reads need `fleet.asset.read`.**
   Request, confirm, cancel, block and unblock require fresh
@@ -5196,9 +5196,11 @@ Evidence.
   never reaches an owner's write or read authority, and an empty batch keeps
   `ORG_SUSPENDED`. After reactivation the same history still holds work
   declared during the resolved interval and refuses work that missed its grace.
-- **B-BR-EMP-309 — A plan change is the capability's recorded state.** No
-  billing exists: the plan is the operation's write capability
-  (`organizations` for meter and fueling). Enabled at receipt, the owner
+- **B-BR-EMP-309 — A plan change is the capability's recorded state.** The
+  plan is the operation's write capability (`organizations` for meter and
+  fueling). A company with a subscription loses its plan when the access of
+  the subscription stops, and the same rule decides: work declared while it was
+  in effect is held, other work is refused. Enabled at receipt, the owner
   decides as before. Disabled at receipt after a change, the instant the
   current state was set is the downgrade instant: work declared before it is
   `ACCEPTED_FOR_REVIEW` `PLAN_CHANGED`; work declared at or after it, or under
