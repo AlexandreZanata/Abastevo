@@ -238,6 +238,13 @@ class PanelBrowserTests(unittest.TestCase):
         self.assertIn('fiscal_browser.py', [path.name for path in self.script.selected('sites')])
         self.assertRegex(sites, r"(?m)^    env:\n(?:      .*\n)*      ABASTEVO_FISCAL: '1'\n    steps:$")
 
+    def test_the_app_cards_open_search_with_the_real_price_portal(self):
+        name = 'app_channels_browser.py'
+        self.assertNotIn(name, [path.name for path in self.script.selected('sites')])
+        runner = (ROOT / 'scripts/market-browser-tests.py').read_text()
+        portal = runner.split('with server(', 1)[1].split('with database()', 1)[0]
+        self.assertIn(f'TESTS / "{name}"', portal)
+
     def test_the_tools_of_every_test_are_pinned(self):
         for group, requirements in (('company', 'business-web'), ('fiscal', 'business-web'), ('sites', 'landing')):
             pinned = (ROOT / requirements / 'tests/requirements.txt').read_text()
