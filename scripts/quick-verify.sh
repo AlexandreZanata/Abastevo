@@ -91,6 +91,9 @@ echo "== business rules and forum agenda =="
 python3 "$ROOT/scripts/rule_contracts.py" check
 python3 -m unittest scripts.tests.test_rule_contracts scripts.tests.test_forum_agenda
 
+echo "== layers of the Android app =="
+python3 -B -m unittest scripts.tests.test_android_architecture
+
 echo "== Android release guards =="
 python3 -m unittest discover -s "$ROOT/scripts/android" -p 'test_*.py'
 
