@@ -572,3 +572,31 @@ func TestMinimumSampleIsChosenByTheCompany(t *testing.T) {
 		t.Fatal("compared with three", got)
 	}
 }
+
+// BR-FIND-011: the note says only that the analysis no longer finds the
+// difference, which a changed limit does too, and it leaves when a later run
+// finds the same difference again.
+func TestNoteOfADecidedFindingFollowsTheAnalysis(t *testing.T) {
+	x := detectionFixture(t)
+	x.buy(t, "20000", "184200000")
+	for i := 1; i <= 3; i++ {
+		x.buy(t, fmt.Sprint(20000+i), fmt.Sprint(184200000+i*100000))
+	}
+	subject := "interval:" + x.buy(t, "28000", "184600000")
+	x.detect(t)
+	x.post(t, "/intelligence/findings/decide", findingCommand(t, "EXPLAIN", map[string]any{"finding_id": x.finding(t, "FT-004", subject)["id"], "revision": 1, "reason": "Synthetic heavy load"}), 200, "")
+	limit := func(percent int) {
+		t.Helper()
+		x.post(t, "/intelligence/settings/save", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "duplicate_window_minutes": 30, "max_speed_kmh": 150, "tank_tolerance_percent": 5, "outlier_threshold_percent": percent,
+			"doc_quantity_tolerance_percent": 1, "doc_date_tolerance_days": 1, "price_threshold_percent": 5, "price_min_diff_cents": 1000, "enabled_types": []string{"FT-001", "FT-004"}}, 200, "")
+		x.detect(t)
+	}
+	limit(50)
+	if got := x.finding(t, "FT-004", subject); got["state"] != "EXPLAINED" || got["unsupported_by_run_id"] == nil {
+		t.Fatal("the new limit no longer finds it", got)
+	}
+	limit(20)
+	if got := x.finding(t, "FT-004", subject); got["state"] != "EXPLAINED" || got["revision"] != float64(2) || got["unsupported_by_run_id"] != nil {
+		t.Fatal("found again", got)
+	}
+}

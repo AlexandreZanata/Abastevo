@@ -11,6 +11,26 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const ClearUnsupportedNotes = `-- name: ClearUnsupportedNotes :execrows
+UPDATE org_findings SET unsupported_by_run_id=NULL
+WHERE org_id=$1::text::uuid AND unsupported_by_run_id IS NOT NULL AND (finding_type||' '||subject_key)=ANY($2::text[])
+`
+
+type ClearUnsupportedNotesParams struct {
+	OrgID     string   `json:"org_id"`
+	Supported []string `json:"supported"`
+}
+
+// BR-FIND-011. A run that finds the difference of a decided finding again takes
+// the note away: a limit that went back, or a record that was corrected again.
+func (q *Queries) ClearUnsupportedNotes(ctx context.Context, arg ClearUnsupportedNotesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, ClearUnsupportedNotes, arg.OrgID, arg.Supported)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const FindingBySubject = `-- name: FindingBySubject :one
 SELECT id::text AS id,state,severity FROM org_findings WHERE org_id=$1::text::uuid AND finding_type=$2
  AND subject_key=$3 AND method_version=$4 AND state<>'SUPERSEDED' ORDER BY created_at DESC LIMIT 1

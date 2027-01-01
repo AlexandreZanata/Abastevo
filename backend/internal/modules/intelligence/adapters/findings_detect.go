@@ -120,6 +120,9 @@ func detectTx(ctx context.Context, tx pgx.Tx, newID func() (string, error), d de
 		}
 		raised += int(n)
 	}
+	if _, err = q.ClearUnsupportedNotes(ctx, intelligence.ClearUnsupportedNotesParams{OrgID: d.org, Supported: supported}); err != nil {
+		return 0, 0, err
+	}
 	var gone int64
 	if d.onlySubject == "" {
 		if gone, err = q.SupersedeFindings(ctx, intelligence.SupersedeFindingsParams{RunID: d.run, OrgID: d.org, Supported: supported, Evaluated: evaluated,

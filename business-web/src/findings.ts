@@ -71,5 +71,5 @@ export function followups(type: string, e: Evidence): Followup[] {
 }
 export function decisionLine(type: string, e: Evidence, decided: { action: string; subject: string; unsupported: boolean }): string {
   const next = decided.action ? followups(type, e).find(f => f.action === decided.action && f.subject === decided.subject) : undefined;
-  return [next ? `próximo passo: ${next.label.charAt(0).toLowerCase()}${next.label.slice(1)}` : '', decided.unsupported ? 'os registros atuais não mostram mais esta diferença' : ''].filter(Boolean).join(' · ');
+  return [next ? `próximo passo: ${next.label.charAt(0).toLowerCase()}${next.label.slice(1)}` : '', decided.unsupported ? 'uma análise posterior não apontou mais esta diferença' : ''].filter(Boolean).join(' · ');
 }

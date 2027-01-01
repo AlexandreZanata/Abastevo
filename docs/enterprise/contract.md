@@ -10250,8 +10250,8 @@ operator path; it does not enable anything by itself.
   values and the limit in force in plain words and leaves out what it does not
   recognise. A decision needs a written justification, and a confirmation also
   what to do with the record; the server refuses it on the member's own record
-  (BR-FIND-007). A decided finding shows its follow-up and, when a later run no
-  longer finds the difference, says so.
+  (BR-FIND-007). A decided finding shows its follow-up and, while the later runs
+  do not find the difference, says so without naming a cause.
 - **B-BR-EMP-666 — A reimbursement exists because an expense was approved.**
   Nobody creates it. An `APPROVED` direct expense or fueling whose current payer
   is `EMPLOYEE` and whose company share is positive is one `REIMBURSEMENT`

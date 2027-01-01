@@ -191,6 +191,12 @@ WHERE org_id=sqlc.arg(org_id)::text::uuid AND state IN('OPEN','IN_REVIEW')
    AND (evidence_json->>'occurred_at')::timestamptz<sqlc.arg(ends_at)::timestamptz
   ELSE sqlc.arg(untracked)::boolean END;
 
+-- name: ClearUnsupportedNotes :execrows
+-- BR-FIND-011. A run that finds the difference of a decided finding again takes
+-- the note away: a limit that went back, or a record that was corrected again.
+UPDATE org_findings SET unsupported_by_run_id=NULL
+WHERE org_id=sqlc.arg(org_id)::text::uuid AND unsupported_by_run_id IS NOT NULL AND (finding_type||' '||subject_key)=ANY(sqlc.arg(supported)::text[]);
+
 -- name: NoteUnsupportedFindings :execrows
 -- BR-FIND-011. A decided finding keeps its outcome; the first run that no
 -- longer finds its difference is noted beside it and moves no revision.

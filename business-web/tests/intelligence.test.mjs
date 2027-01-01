@@ -313,7 +313,7 @@ test('BR-FIND-006, 011: a confirmation says what happens to which record, and a 
   assert.equal(new Set(followups('FT-001', pair).map(f => f.label)).size, 5);
   assert.deepEqual(followups('FT-002', { reading_id: 'r', fueling_ids: ['a'] }).map(f => f.label), ['Corrigir a leitura', 'Anular a leitura', 'Corrigir o abastecimento', 'Anular o abastecimento', 'Manter os registros como estão']);
   assert.deepEqual(followups('FT-001', {}).map(f => f.action), ['NONE']);
-  assert.equal(decisionLine('FT-003', { fueling_ids: ['a'] }, { action: 'VOID', subject: 'fueling:a', unsupported: true }), 'próximo passo: anular o abastecimento · os registros atuais não mostram mais esta diferença');
+  assert.equal(decisionLine('FT-003', { fueling_ids: ['a'] }, { action: 'VOID', subject: 'fueling:a', unsupported: true }), 'próximo passo: anular o abastecimento · uma análise posterior não apontou mais esta diferença');
   assert.equal(decisionLine('FT-003', { fueling_ids: ['a'] }, { action: 'free text', subject: '', unsupported: false }), '');
   assert.deepEqual(Object.keys(DECISIONS), ['EXPLAIN', 'CONFIRM', 'FALSE_POSITIVE', 'DISMISS']);
   const sent = [];
