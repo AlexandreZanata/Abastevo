@@ -10432,10 +10432,14 @@ operator path; it does not enable anything by itself.
   them, also after the employee left or was merged, when nothing new is
   accepted. The audit says who changed or removed the profile and when, never a
   category or a day. The facts also end by themselves 90 days after the last
-  access of the person ended, or after they were first registered when that is
-  later (schedule §10.1): the read stops showing them at that instant and the
-  daily job deletes the row. A person who never had an access keeps them. A
-  legal hold on the person, or one without an exact target, keeps them too.
+  membership of a person who had an access ended, or after they were first
+  registered when that is later (schedule §10.1): the read stops showing them at
+  that instant and the daily job deletes the row. A person who never had an
+  access keeps them: an invitation that nobody used starts no period, it only
+  makes a running one later. Merged records are one person (BR-IDN-035): the
+  access of any of them keeps the facts of all. A legal hold on one of these
+  records or memberships, or one without an exact target, keeps them too. What
+  is being saved about the person while the job runs is read before the deletion.
 - **B-BR-EMP-694 — It informs and gates nothing.** Who reads the
   employee record (`idn.employee.read`) reads the profile. A day already
   passed is saved and answered `EXPIRED`. No trip, assignment, reservation or
