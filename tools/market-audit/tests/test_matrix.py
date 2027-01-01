@@ -126,7 +126,8 @@ class Matrix(Case):
         said = {row[0]: row[3:5] for row in table["rows"]}
         for name, *words in (
             ("baseline", "same numbers", "pass"),
-            ("title-two-periods", "same numbers", "divergence · other-period"),
+            ("title-two-periods", "unexpected_title · city", "—"),
+            ("place-very-small-becomes-zero", "accepted", "review · sudden-zero"),
             ("header-in-the-middle", "invalid_location · city", "—"),
         ):
             self.assertEqual(said[name], words)
