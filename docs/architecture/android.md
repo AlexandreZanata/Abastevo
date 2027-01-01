@@ -54,6 +54,14 @@ This document defines how the Android app is structured. All code must conform t
 | **R-ARCH-06** | Domain repository interfaces (ports) live in `:domain` |
 | **R-ARCH-07** | ANP Portuguese strings are normalized to domain enums in `:data` mappers |
 
+Hilt installs the UI use cases in `UiUseCaseModule`. Account erasure, charging
+discovery, offline maps, entrance selection and driver work expose operations
+and immutable records under `:application`. A generation lease is narrower than
+map management. The driver adapter maps records on the data side and preserves
+the store's account, version and transaction checks. The architecture gate
+checks qualified names as well as imports, including repository implementations
+outside the repository package. It has no UI exception list.
+
 The other modules of `:app`:
 
 | Module | Why it exists |

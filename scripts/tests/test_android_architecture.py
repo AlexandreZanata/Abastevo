@@ -10,20 +10,6 @@ UI = "app/src/main/kotlin/com/anpfuel/app/ui"
 # R-ARCH-04 names :application and :data. The app also uses these four.
 MORE_MODULES_OF_THE_APP = {":domain", ":maps:engine", ":app:credential-google", ":app:ads-admob"}
 
-# R-ARCH-05 is broken by these imports. The list may only shrink: take a line
-# out when its file stops using the class, and never add one.
-REPOSITORIES_IN_THE_UI = {
-    "auth/AuthViewModel.kt": {"OwnerLocalErasure"},
-    "charging/ChargingExploreScreen.kt": {"DiscoveryRow", "PlaceDetail"},
-    "charging/ChargingExploreViewModel.kt": {"ChargingDiscoveryRepository", "DiscoveryRow", "PlaceDetail"},
-    "driver/DriverHubViewModel.kt": {"DriverLocalStore"},
-    "driver/work/DriverGpsService.kt": {"DriverLocalStore"},
-    "driver/work/DriverWorkViewModel.kt": {"DriverLocalStore"},
-    "map/MapDiscoveryModule.kt": {"ChargingDiscoveryRepository"},
-    "map/MapRegionServices.kt": {"NetworkConnectivityRepositoryImpl"},
-    "stations/StationPageViewModel.kt": {"ChargingDiscoveryRepository", "PlaceDetail"},
-}
-
 
 def modules():
     names = re.findall(r'include\("([^"]+)"\)', (ROOT / "settings.gradle.kts").read_text(encoding="utf-8"))
@@ -70,13 +56,19 @@ class AndroidArchitectureTest(unittest.TestCase):
         """R-ARCH-04"""
         self.assertEqual({":application", ":data"} | MORE_MODULES_OF_THE_APP, projects(modules()[":app"]))
 
+    def test_screens_depend_on_use_cases_including_map_and_driver_records(self):
+        """R-ARCH-05 includes qualified references outside data.repository."""
+        implementation = re.compile(r"\bcom\.anpfuel\.data\.(?:repository\.|local\.entity\.Driver|(?:\w+\.)*\w*Repository(?:Impl)?\b)")
+        self.assertEqual([], [str(path.relative_to(ROOT / UI)) for path, text in sources(UI).items()
+                              if implementation.search(text)])
+
     def test_no_more_screens_use_a_repository_of_the_data(self):
         """R-ARCH-05"""
         found = {}
         for path, text in sources(UI).items():
             if used := set(re.findall(r"\bcom\.anpfuel\.data\.repository\.(\w+|\*)", text)):
                 found[str(path.relative_to(ROOT / UI))] = used
-        self.assertEqual(REPOSITORIES_IN_THE_UI, found)
+        self.assertEqual({}, found)
 
     def test_the_repository_ports_live_in_the_domain(self):
         """R-ARCH-06"""

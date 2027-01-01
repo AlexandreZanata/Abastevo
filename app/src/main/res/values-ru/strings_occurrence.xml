@@ -27,4 +27,9 @@
     <string name="occurrence_global_section">Глобальные записи источника</string>
     <string name="occurrence_filter_segment">Сегмент</string>
     <string name="occurrence_filter_kind">Тип субъекта</string>
+    <string name="occurrence_refresh">Обновить</string>
+    <string name="occurrence_load_more">Загрузить ещё</string>
+    <string name="occurrence_company">Организация</string>
+    <string name="occurrence_person">Человек</string>
+    <string name="occurrence_other">Другое</string>
 </resources>

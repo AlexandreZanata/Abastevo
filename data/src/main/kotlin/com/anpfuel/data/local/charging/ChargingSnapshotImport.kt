@@ -11,7 +11,7 @@ import org.json.JSONObject
 
 /** Admitted public snapshot profiles (EE-09). Licensed-operator or any
  * other profile refuses here, never reaching storage. */
-internal const val NATIONAL_CHARGING_PROFILE = "charging-br-national-v1"
+internal const val NATIONAL_CHARGING_PROFILE = com.anpfuel.application.usecase.charging.ChargingDiscovery.NATIONAL_PROFILE
 internal const val SORRISO_PILOT_PROFILE = "charging-mt-sorriso-pilot-v1"
 internal const val MATO_GROSSO_PILOT_PROFILE = "charging-mt-top10-pilot-v1"
 internal const val MATO_GROSSO_NEXT_TEN_PROFILE = "charging-mt-next10-pilot-v1"
@@ -53,21 +53,7 @@ data class StoredChargingPlace(
 )
 
 /** Validated generation metadata row. */
-data class StoredPackMeta(
-    val key: String,
-    val generation: Long,
-    val profile: String,
-    val sourceRevision: String,
-    val origin: String,
-    val license: String,
-    val schemaVersion: Int,
-    val baseGeneration: Long,
-    val placeCount: Long,
-    val groupCount: Long,
-    val cursor: String?,
-    val state: String,
-    val savedAtMillis: Long,
-)
+typealias StoredPackMeta = com.anpfuel.application.usecase.charging.StoredPackMeta
 
 data class CommittedPack(
     val meta: StoredPackMeta,

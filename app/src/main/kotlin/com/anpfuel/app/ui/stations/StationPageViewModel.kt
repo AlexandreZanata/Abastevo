@@ -24,8 +24,8 @@ import com.anpfuel.application.usecase.price.GetStationPricesUseCase
 import com.anpfuel.application.usecase.price.StationPricesOutcome
 import com.anpfuel.application.usecase.profile.GetStationProfileUseCase
 import com.anpfuel.application.usecase.profile.StationProfileOutcome
-import com.anpfuel.data.repository.ChargingDiscoveryRepository
-import com.anpfuel.data.repository.PlaceDetail
+import com.anpfuel.application.usecase.charging.ChargingDiscovery
+import com.anpfuel.application.usecase.charging.PlaceDetail
 import com.anpfuel.domain.discovery.ServerStation
 import com.anpfuel.domain.discovery.StationDetailRule
 import com.anpfuel.domain.discovery.StationDetailState
@@ -86,7 +86,7 @@ class StationPageViewModel @Inject constructor(
     private val profiles: GetStationProfileUseCase,
     private val cityFeed: GetCityCommunityFeedUseCase,
     private val auth: AuthFlow,
-    private val charging: ChargingDiscoveryRepository,
+    private val charging: ChargingDiscovery,
     private val stationPin: com.anpfuel.application.usecase.directory.FindStationPinUseCase? = null,
     private val community: CommunityMissions? = null,
 ) : ViewModel() {

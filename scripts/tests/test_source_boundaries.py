@@ -511,11 +511,117 @@ class RouteOfACompanyTripTest(unittest.TestCase):
         self.assertEqual({}, {name: names for name, text in files.items() if (names := self.ROUTES.findall(text) + self.PLACES.findall(text))})
 
 
+class TripGuideTest(unittest.TestCase):
+    UI = ROOT / "app/src/main/kotlin/com/anpfuel/app/ui"
+
+    def test_private_legs_have_no_intent_coordinates_or_recovery(self):
+        service = code(self.UI / "map/GuidanceService.kt")
+        start = service.split("fun privateStartIntent(", 1)[1].split("fun voiceIntent(", 1)[0]
+        self.assertNotRegex(start, r"latitude|longitude|points|label|partition|membership|tripId")
+        self.assertIn("if (privateLeg == null && !recovery.save(owner, request))", service)
+        self.assertIn("if (privateLeg != null) recovery.clear()", service)
+
+    def test_private_stop_labels_stay_out_of_the_personal_toll_plan_and_app_switcher(self):
+        screen = code(self.UI / "map/MapScreen.kt")
+        self.assertIn("if (routeUi.tripPreview) {", screen)
+        self.assertIn("SecureAccountWindow()", screen)
+        self.assertIn("LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP)", screen)
+        self.assertIn('routeTolls?.onRoute(routeUi.preview, "", "")', screen)
+        self.assertIn('routeTolls?.onRoute(null, "", "")', screen)
+
+    def test_only_a_confirmed_trip_arrival_writes_the_journal(self):
+        overlay = code(self.UI / "map/MapRouteOverlay.kt")
+        service = code(self.UI / "map/GuidanceService.kt")
+        self.assertNotIn(".confirmArrival(", service)
+        self.assertIn(".confirmArrival(", overlay)
+        self.assertIn("R.string.enterprise_route_arrival_confirm", overlay)
+        self.assertIn(".quickStop(", overlay)
+        self.assertIn("TripGuideJournal.pending(", code(self.UI / "enterprise/trip/TripScreen.kt"))
+
+
+class LocationProvidersTest(unittest.TestCase):
+    APP = ROOT / "app/src/main/kotlin/com/anpfuel/app"
+
+    def test_foreground_services_and_route_origin_never_subscribe_to_android(self):
+        for file in ("ui/enterprise/tracking/OrganizationTrackingService.kt", "ui/map/GuidanceService.kt",
+                     "ui/map/TripRecordingService.kt", "ui/driver/work/DriverGpsService.kt", "ui/map/RouteCurrentFix.kt",
+                     "location/LocationPermissionHandler.kt"):
+            with self.subTest(file=file):
+                service = code(self.APP / file)
+                self.assertNotIn("android.location.", service)
+                self.assertNotIn("requestLocationUpdates(", service)
+                self.assertNotIn("getLastKnownLocation(", service.replace("fun getLastKnownLocation(", ""))
+
+    def test_engine_exposes_no_provider_location(self):
+        port = code(ROOT / "maps/engine/src/main/kotlin/com/anpfuel/maps/engine/MapEngine.kt")
+        self.assertNotIn("android.location", port)
+        self.assertIn("fun lastMapLocation(): MapPosition?", port)
+
+    def test_navigation_and_recording_use_the_same_owner_and_different_leases(self):
+        for file, lease in (("AnpFuelApplication.kt", "record"), ("ui/map/GuidanceService.kt", "guide")):
+            service = code(self.APP / file)
+            self.assertIn("ForegroundLocations.forApp(", service)
+            self.assertIn(f".{lease}(", service)
+        tracking = code(self.APP / "ui/enterprise/tracking/OrganizationTrackingService.kt")
+        self.assertIn("OrganizationTrackingHost.installed?.positions", tracking)
+        self.assertIn("positions.record(precise = precision == LocationPermission.PRECISE)", tracking)
+        self.assertNotIn("ForegroundLocations", tracking)
+        self.assertNotIn(".guide(", tracking)
+        self.assertNotIn(".enterprise.", code(self.APP / "location/ForegroundLocations.kt"))
+
+
+class PublicExplorationTest(unittest.TestCase):
+    APP = ROOT / "app/src/main"
+
+    def test_rankings_and_official_records_share_public_navigation_and_controls(self):
+        base = self.APP / "kotlin/com/anpfuel/app"
+        nav = code(base / "navigation/AnpNavGraph.kt")
+        for feature, screen, route in (("master", "MasterExplore", "MASTER_EXPLORE"),
+                                       ("occurrence", "OccurrenceExplorer", "OCCURRENCE_EXPLORER")):
+            with self.subTest(screen=screen):
+                folder = base / "ui" / feature
+                ui = code(folder / f"{screen}Screen.kt")
+                vm = code(folder / f"{screen}ViewModel.kt")
+                route_code = nav.split(f"composable(Routes.{route})", 1)[1].split("composable(", 1)[0]
+                self.assertIn(f"{screen}Screen(", route_code)
+                # This exception reports an unknown catalog city, independent of account access.
+                access = vm.replace("import com.anpfuel.domain.premium.PremiumValidationException", "")
+                access = access.replace("catch (_: PremiumValidationException)", "")
+                self.assertNotRegex(ui + access + route_code, r"(?i)paywall|premium|subscription|entitlement|paidPlan")
+                for component in ("AnpScaffold(", "AnpTopAppBar(", "MaterialTheme.typography.", "AnpContainerDefaults.", "stringResource("):
+                    self.assertIn(component, ui)
+        self.assertIn("onOpenOccurrences = { navController.navigate(Routes.OCCURRENCE_EXPLORER)", nav)
+        self.assertEqual(1, ui.count("ModalBottomSheet("))
+        self.assertIn("if (showSheet)", ui)
+        self.assertIn("R.string.occurrence_refresh", ui)
+        self.assertIn("viewModel::refresh", ui)
+        self.assertIn("R.string.occurrence_load_more", ui)
+        self.assertIn("filterSummary(", ui)
+
+    def test_no_locale_promises_a_fixed_fifteen_second_refresh(self):
+        locales = list((self.APP / "res").glob("values*/strings_occurrence.xml"))
+        self.assertGreaterEqual(len(locales), 8)
+        for file in locales:
+            entries = {el.get("name") for el in ElementTree.parse(file).findall("string")}
+            self.assertTrue({"occurrence_refresh", "occurrence_load_more"}.issubset(entries), file)
+        for file in (self.APP / "res").glob("values*/*.xml"):
+            for el in ElementTree.parse(file).findall("string"):
+                if re.search("refresh|occurrence|master_explore|update_interval|auto_update", el.get("name", "")):
+                    self.assertNotRegex("".join(el.itertext()), r"(?i)\b15\s*(?:s\b|sec|seg|sek|сек|秒)", file)
+
+
 class GamesForTiredEyesTest(unittest.TestCase):
     """B-BR-GAME-06: large touch places, words under icons, nothing by colour alone and one clock only."""
 
     ANDROID = "app/src/main/kotlin/com/anpfuel/app/games"
     IPHONE = "iosApp/Sources/AnpFuelShell"
+
+    def test_iphone_game_bar_has_a_48_point_touch_target(self):
+        chrome = code(ROOT / self.IPHONE / "GameChrome.swift")
+        button = chrome.split("struct GameBarButton: View {", 1)[1].split("\n}", 1)[0]
+        self.assertRegex(button, r"(?s)Button\(action: action\).*?\.frame\(width: 48, height: 48\).*?\.contentShape\(Rectangle\(\)\)")
+        self.assertIn(".accessibilityLabel(label)", button)
+        self.assertIn(".accessibilityIdentifier(tag)", button)
 
     def test_every_button_of_android_has_48_dp(self):
         sizes = {}

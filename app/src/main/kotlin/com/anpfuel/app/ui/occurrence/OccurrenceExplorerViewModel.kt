@@ -76,6 +76,7 @@ class OccurrenceExplorerViewModel @Inject constructor(
     val state = mutable.asStateFlow()
     private var generation = 0L
     private var readJob: Job? = null
+    private var loadedPages = 0
 
     init { if (enabled) refresh() }
 
@@ -86,8 +87,7 @@ class OccurrenceExplorerViewModel @Inject constructor(
      */
     fun refresh() {
         if (!enabled) return
-        if (readJob?.isActive == true && mutable.value.loading) return
-        mutable.update { it.copy(items = emptyList(), cursor = null, coverage = null) }
+        if (readJob?.isActive == true) return
         load(first = true)
     }
 
@@ -98,6 +98,7 @@ class OccurrenceExplorerViewModel @Inject constructor(
         savedStateHandle["subjectKind"] = filter.subjectKind
         savedStateHandle["fromDay"] = filter.fromDay
         savedStateHandle["toDay"] = filter.toDay
+        loadedPages = 0
         mutable.value = OccurrenceUiState(filter = filter)
         load(first = true)
     }
@@ -128,6 +129,35 @@ class OccurrenceExplorerViewModel @Inject constructor(
                     limit = 20, cursor = if (first) null else before.cursor, revisionId = revision)
                 if (myGeneration != generation) return@launch
                 if (revision != null && page.lease.revision?.revisionId != revision) throw java.io.IOException("occurrence revision changed")
+                // Rebuild the window from its first page. Cursors belong to a
+                // single revision, and no partial replacement reaches the screen.
+                if (!page.lease.available && before.items.isNotEmpty()) throw java.io.IOException("source unavailable")
+                val rows = if (first) page.items.toMutableList() else (before.items + page.items).toMutableList()
+                var cursor = page.nextCursor
+                var pages = if (first) 1 else loadedPages + 1
+                var stale = page.stale || page.lease.stale || (!first && before.stale)
+                val visited = mutableSetOf<String>()
+                while (first && pages < loadedPages && cursor != null) {
+                    val version = page.lease.revision?.revisionId ?: throw java.io.IOException("missing revision")
+                    if (!visited.add(cursor)) throw java.io.IOException("repeated cursor")
+                    val tail = gateway.records(
+                        uf = filter.uf, segment = filter.segment, subjectKind = filter.subjectKind,
+                        fromDay = filter.fromDay, toDay = filter.toDay,
+                        limit = 20, cursor = cursor, revisionId = version,
+                    )
+                    if (myGeneration != generation) return@launch
+                    if (!tail.lease.available || tail.lease.revision != page.lease.revision || tail.nextCursor in visited) {
+                        throw java.io.IOException("inconsistent occurrence window")
+                    }
+                    rows.addAll(tail.items)
+                    stale = stale || tail.stale || tail.lease.stale
+                    cursor = tail.nextCursor
+                    pages++
+                }
+                // Individual pages can be valid while their windows overlap. Compose and
+                // the timeline both require one stable key per official record.
+                val ids = HashSet<String>(rows.size)
+                if (rows.any { !ids.add(it.id) }) throw java.io.IOException("overlapping occurrence pages")
                 val (coverage, coverageLease) = try {
                     if (first) gateway.recordCoverage(page.lease.revision?.revisionId)
                     else before.coverage to before.lease
@@ -135,11 +165,12 @@ class OccurrenceExplorerViewModel @Inject constructor(
                 catch (_: Exception) { null to null }
                 val matchingCoverage = coverageLease?.revision == page.lease.revision
                 if (myGeneration != generation) return@launch
+                loadedPages = pages
                 mutable.update {
                     it.copy(
-                        items = if (first) page.items else it.items + page.items,
-                        cursor = page.nextCursor, loading = false, loadingMore = false,
-                        stale = page.stale || page.lease.stale || (!first && before.stale),
+                        items = rows,
+                        cursor = cursor, loading = false, loadingMore = false,
+                        stale = stale,
                         coverage = if (matchingCoverage) coverage else null,
                         lease = page.lease,
                         unavailable = !page.lease.available,

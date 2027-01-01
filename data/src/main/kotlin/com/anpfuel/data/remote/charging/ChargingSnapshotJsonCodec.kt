@@ -11,7 +11,7 @@ import com.anpfuel.domain.charging.wireAccess
 import com.anpfuel.domain.charging.wireConnector
 import com.anpfuel.domain.charging.wireCurrent
 import com.anpfuel.domain.discovery.formatStationAddress
-import java.io.IOException
+import com.anpfuel.application.usecase.charging.ChargingReadUnavailable
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -20,7 +20,7 @@ class ChargingSnapshotUnavailable(
     message: String? = null,
     cause: Throwable? = null,
     val httpStatus: Int? = null,
-) : IOException(message, cause)
+) : ChargingReadUnavailable(message, cause)
 
 /** Strict wire decode for EE-09 public charging reads (anonymous only).
  * Unknown connector/current/access values decode as UNKNOWN with raw

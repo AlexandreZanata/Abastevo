@@ -93,6 +93,44 @@ class OccurrenceExplorerViewModelTest {
         assertEquals(1, viewModel.state.value.items.size)
     }
 
+    @Test fun `manual refresh keeps the loaded window and commits only a coherent revision`() = runTest(dispatcher) {
+        var generation = 1
+        var failTail = false
+        val reads = mutableListOf<String?>()
+        val api = object : OccurrenceGateway by gateway() {
+            override suspend fun records(uf: String?, municipality: String?, segment: String?, subjectKind: String?, fromDay: String?, toDay: String?, limit: Int, cursor: String?, revisionId: String?): OccurrencePage<OccurrenceRecord> {
+                reads += cursor
+                val version = "eeeeeeee-6666-4666-8666-00000000001$generation"
+                if (cursor != null) {
+                    assertEquals("page-$generation", cursor)
+                    assertEquals(version, revisionId)
+                    if (failTail) throw java.io.IOException("synthetic timeout")
+                }
+                val snapshot = lease.copy(revision = SourceRevision("enforcement", "enforcement-v1", "enforcement-source-v1", version))
+                val row = record.copy(id = if (cursor == null) record.id else "eeeeeeee-6666-4666-8666-000000000003", result = "batch-$generation")
+                return OccurrencePage(listOf(row), if (cursor == null) "page-$generation" else null, snapshot)
+            }
+        }
+        val vm = OccurrenceExplorerViewModel(fakeSavedState(), api)
+        advanceUntilIdle()
+        vm.nextPage()
+        advanceUntilIdle()
+        assertEquals(2, vm.state.value.items.size)
+        generation = 2
+        failTail = true
+        vm.refresh()
+        assertEquals(2, vm.state.value.items.size)
+        advanceUntilIdle()
+        assertEquals(listOf("batch-1", "batch-1"), vm.state.value.items.map { it.result })
+        assertTrue(vm.state.value.stale)
+        failTail = false
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals(listOf("batch-2", "batch-2"), vm.state.value.items.map { it.result })
+        assertEquals(listOf(null, "page-1", null, "page-2", null, "page-2"), reads)
+        assertFalse(vm.state.value.stale)
+    }
+
     @Test fun `timeline separates company and source-global records`() = runTest(dispatcher) {
         val company = record
         val global = record.copy(id = "eeeeeeee-6666-4666-8666-000000000003", subjectKind = "personal-shaped", documentDay = "2019-01-02")
@@ -139,6 +177,35 @@ class OccurrenceExplorerViewModelTest {
         assertEquals("next" to revision, calls.last())
         vm.selectFilter(OccurrenceFilter(uf = "SP")); advanceUntilIdle()
         assertEquals("SP", saved.get<String>("uf"))
+    }
+
+    @Test fun `overlapping pages never publish duplicate keys or discard a loaded window`() = runTest(dispatcher) {
+        val version = "eeeeeeee-6666-4666-8666-000000000010"
+        val snapshot = lease.copy(revision = SourceRevision("enforcement", "enforcement-v1", "enforcement-source-v1", version))
+        var overlap = true
+        val second = record.copy(id = "eeeeeeee-6666-4666-8666-000000000003")
+        val api = object : OccurrenceGateway by gateway() {
+            override suspend fun records(uf: String?, municipality: String?, segment: String?, subjectKind: String?, fromDay: String?, toDay: String?, limit: Int, cursor: String?, revisionId: String?): OccurrencePage<OccurrenceRecord> {
+                val row = if (cursor == null || overlap) record else second
+                return OccurrencePage(listOf(row), if (cursor == null) "next" else null, snapshot)
+            }
+        }
+        val vm = OccurrenceExplorerViewModel(fakeSavedState(), api)
+        advanceUntilIdle()
+        vm.nextPage()
+        advanceUntilIdle()
+        assertEquals(listOf(record.id), vm.state.value.items.map { it.id })
+        assertEquals("next", vm.state.value.cursor)
+        assertTrue(vm.state.value.stale)
+        overlap = false
+        vm.nextPage()
+        advanceUntilIdle()
+        assertEquals(listOf(record.id, second.id), vm.state.value.items.map { it.id })
+        overlap = true
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals(listOf(record.id, second.id), vm.state.value.items.map { it.id })
+        assertTrue(vm.state.value.stale)
     }
 
     @Test fun `unavailable source is not an empty successful search`() = runTest(dispatcher) {

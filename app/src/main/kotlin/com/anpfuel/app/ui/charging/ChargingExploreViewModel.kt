@@ -5,10 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.anpfuel.application.usecase.network.ObserveNetworkConnectivityUseCase
 import com.anpfuel.application.usecase.vehicle.GetVehicleUseCase
 import com.anpfuel.data.local.charging.StoredPackMeta
-import com.anpfuel.data.remote.charging.ChargingSnapshotUnavailable
-import com.anpfuel.data.repository.ChargingDiscoveryRepository
-import com.anpfuel.data.repository.DiscoveryRow
-import com.anpfuel.data.repository.PlaceDetail
+import com.anpfuel.application.usecase.charging.ChargingReadUnavailable
+import com.anpfuel.application.usecase.charging.ChargingDiscovery
+import com.anpfuel.application.usecase.charging.DiscoveryRow
+import com.anpfuel.application.usecase.charging.PlaceDetail
 import com.anpfuel.domain.charging.ChargingAccess
 import com.anpfuel.domain.charging.ChargingCompatibility
 import com.anpfuel.domain.charging.ChargingConnector
@@ -38,7 +38,7 @@ data class ChargingExploreUiState(
     val current: ChargingCurrent? = null,
     val access: ChargingAccess? = null,
     val minPowerW: Long? = null,
-    val profile: String = ChargingDiscoveryRepository.OCM_PROFILE,
+    val profile: String = ChargingDiscovery.OCM_PROFILE,
     val rows: List<DiscoveryRow> = emptyList(),
     val hasMore: Boolean = false,
     val detail: PlaceDetail? = null,
@@ -50,7 +50,7 @@ data class ChargingExploreUiState(
 
 @HiltViewModel
 class ChargingExploreViewModel @Inject constructor(
-    private val repository: ChargingDiscoveryRepository,
+    private val repository: ChargingDiscovery,
     private val getVehicle: GetVehicleUseCase,
     private val observeConnectivity: ObserveNetworkConnectivityUseCase,
 ) : ViewModel() {
@@ -87,8 +87,8 @@ class ChargingExploreViewModel @Inject constructor(
         }
         viewModelScope.launch {
             runCatching {
-                val cached = repository.generationMeta(ChargingDiscoveryRepository.NATIONAL_PROFILE)
-                    ?: repository.generationMeta(ChargingDiscoveryRepository.OCM_PROFILE)
+                val cached = repository.generationMeta(ChargingDiscovery.NATIONAL_PROFILE)
+                    ?: repository.generationMeta(ChargingDiscovery.OCM_PROFILE)
                 if (cached == null) refreshInternal() else showGeneration(cached)
             }.onFailure { error ->
                 _uiState.update { it.copy(isLoading = false, errorMessage = error.message) }
@@ -117,10 +117,10 @@ class ChargingExploreViewModel @Inject constructor(
 
     private suspend fun refreshInternal() {
         val meta = try {
-            repository.refresh(ChargingDiscoveryRepository.NATIONAL_PROFILE)
-        } catch (unavailable: ChargingSnapshotUnavailable) {
-            if (_uiState.value.profile == ChargingDiscoveryRepository.NATIONAL_PROFILE) throw unavailable
-            repository.refresh(ChargingDiscoveryRepository.OCM_PROFILE)
+            repository.refresh(ChargingDiscovery.NATIONAL_PROFILE)
+        } catch (unavailable: ChargingReadUnavailable) {
+            if (_uiState.value.profile == ChargingDiscovery.NATIONAL_PROFILE) throw unavailable
+            repository.refresh(ChargingDiscovery.OCM_PROFILE)
         }
         showGeneration(meta)
     }

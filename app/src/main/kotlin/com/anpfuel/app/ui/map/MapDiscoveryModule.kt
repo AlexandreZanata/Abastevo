@@ -1,6 +1,6 @@
 package com.anpfuel.app.ui.map
 
-import com.anpfuel.data.repository.ChargingDiscoveryRepository
+import com.anpfuel.application.usecase.charging.ChargingDiscovery
 import com.anpfuel.domain.charging.ChargingPlace
 import dagger.Module
 import dagger.Provides
@@ -15,15 +15,15 @@ object MapDiscoveryModule {
     @Provides
     @Singleton
     fun provideChargingMarkersSource(
-        repo: ChargingDiscoveryRepository,
+        repo: ChargingDiscovery,
     ): ChargingMarkersSource = object : ChargingMarkersSource {
         override suspend fun list(limit: Int): List<ChargingPlace> =
             query(ChargingMarkersQuery(limit = limit)).places
 
         override suspend fun query(request: ChargingMarkersQuery): ChargingMarkersResult {
             try {
-                val full = repo.generationMeta(ChargingDiscoveryRepository.NATIONAL_PROFILE)
-                    ?: repo.generationMeta(ChargingDiscoveryRepository.OCM_PROFILE)?.takeIf { it.placeCount > 0 }
+                val full = repo.generationMeta(ChargingDiscovery.NATIONAL_PROFILE)
+                    ?: repo.generationMeta(ChargingDiscovery.OCM_PROFILE)?.takeIf { it.placeCount > 0 }
                 val snapshots = if (full != null) listOf(full) else listOfNotNull(
                     repo.sorrisoPilotForMap(), repo.sorrisoSupplementForMap(),
                     repo.matoGrossoPilotForMap(), repo.cuiabaSupplementForMap(),
@@ -32,7 +32,7 @@ object MapDiscoveryModule {
                 val targetLimit = request.limit.coerceIn(1, 200)
                 val matched = ArrayList<ChargingPlace>(targetLimit)
                 for (meta in snapshots) {
-                    val maxScan = meta.placeCount.toInt().coerceIn(ChargingDiscoveryRepository.PAGE_SIZE, 10_000)
+                    val maxScan = meta.placeCount.toInt().coerceIn(ChargingDiscovery.PAGE_SIZE, 10_000)
                     var offset = 0
                     while (offset < maxScan && matched.size < targetLimit) {
                         val page = repo.explorePage(
@@ -42,7 +42,7 @@ object MapDiscoveryModule {
                             current = null,
                             access = null,
                             minPowerW = null,
-                            limit = ChargingDiscoveryRepository.PAGE_SIZE,
+                            limit = ChargingDiscovery.PAGE_SIZE,
                             offset = offset,
                         )
                         for (row in page.rows) {

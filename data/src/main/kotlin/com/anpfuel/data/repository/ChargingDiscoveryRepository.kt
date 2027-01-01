@@ -1,5 +1,6 @@
 package com.anpfuel.data.repository
 
+import com.anpfuel.application.usecase.charging.ChargingDiscovery
 import com.anpfuel.data.local.charging.CUIABA_SUPPLEMENT_PROFILE
 import com.anpfuel.data.local.charging.NATIONAL_CHARGING_PROFILE
 import com.anpfuel.data.local.charging.MATO_GROSSO_NEXT_TEN_PROFILE
@@ -38,27 +39,9 @@ import org.json.JSONObject
 
 class ChargingDiscoveryUnavailable(val code: String) : IllegalStateException(code)
 
-/** One cached public place with its compatibility verdict. Availability
- * is always CACHED_UNKNOWN: an offline snapshot never claims live
- * AVAILABLE or a guaranteed fast charge. */
-data class DiscoveryRow(
-    val place: ChargingPlace,
-    val verdict: Compatibility,
-    val profile: String,
-    val sourceRevision: String,
-    val generation: Long,
-    val savedAtMillis: Long,
-)
-
-data class ChargingExplorePage(val rows: List<DiscoveryRow>, val nextOffset: Int?)
-
-data class PlaceDetail(
-    val place: ChargingPlace,
-    val profile: String,
-    val sourceRevision: String,
-    val generation: Long,
-    val savedAtMillis: Long,
-)
+typealias DiscoveryRow = com.anpfuel.application.usecase.charging.DiscoveryRow
+typealias ChargingExplorePage = com.anpfuel.application.usecase.charging.ChargingExplorePage
+typealias PlaceDetail = com.anpfuel.application.usecase.charging.PlaceDetail
 
 /** MAP-27 bounded corridor row: identity and provenance travel with the place; no live claim. */
 data class CorridorRow(
@@ -84,15 +67,15 @@ class ChargingDiscoveryRepository @Inject constructor(
     private val client: ChargingSnapshotHttpClient,
     private val dao: ChargingSnapshotDao,
     @javax.inject.Named("apiOrigin") private val environment: ApiEnvironment,
-) {
+) : ChargingDiscovery {
     private val origin: String = environment.origin
     private val pilotRefresh = Mutex()
     private val pilotRetryAfterMillis = mutableMapOf<String, Long>()
 
     companion object {
-        const val OCM_PROFILE = "ocm-br-20261021-v1"
-        const val OCM_LICENSE = "CC-BY-4.0 (provider metadata, attribution required)"
-        const val NATIONAL_PROFILE = NATIONAL_CHARGING_PROFILE
+        const val OCM_PROFILE = ChargingDiscovery.OCM_PROFILE
+        const val OCM_LICENSE = ChargingDiscovery.OCM_LICENSE
+        const val NATIONAL_PROFILE = ChargingDiscovery.NATIONAL_PROFILE
         private const val NATIONAL_LICENSE = "ODbL-1.0 and source-specific OCM provider terms"
         private const val PILOT_SOURCE = "Abastevo staging pilot; independently reviewed public site facts"
         private const val MT_PILOT_SOURCE = "ODbL-1.0; OpenStreetMap and Open Charge Map source attribution in pilot manifest"
@@ -102,7 +85,7 @@ class ChargingDiscoveryRepository @Inject constructor(
             "67c3d1f0-5898-54f0-bca3-689e9b48b099",
             "451a0ea1-2a8c-5ed3-98ae-a6d11753dbdb",
         )
-        const val PAGE_SIZE = 100
+        const val PAGE_SIZE = ChargingDiscovery.PAGE_SIZE
     }
 
     private val mtPilotIDs by lazy { pilotManifestIDs(MATO_GROSSO_PILOT_PROFILE, "mt-top10-pilot-v1.json") }
@@ -130,19 +113,19 @@ class ChargingDiscoveryRepository @Inject constructor(
         }
     }
 
-    suspend fun sorrisoPilotForMap(): StoredPackMeta? =
+    override suspend fun sorrisoPilotForMap(): StoredPackMeta? =
         pilotForMap(SORRISO_PILOT_PROFILE, PILOT_SOURCE)
 
-    suspend fun matoGrossoPilotForMap(): StoredPackMeta? =
+    override suspend fun matoGrossoPilotForMap(): StoredPackMeta? =
         pilotForMap(MATO_GROSSO_PILOT_PROFILE, MT_PILOT_SOURCE)
 
-    suspend fun matoGrossoNextTenForMap(): StoredPackMeta? =
+    override suspend fun matoGrossoNextTenForMap(): StoredPackMeta? =
         pilotForMap(MATO_GROSSO_NEXT_TEN_PROFILE, MT_PILOT_SOURCE)
 
-    suspend fun sorrisoSupplementForMap(): StoredPackMeta? =
+    override suspend fun sorrisoSupplementForMap(): StoredPackMeta? =
         pilotForMap(SORRISO_SUPPLEMENT_PROFILE, SUPPLEMENT_SOURCE)
 
-    suspend fun cuiabaSupplementForMap(): StoredPackMeta? =
+    override suspend fun cuiabaSupplementForMap(): StoredPackMeta? =
         pilotForMap(CUIABA_SUPPLEMENT_PROFILE, SUPPLEMENT_SOURCE)
 
     private suspend fun pilotForMap(profile: String, source: String): StoredPackMeta? {
@@ -168,12 +151,12 @@ class ChargingDiscoveryRepository @Inject constructor(
         }
     }
 
-    suspend fun refresh(
+    override suspend fun refresh(
         profile: String,
-        revision: String? = null,
-        baseGeneration: Long? = null,
-        licenseNote: String = OCM_LICENSE,
-        nowMillis: Long = Instant.now().toEpochMilli(),
+        revision: String?,
+        baseGeneration: Long?,
+        licenseNote: String,
+        nowMillis: Long,
     ): StoredPackMeta {
         val pilot = profile == SORRISO_PILOT_PROFILE || profile == MATO_GROSSO_PILOT_PROFILE ||
             profile == SORRISO_SUPPLEMENT_PROFILE || profile == CUIABA_SUPPLEMENT_PROFILE ||
@@ -290,7 +273,7 @@ class ChargingDiscoveryRepository @Inject constructor(
     }
 
     /** Continue at the next matching row, even across sparse raw windows. */
-    suspend fun explorePage(
+    override suspend fun explorePage(
         profile: String,
         generation: Long,
         connector: ChargingConnector?,
@@ -321,7 +304,7 @@ class ChargingDiscoveryRepository @Inject constructor(
         }
     }
 
-    suspend fun linkedToStation(stationId: String): List<PlaceDetail> {
+    override suspend fun linkedToStation(stationId: String): List<PlaceDetail> {
         val canonical = StationPageIdentity.parse(stationId) as? StationPageIdentity.Canonical ?: return emptyList()
         return dao.readLinkedPlaces(key(NATIONAL_PROFILE), canonical.stationId).mapNotNull { row ->
             val place = runCatching { ChargingSnapshotMapper.toDomain(row) }.getOrNull() ?: return@mapNotNull null
@@ -329,7 +312,7 @@ class ChargingDiscoveryRepository @Inject constructor(
         }
     }
 
-    suspend fun detail(placeId: String, profile: String, generation: Long?): PlaceDetail? {
+    override suspend fun detail(placeId: String, profile: String, generation: Long?): PlaceDetail? {
         val gen = generation ?: dao.findMeta(key(profile))?.generation ?: return null
         val meta = dao.findMeta(key(profile))?.takeIf { it.generation == gen } ?: return null
         val entity = dao.findPlace(placeId, profile, gen) ?: return null
@@ -355,7 +338,7 @@ class ChargingDiscoveryRepository @Inject constructor(
         }
     }
 
-    suspend fun generationMeta(profile: String): StoredPackMeta? {
+    override suspend fun generationMeta(profile: String): StoredPackMeta? {
         val meta = dao.findMeta(key(profile)) ?: return null
         return StoredPackMeta(
             key = meta.key, generation = meta.generation, profile = meta.profile,

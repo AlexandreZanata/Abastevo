@@ -1,5 +1,6 @@
 package com.anpfuel.data.repository
 
+import com.anpfuel.application.usecase.map.MobileDataUsage
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -17,7 +18,7 @@ import kotlinx.coroutines.flow.map
 @Singleton
 class NetworkConnectivityRepositoryImpl @Inject constructor(
     @ApplicationContext context: Context,
-) : NetworkConnectivityGateway {
+) : NetworkConnectivityGateway, MobileDataUsage {
 
     private val connectivityManager =
         context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -26,7 +27,7 @@ class NetworkConnectivityRepositoryImpl @Inject constructor(
         .map { it?.hasValidatedInternet() == true }
         .distinctUntilChanged()
 
-    fun observeUsesMobileData(): Flow<Boolean> = observeDefaultNetwork()
+    override fun observeUsesMobileData(): Flow<Boolean> = observeDefaultNetwork()
         .map {
             it != null && it.hasValidatedInternet() &&
                 it.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&

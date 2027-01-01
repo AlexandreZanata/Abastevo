@@ -27,4 +27,9 @@
     <string name="occurrence_global_section">Registros fonte-global</string>
     <string name="occurrence_filter_segment">Segmento</string>
     <string name="occurrence_filter_kind">Tipo de sujeito</string>
+    <string name="occurrence_refresh">Atualizar</string>
+    <string name="occurrence_load_more">Carregar mais</string>
+    <string name="occurrence_company">Empresa</string>
+    <string name="occurrence_person">Pessoa</string>
+    <string name="occurrence_other">Outro</string>
 </resources>

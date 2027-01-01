@@ -1,7 +1,7 @@
 package com.anpfuel.app.ui.driver.work
 
-import com.anpfuel.data.local.entity.DriverEarningEntity
-import com.anpfuel.data.local.entity.DriverReconciliationEntity
+import com.anpfuel.application.usecase.driver.DriverEarningRecord
+import com.anpfuel.application.usecase.driver.DriverReconciliationRecord
 import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -37,15 +37,15 @@ class DriverWorkCalculationTest {
         )
     }
 
-    private fun earning(day: LocalDate, net: Long?, platform: String = "UBER", zone: String = "America/Sao_Paulo"): DriverEarningEntity {
+    private fun earning(day: LocalDate, net: Long?, platform: String = "UBER", zone: String = "America/Sao_Paulo"): DriverEarningRecord {
         val from = day.atStartOfDay(ZoneId.of(zone)).toInstant().toEpochMilli()
-        return DriverEarningEntity(
+        return DriverEarningRecord(
             "local", "android", "$day-$platform", "car", platform, "SUMMARY", "BRL", from, from + 86_400_000, zone,
             "DETAILED", null, null, null, null, null, net, 1, "a".repeat(64), from,
         )
     }
 
-    private fun distance(day: LocalDate, metres: Long) = DriverReconciliationEntity(
+    private fun distance(day: LocalDate, metres: Long) = DriverReconciliationRecord(
         "local", "android", "car", day.toString(), "ODOMETER", metres, null, metres, null, null, false, 0,
     )
 }

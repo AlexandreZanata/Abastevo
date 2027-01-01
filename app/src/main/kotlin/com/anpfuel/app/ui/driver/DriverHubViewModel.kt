@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.application.usecase.premium.GetPremiumStatusUseCase
 import com.anpfuel.application.usecase.vehicle.ListVehiclesUseCase
-import com.anpfuel.data.repository.DriverLocalStore
+import com.anpfuel.application.usecase.driver.DriverWork
 import com.anpfuel.domain.model.Vehicle
 import com.anpfuel.domain.premium.PremiumStatusException
 import com.anpfuel.domain.valueobject.DomainId
@@ -40,7 +40,7 @@ class DriverHubViewModel @Inject constructor(
     private val listVehicles: ListVehiclesUseCase,
     private val premiumStatus: GetPremiumStatusUseCase,
     private val sessions: AuthSessionStore,
-    private val store: DriverLocalStore,
+    private val store: DriverWork,
 ) : ViewModel() {
     private val state = MutableStateFlow(DriverHubUiState())
     val uiState = state.asStateFlow()

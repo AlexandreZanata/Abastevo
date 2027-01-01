@@ -10,11 +10,11 @@ import com.anpfuel.data.map.MapDistribution
 import com.anpfuel.data.map.MapDistributionConfig
 import com.anpfuel.data.map.MapDownloadException
 import com.anpfuel.data.map.MapManifestVerifier
-import com.anpfuel.data.map.MapPackageRepository
+import com.anpfuel.application.usecase.map.OfflineMaps
 import com.anpfuel.data.map.MapPackageStore
 import com.anpfuel.data.map.PACKAGE_FAILED
 import com.anpfuel.data.map.PACKAGE_READY
-import com.anpfuel.data.map.VerifiedMapManifest
+import com.anpfuel.application.usecase.map.VerifiedMapCandidate
 import com.anpfuel.data.worker.MapDownloadScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -122,7 +122,7 @@ fun mapPackagePhase(status: String): MapPackagePhase = when (status) {
 class MapDownloadsViewModel @Inject constructor(
     private val config: MapDistributionConfig,
     private val distribution: MapDistribution,
-    private val repository: MapPackageRepository,
+    private val repository: OfflineMaps,
     private val store: MapPackageStore,
     private val work: MapWorkControl,
     private val preferences: com.anpfuel.domain.repository.UserPreferencesRepository,
@@ -233,7 +233,7 @@ class MapDownloadsViewModel @Inject constructor(
         }
     }
 
-    private suspend fun showCandidate(verified: VerifiedMapManifest) {
+    private suspend fun showCandidate(verified: VerifiedMapCandidate) {
         val rows = store.packages(verified.manifest.generation)
         val active = store.activeGeneration()
         val wifiOnly = requiresUnmetered(verified.manifest.generation)

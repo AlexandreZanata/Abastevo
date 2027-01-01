@@ -25,11 +25,14 @@ import com.anpfuel.app.ui.driver.driverTestVehicle
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.app.ui.typeWithoutKeyboard
 import com.anpfuel.application.portable.AuthSessionStore
+import com.anpfuel.application.usecase.driver.DriverPayoutRecord
+import com.anpfuel.application.usecase.driver.DriverShiftRecord
 import com.anpfuel.data.local.AnpFuelDatabase
 import com.anpfuel.data.local.entity.DriverPayoutEntity
 import com.anpfuel.data.local.entity.DriverShiftEntity
 import com.anpfuel.data.local.entity.DriverShiftGapEntity
 import com.anpfuel.data.repository.DriverLocalStore
+import com.anpfuel.data.repository.LocalDriverWork
 import com.anpfuel.domain.portable.PortableAuth
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -82,7 +85,17 @@ class DriverWorkScreenRoomTest {
         context.deleteDatabase(databaseName)
     }
 
-    private fun model(): DriverWorkViewModel = DriverWorkViewModel(store, sessions, context).also { models.add(it) }
+    // Derive expected values directly from the Room fixtures, independently of the adapter under test.
+    private fun DriverPayoutEntity.expectedPayout() = DriverPayoutRecord(
+        ownerAccount, origin, payoutId, vehicleId, occurredAtMillis, amountCentavos, kind, source, note, createdAtMillis,
+    )
+
+    private fun DriverShiftEntity.expectedShift() = DriverShiftRecord(
+        ownerAccount, origin, shiftId, vehicleId, timezone, state, version, lastBootId, lastElapsedMillis, lastUtcMillis,
+        activeMillis, manuallyReviewedMillis, startOdometerMetres, endOdometerMetres, createdAtMillis, updatedAtMillis,
+    )
+
+    private fun model(): DriverWorkViewModel = DriverWorkViewModel(LocalDriverWork(store), sessions, context).also { models.add(it) }
     private fun render(vm: DriverWorkViewModel, fontScale: Float = 1f) {
         compose.setContent {
             val density = LocalDensity.current
@@ -161,12 +174,12 @@ class DriverWorkScreenRoomTest {
         }
         val vm = model()
         render(vm)
-        assertEquals(listOf(first), vm.uiState.value.payouts)
+        assertEquals(listOf(first.expectedPayout()), vm.uiState.value.payouts)
         compose.runOnIdle { vm.load(second.vehicleId) }
-        waitFor(vm) { it.payouts == listOf(second) }
+        waitFor(vm) { it.payouts == listOf(second.expectedPayout()) }
         sessions.save(TestSessions.session("owner-b"))
         compose.runOnIdle { vm.load(vehicle) }
-        waitFor(vm) { it.payouts == listOf(otherOwner) }
+        waitFor(vm) { it.payouts == listOf(otherOwner.expectedPayout()) }
         assertTrue(runBlocking { unassigned in store.listPayouts("owner-a", "android") })
     }
 
@@ -198,11 +211,11 @@ class DriverWorkScreenRoomTest {
         compose.runOnIdle { vm.load(vehicle) }
         waitFor(vm) { it.shift == null && !it.loading }
         assertNull(runBlocking { store.currentShiftChecked("owner-b", "android") })
-        assertEquals(ownerAShift, runBlocking { store.findShift("owner-a", "android", ownerAShift.shiftId) })
+        assertEquals(ownerAShift, runBlocking { store.findShift("owner-a", "android", ownerAShift.shiftId)?.expectedShift() })
         compose.runOnIdle { vm.start(vehicle, "200") }
         waitFor(vm) { it.shift?.ownerAccount == "owner-b" }
         assertNotNull(runBlocking { store.findShift("owner-b", "android", vm.uiState.value.shift!!.shiftId) })
-        assertEquals(ownerAShift, runBlocking { store.findShift("owner-a", "android", ownerAShift.shiftId) })
+        assertEquals(ownerAShift, runBlocking { store.findShift("owner-a", "android", ownerAShift.shiftId)?.expectedShift() })
     }
 
     @Test fun changingOwnerRecoversThatOwnersPersistedRunningShift() {
@@ -303,7 +316,7 @@ class DriverWorkScreenRoomTest {
 
     @Test fun typedEstimateSurvivesRotationAndBackButNotAnotherAccount() {
         val drafts = DayEstimateDrafts()
-        fun page() = DriverWorkViewModel(store, sessions, context, drafts).also { models.add(it) }
+        fun page() = DriverWorkViewModel(LocalDriverWork(store), sessions, context, drafts).also { models.add(it) }
         val earned = context.getString(com.anpfuel.app.R.string.estimate_earned)
         val open = context.getString(com.anpfuel.app.R.string.estimate_today)
         var shown by mutableStateOf<DriverWorkViewModel?>(page())
@@ -399,7 +412,7 @@ class DriverWorkScreenRoomTest {
         val row = seedRemovedShift("PAUSED")
         val vm = model()
         compose.runOnIdle { vm.load(row.vehicleId) }
-        waitFor(vm) { it.shift == row }
+        waitFor(vm) { it.shift == row.expectedShift() }
         compose.runOnIdle {
             vm.resume(row.vehicleId)
             vm.startGps()
@@ -409,7 +422,7 @@ class DriverWorkScreenRoomTest {
             vm.end(vehicle, "101")
             vm.load(row.vehicleId)
         }
-        waitFor(vm) { !it.loading && it.shift == row }
+        waitFor(vm) { !it.loading && it.shift == row.expectedShift() }
         assertTrue(runBlocking { store.listPayouts("owner-a", "android").isEmpty() })
         assertTrue(runBlocking { store.listEarnings("owner-a", "android", row.vehicleId).isEmpty() })
         sessions.save(TestSessions.session("owner-b"))

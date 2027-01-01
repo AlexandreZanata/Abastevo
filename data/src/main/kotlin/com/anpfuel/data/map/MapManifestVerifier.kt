@@ -1,5 +1,6 @@
 package com.anpfuel.data.map
 
+import com.anpfuel.application.usecase.map.VerifiedMapCandidate
 import com.anpfuel.data.mapper.MapPoiCodec
 import com.anpfuel.domain.map.MapContractException
 import com.anpfuel.domain.map.NativeMapManifest
@@ -13,11 +14,11 @@ import java.util.Base64
 import org.json.JSONObject
 
 data class VerifiedMapManifest(
-    val manifest: NativeMapManifest,
+    override val manifest: NativeMapManifest,
     val manifestBytes: ByteArray,
     val manifestSha256: String,
     val keyId: String,
-)
+) : VerifiedMapCandidate
 
 class MapSignatureException(message: String, cause: Throwable? = null) : Exception(message, cause)
 

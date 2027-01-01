@@ -27,4 +27,9 @@
     <string name="occurrence_global_section">ソースグローバル記録</string>
     <string name="occurrence_filter_segment">セグメント</string>
     <string name="occurrence_filter_kind">主体種別</string>
+    <string name="occurrence_refresh">更新</string>
+    <string name="occurrence_load_more">さらに読み込む</string>
+    <string name="occurrence_company">企業</string>
+    <string name="occurrence_person">個人</string>
+    <string name="occurrence_other">その他</string>
 </resources>

@@ -1,13 +1,13 @@
 package com.anpfuel.app.ui.driver.work
 
-import com.anpfuel.data.local.entity.DriverShiftEntity
+import com.anpfuel.application.usecase.driver.DriverShiftRecord
 import com.anpfuel.domain.driver.DriverClock
 import com.anpfuel.domain.driver.DriverShiftAction
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class DriverWorkShiftTransitionTest {
-    private fun row() = DriverShiftEntity(
+    private fun row() = DriverShiftRecord(
         ownerAccount = "owner", origin = "android", shiftId = "s", vehicleId = "car", timezone = "America/Cuiaba",
         state = "RUNNING", version = 1, lastBootId = "boot-1", lastElapsedMillis = 1_000,
         lastUtcMillis = 10_000, activeMillis = 2_000, manuallyReviewedMillis = 0,

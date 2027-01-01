@@ -27,4 +27,9 @@
     <string name="occurrence_global_section">来源全局记录</string>
     <string name="occurrence_filter_segment">细分</string>
     <string name="occurrence_filter_kind">主体类型</string>
+    <string name="occurrence_refresh">刷新</string>
+    <string name="occurrence_load_more">加载更多</string>
+    <string name="occurrence_company">企业</string>
+    <string name="occurrence_person">个人</string>
+    <string name="occurrence_other">其他</string>
 </resources>

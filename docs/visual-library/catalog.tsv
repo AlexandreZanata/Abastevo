@@ -16258,3 +16258,5 @@ AV-015732	add	business-web	renderer	mountMaintenanceExpiries	business-web/src/ma
 AV-015733	add	business-web	renderer	mountMaintenanceExpiries.drawDocuments	business-web/src/maintenanceexpiries.ts
 AV-015734	add	business-web	renderer	mountMaintenanceExpiries.drawInsurance	business-web/src/maintenanceexpiries.ts
 AV-015735	add	business-web	renderer	mountMaintenance.trackedPanel.switchControl	business-web/src/maintenancepanel.ts
+AV-015736	add	android	compose	FuelingPlace	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fueling/FuelingScreen.kt
+AV-015737	add	android	compose	FuelingStationPicker	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fueling/FuelingScreen.kt

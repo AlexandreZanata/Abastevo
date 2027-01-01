@@ -1,5 +1,7 @@
 package com.anpfuel.data.repository
 
+import com.anpfuel.application.usecase.auth.OwnerErasure
+import com.anpfuel.application.usecase.auth.OwnerPurgeSummary
 import com.anpfuel.application.port.ContributionScopeProvider
 import com.anpfuel.application.portable.PhotoCache
 import com.anpfuel.data.local.dao.PhotoUploadSessionDao
@@ -34,11 +36,16 @@ class OwnerLocalErasure @Inject constructor(
     private val coinsExchanges: CoinsExchangeStore? = null,
     private val helpdeskErasure: HelpdeskLocalErasure = HelpdeskLocalErasure {},
     private val feedback: com.anpfuel.data.local.feedback.StationFeedbackVault? = null,
-) {
-    data class Report(val outboxPurged: Int, val sessionsPurged: Int, val cacheDeleted: Int,val qualityErased:Boolean=true)
+) : OwnerErasure {
+    data class Report(
+        override val outboxPurged: Int,
+        override val sessionsPurged: Int,
+        override val cacheDeleted: Int,
+        override val qualityErased: Boolean = true,
+    ) : OwnerPurgeSummary
 
     /** Current owner scope, or null when identity is unavailable. */
-    suspend fun currentScopeOrNull(): String? = try {
+    override suspend fun currentScopeOrNull(): String? = try {
         scopeProvider.currentScope().ownerScope.takeIf { it.isNotBlank() }
     } catch (_: Exception) {
         null
@@ -48,7 +55,7 @@ class OwnerLocalErasure @Inject constructor(
         return purgeScope(currentScopeOrNull() ?: return Report(0, 0, 0,qualityErased=false))
     }
 
-    suspend fun purgeScope(ownerScope: String): Report {
+    override suspend fun purgeScope(ownerScope: String): Report {
         if (ownerScope.isBlank()) return Report(0, 0, 0,qualityErased=false)
         val qualityErased=try {quality.eraseOwner(ownerScope)}catch(_:Exception){false}
         val feedbackErased = try { feedback?.erase(ownerScope) != false } catch (_: Exception) { false }

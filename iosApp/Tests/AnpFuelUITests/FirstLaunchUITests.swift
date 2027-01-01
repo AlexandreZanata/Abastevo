@@ -968,6 +968,13 @@ final class FirstLaunchUITests: XCTestCase {
         page("contributions", tab: "profile", ["android.profile_tool_contributions_title"], in: app)
         page("games", tab: "profile", ["android.games_title"], in: app, parts: 2)
         page("games-2048", tab: "profile", ["android.games_title", "android.game_tiles_title"], in: app)
+        for identifier in ["game_help", "game_options"] {
+            let control = app.buttons[identifier].firstMatch
+            XCTAssertTrue(control.waitForExistence(timeout: 5), identifier)
+            XCTAssertTrue(control.isHittable, identifier)
+            XCTAssertGreaterThanOrEqual(control.frame.width, 48, identifier)
+            XCTAssertGreaterThanOrEqual(control.frame.height, 48, identifier)
+        }
         page("games-cargo", tab: "profile", ["android.games_title", "android.game_cargo_title"], in: app)
         page("games-solitaire", tab: "profile", ["android.games_title", "android.game_solitaire_title"], in: app)
         page("games-checkers", tab: "profile", ["android.games_title", "android.game_checkers_title"], in: app)

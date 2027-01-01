@@ -1,6 +1,7 @@
 package com.anpfuel.app.ui.occurrence
 
-import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,7 +25,7 @@ import com.anpfuel.app.ui.designsystem.ModalBottomSheet
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun OccurrenceExplorerScreen(
     onBack: () -> Unit,
@@ -35,7 +36,7 @@ fun OccurrenceExplorerScreen(
     val list = rememberLazyListState()
     var showSheet by rememberSaveable { mutableStateOf(false) }
     var timeline by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(state.items.firstOrNull()?.id) { if (state.items.isNotEmpty()) list.scrollToItem(0) }
+    LaunchedEffect(state.filter) { list.scrollToItem(0) }
     if (showSheet) {
         ModalBottomSheet(onDismissRequest = { showSheet = false }) {
             OccurrenceFilterSheet(
@@ -52,7 +53,13 @@ fun OccurrenceExplorerScreen(
                 if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (state.unavailable) {
                     Text(stringResource(R.string.occurrence_unavailable))
-                    OutlinedButton(onClick = viewModel::refresh, enabled = !state.loading) { Text(stringResource(R.string.occurrence_retry)) }
+                }
+                OutlinedButton(
+                    onClick = viewModel::refresh,
+                    enabled = !state.loading && !state.loadingMore,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(if (state.unavailable) R.string.occurrence_retry else R.string.occurrence_refresh))
                 }
                 if (state.stale) Text(stringResource(R.string.occurrence_stale), color = MaterialTheme.colorScheme.error)
                 state.coverage?.let { coverage ->
@@ -60,7 +67,10 @@ fun OccurrenceExplorerScreen(
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!state.filter.isEmpty()) {
+                    Text(filterSummary(state.filter), style = MaterialTheme.typography.bodyMedium)
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { showSheet = true }) { Text(stringResource(R.string.occurrence_filter_type)) }
                     FilterChip(selected = timeline, onClick = { timeline = !timeline }, label = { Text(stringResource(R.string.occurrence_timeline)) })
                     if (!state.filter.isEmpty()) {
@@ -80,19 +90,19 @@ fun OccurrenceExplorerScreen(
                             modifier = Modifier.semantics { heading() },
                         )
                     }
-                    items(section.items, key = { it.id }) { record ->
+                    items(section.items, key = { it.id }, contentType = { "occurrence" }) { record ->
                         OccurrenceCard(record, onDetail)
                     }
                 }
             } else {
-                items(state.items, key = { it.id }) { record ->
+                items(state.items, key = { it.id }, contentType = { "occurrence" }) { record ->
                     OccurrenceCard(record, onDetail)
                 }
             }
             if (state.cursor != null) {
                 item {
-                    OutlinedButton(onClick = viewModel::nextPage, enabled = !state.loadingMore, modifier = Modifier.fillMaxWidth()) {
-                        if (state.loadingMore) CircularProgressIndicator(Modifier.size(16.dp)) else Text(stringResource(R.string.occurrence_retry))
+                    OutlinedButton(onClick = viewModel::nextPage, enabled = !state.loading && !state.loadingMore, modifier = Modifier.fillMaxWidth()) {
+                        if (state.loadingMore) CircularProgressIndicator(Modifier.size(16.dp)) else Text(stringResource(R.string.occurrence_load_more))
                     }
                 }
             }
@@ -101,26 +111,43 @@ fun OccurrenceExplorerScreen(
 }
 
 @Composable
+private fun subjectName(kind: String): String = stringResource(
+    when (kind) {
+        "company-shaped" -> R.string.occurrence_company
+        "personal-shaped" -> R.string.occurrence_person
+        else -> R.string.occurrence_other
+    },
+)
+
+@Composable
+private fun filterSummary(filter: OccurrenceFilter): String =
+    listOfNotNull(
+        filter.uf, filter.segment, filter.subjectKind?.let { subjectName(it) },
+        filter.fromDay, filter.toDay,
+    ).joinToString(" · ")
+
+@Composable
 private fun OccurrenceCard(record: com.anpfuel.domain.occurrence.OccurrenceRecord, onDetail: (String) -> Unit) {
-    ElevatedCard(
+    val fill = MaterialTheme.colorScheme.surfaceContainerLow
+    Card(
         onClick = { onDetail(record.id) },
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(
-                border = AnpContainerDefaults.borderStroke(MaterialTheme.colorScheme.surfaceContainerLow),
-                shape = CardDefaults.shape,
-            ),
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = fill),
+        shape = AnpContainerDefaults.containerShape(),
+        border = AnpContainerDefaults.borderStroke(fill),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.occurrence_action_label), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             Text(record.result, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
-            Text(stringResource(R.string.occurrence_document_day, record.documentDay), style = MaterialTheme.typography.bodySmall)
-            Text(record.municipality + " · " + record.uf, style = MaterialTheme.typography.bodySmall)
+            Text(
+                stringResource(R.string.occurrence_document_day, record.documentDay) + "\n" + record.municipality + " · " + record.uf,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun OccurrenceFilterSheet(
     filter: OccurrenceFilter,
@@ -130,27 +157,27 @@ private fun OccurrenceFilterSheet(
     var uf by rememberSaveable { mutableStateOf(filter.uf) }
     var segment by rememberSaveable { mutableStateOf(filter.segment) }
     var kind by rememberSaveable { mutableStateOf(filter.subjectKind) }
-    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.occurrence_filter_type), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.occurrence_filter_uf))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = uf == null, onClick = { uf = null }, label = { Text("BR") })
             listOf("SP", "RJ", "DF").forEach { code ->
                 FilterChip(selected = uf == code, onClick = { uf = code }, label = { Text(code) })
             }
         }
         Text(stringResource(R.string.occurrence_filter_segment))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = segment == null, onClick = { segment = null }, label = { Text(stringResource(R.string.occurrence_all)) })
             listOf("Revenda de Combustíveis", "Revenda de GLP").forEach { option ->
                 FilterChip(selected = segment == option, onClick = { segment = option }, label = { Text(option) })
             }
         }
         Text(stringResource(R.string.occurrence_filter_kind))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = kind == null, onClick = { kind = null }, label = { Text(stringResource(R.string.occurrence_all)) })
             listOf("company-shaped", "personal-shaped", "other").forEach { option ->
-                FilterChip(selected = kind == option, onClick = { kind = option }, label = { Text(option) })
+                FilterChip(selected = kind == option, onClick = { kind = option }, label = { Text(subjectName(option)) })
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

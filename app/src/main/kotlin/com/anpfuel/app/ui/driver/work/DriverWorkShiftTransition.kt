@@ -1,7 +1,7 @@
 package com.anpfuel.app.ui.driver.work
 
-import com.anpfuel.data.local.entity.DriverShiftEntity
-import com.anpfuel.data.local.entity.DriverShiftGapEntity
+import com.anpfuel.application.usecase.driver.DriverShiftRecord
+import com.anpfuel.application.usecase.driver.DriverShiftGapRecord
 import com.anpfuel.domain.driver.DriverClock
 import com.anpfuel.domain.driver.DriverClockPolicy
 import com.anpfuel.domain.driver.DriverShift
@@ -15,14 +15,14 @@ internal object DriverWorkShiftTransition {
     private val policy = DriverClockPolicy(60_000, 1_000)
 
     fun apply(
-        row: DriverShiftEntity,
-        gaps: List<DriverShiftGapEntity>,
+        row: DriverShiftRecord,
+        gaps: List<DriverShiftGapRecord>,
         action: DriverShiftAction,
         clock: DriverClock,
         operationId: String,
         gapId: String? = null,
         reviewedWorkMillis: Long? = null,
-    ): Pair<DriverShiftEntity, List<DriverShiftGapEntity>> {
+    ): Pair<DriverShiftRecord, List<DriverShiftGapRecord>> {
         val last = DriverClock(requireNotNull(row.lastBootId), requireNotNull(row.lastElapsedMillis), requireNotNull(row.lastUtcMillis))
         val shift = DriverShift(
             id = row.shiftId, owner = row.ownerAccount, origin = row.origin, vehicle = row.vehicleId,
@@ -37,7 +37,7 @@ internal object DriverWorkShiftTransition {
         val next = shift.apply(DriverShiftCommand(operationId, action, row.version, clock, gapId = gapId, reviewedWorkMillis = reviewedWorkMillis), policy).shift
         val mapped = next.gaps.map { gap ->
             val original = gaps.firstOrNull { it.gapId == gap.id }
-            DriverShiftGapEntity(
+            DriverShiftGapRecord(
                 row.ownerAccount, row.origin, row.shiftId, gap.id, gap.reason,
                 gap.previous.bootId, gap.previous.elapsedMillis, gap.previous.utcMillis,
                 gap.next.bootId, gap.next.elapsedMillis, gap.next.utcMillis,

@@ -1,5 +1,8 @@
 package com.anpfuel.data.map
 
+import com.anpfuel.application.usecase.map.MapGenerationLease
+import com.anpfuel.application.usecase.map.MapPublication
+import com.anpfuel.application.usecase.map.OfflineMaps
 import com.anpfuel.data.local.map.MapGenerationEntity
 import com.anpfuel.data.local.map.MapPackageEntity
 import com.anpfuel.domain.map.MapContractException
@@ -82,7 +85,7 @@ open class MapPackageRepository(
     private val activationObserver: MapActivationObserver = MapActivationObserver.None,
     /** Elapsed time for progress pacing; never the wall clock, which can jump. */
     private val monotonicMillis: () -> Long = { System.nanoTime() / 1_000_000 },
-) {
+) : OfflineMaps, MapGenerationLease {
     private val publishMutex = Mutex()
     private val leaseLock = Any()
     private val generationLeases = mutableMapOf<String, Int>()
@@ -99,13 +102,13 @@ open class MapPackageRepository(
         return AutoCloseable { activationListeners.remove(listener) }
     }
 
-    fun acquireGenerationLease(generation: String) {
+    override fun acquireGenerationLease(generation: String) {
         synchronized(leaseLock) {
             generationLeases[generation] = (generationLeases[generation] ?: 0) + 1
         }
     }
 
-    fun releaseGenerationLease(generation: String) {
+    override fun releaseGenerationLease(generation: String) {
         synchronized(leaseLock) {
             val current = generationLeases[generation] ?: return
             if (current <= 1) {
@@ -183,7 +186,7 @@ open class MapPackageRepository(
      * platform Ed25519 provider). Unknown key ids and wrong key sizes fail
      * closed before any row is written.
      */
-    open suspend fun importManifest(
+    open override suspend fun importManifest(
         envelopeJson: String,
         trustedKeys: Map<String, ByteArray>,
     ): VerifiedMapManifest = onIo {
@@ -286,12 +289,12 @@ open class MapPackageRepository(
     }
 
     data class MapPublishedState(
-        val generation: String,
+        override val generation: String,
         val version: String,
         val expected: Int,
         val published: Int,
-    ) {
-        val complete: Boolean get() = expected > 0 && published == expected
+    ) : MapPublication {
+        override val complete: Boolean get() = expected > 0 && published == expected
     }
 
     /**
@@ -299,7 +302,7 @@ open class MapPackageRepository(
      * Reuses verified stamps for unchanged files during UI polling while
      * recovering any uncommitted crash state first.
      */
-    open suspend fun publishedState(forceVerify: Boolean = false): MapPublishedState? = onIo {
+    open override suspend fun publishedState(forceVerify: Boolean): MapPublishedState? = onIo {
         publishMutex.withLock {
             recoverUncommittedPublishLocked()
             val active = store.activeGeneration() ?: return@withLock null
@@ -330,7 +333,7 @@ open class MapPackageRepository(
         } == true
     }
 
-    suspend fun deleteGeneration(generation: String): Boolean = onIo {
+    override suspend fun deleteGeneration(generation: String): Boolean = onIo {
         publishMutex.withLock {
             if (store.activeGeneration()?.generation == generation) return@withLock false
             if (hasGenerationLease(generation)) return@withLock false

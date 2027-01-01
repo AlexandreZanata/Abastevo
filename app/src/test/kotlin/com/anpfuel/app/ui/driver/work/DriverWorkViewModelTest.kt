@@ -2,10 +2,10 @@ package com.anpfuel.app.ui.driver.work
 
 import androidx.lifecycle.viewModelScope
 import com.anpfuel.application.portable.AuthSessionStore
-import com.anpfuel.data.local.entity.DriverMaintenanceEntity
-import com.anpfuel.data.local.entity.DriverPayoutEntity
-import com.anpfuel.data.local.entity.DriverShiftEntity
-import com.anpfuel.data.repository.DriverLocalStore
+import com.anpfuel.application.usecase.driver.DriverMaintenanceRecord
+import com.anpfuel.application.usecase.driver.DriverPayoutRecord
+import com.anpfuel.application.usecase.driver.DriverShiftRecord
+import com.anpfuel.application.usecase.driver.DriverWork
 import com.anpfuel.domain.driver.DayInput
 import com.anpfuel.domain.portable.PortableAuth
 import io.mockk.coEvery
@@ -31,16 +31,16 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class DriverWorkViewModelTest {
     private val dispatcher = StandardTestDispatcher()
-    private val store = mockk<DriverLocalStore>()
+    private val store = mockk<DriverWork>()
     private val sessions = mockk<AuthSessionStore>()
     private val session = PortableAuth.Session("family", "owner-a", "synthetic", "synthetic", 0, 0)
-    private val payout = DriverPayoutEntity(
+    private val payout = DriverPayoutRecord(
         ownerAccount = "owner-a", origin = "android", payoutId = "first", vehicleId = "car-a",
         occurredAtMillis = 1, amountCentavos = 10_000, kind = "PAYOUT", source = "manual",
         note = null, createdAtMillis = 1,
     )
     private lateinit var vm: DriverWorkViewModel
-    private val removedShift = DriverShiftEntity(
+    private val removedShift = DriverShiftRecord(
         ownerAccount = "owner-a", origin = "android", shiftId = "old", vehicleId = "removed",
         timezone = "America/Cuiaba", state = "PAUSED", version = 2, lastBootId = "boot",
         lastElapsedMillis = 100, lastUtcMillis = 100, activeMillis = 100, manuallyReviewedMillis = 0,
@@ -166,17 +166,17 @@ class DriverWorkViewModelTest {
     }
 
     @Test fun `each plan records its own service and refuses a reading that is not a number`() {
-        fun plan(id: String, kind: String) = DriverMaintenanceEntity(
+        fun plan(id: String, kind: String) = DriverMaintenanceRecord(
             "owner-a", "android", "car-a", id, kind, 10_000_000, null, 42_000_000, null, 52_000_000, null, 42_000_000, null, 1,
         )
-        val saved = mutableListOf<DriverMaintenanceEntity>()
+        val saved = mutableListOf<DriverMaintenanceRecord>()
         coEvery { store.listMaintenance("owner-a", "android", "car-a") } returns listOf(plan("1", "OIL"), plan("2", "TIRES"))
         coEvery { store.saveMaintenance(capture(saved)) } returns Unit
         load("car-a")
         val tires = vm.uiState.value.maintenance.last()
         vm.markService("car-a", tires, "50 mil")
         dispatcher.scheduler.runCurrent()
-        assertEquals(emptyList<DriverMaintenanceEntity>(), saved)
+        assertEquals(emptyList<DriverMaintenanceRecord>(), saved)
         assertEquals("Km do serviço inválido.", vm.uiState.value.message)
         vm.markService("car-a", tires, "51000")
         dispatcher.scheduler.runCurrent()
@@ -208,7 +208,7 @@ class DriverWorkViewModelTest {
     }
 
     @Test fun `a late result cannot replace the new account with a removed vehicle shift`() {
-        val result = CompletableDeferred<DriverShiftEntity?>()
+        val result = CompletableDeferred<DriverShiftRecord?>()
         coEvery { store.currentShiftChecked("owner-a", "android") } coAnswers { result.await() }
         load("removed")
         every { sessions.load() } returns session.copy(accountId = "owner-b")
@@ -262,7 +262,7 @@ class DriverWorkViewModelTest {
     @Test fun `saving a payout refreshes only the matching vehicle and preserves exact centavos`() {
         load("car-a")
         coEvery { store.savePayout(any()) } coAnswers {
-            val saved = firstArg<DriverPayoutEntity>()
+            val saved = firstArg<DriverPayoutRecord>()
             coEvery { store.listPayouts("owner-a", "android") } returns listOf(saved, payout.copy(vehicleId = "car-b"))
         }
         vm.savePayout("car-a", "12,34", "PAYOUT")

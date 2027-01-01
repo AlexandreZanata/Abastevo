@@ -27,4 +27,9 @@
     <string name="occurrence_global_section">Globale Quelleneinträge</string>
     <string name="occurrence_filter_segment">Segment</string>
     <string name="occurrence_filter_kind">Subjektart</string>
+    <string name="occurrence_refresh">Aktualisieren</string>
+    <string name="occurrence_load_more">Mehr laden</string>
+    <string name="occurrence_company">Unternehmen</string>
+    <string name="occurrence_person">Person</string>
+    <string name="occurrence_other">Sonstige</string>
 </resources>

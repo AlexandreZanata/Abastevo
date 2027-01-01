@@ -3,8 +3,8 @@ package com.anpfuel.app.ui.driver
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.application.usecase.premium.GetPremiumStatusUseCase
 import com.anpfuel.application.usecase.vehicle.ListVehiclesUseCase
-import com.anpfuel.data.local.entity.DriverShiftEntity
-import com.anpfuel.data.repository.DriverLocalStore
+import com.anpfuel.application.usecase.driver.DriverShiftRecord
+import com.anpfuel.application.usecase.driver.DriverWork
 import com.anpfuel.domain.model.Vehicle
 import com.anpfuel.domain.portable.PortableAuth
 import com.anpfuel.domain.premium.PremiumState
@@ -40,7 +40,7 @@ class DriverHubViewModelTest {
     private val vehicles = mockk<ListVehiclesUseCase>()
     private val premium = mockk<GetPremiumStatusUseCase>()
     private val sessions = mockk<AuthSessionStore>()
-    private val store = mockk<DriverLocalStore>()
+    private val store = mockk<DriverWork>()
     private val session = PortableAuth.Session("fam", "acct", "token", "refresh", Long.MAX_VALUE, Long.MAX_VALUE)
     private val active = PremiumStatus(
         policyVersion = 1, state = PremiumState.ACTIVE, reason = "verified",
@@ -65,7 +65,7 @@ class DriverHubViewModelTest {
         return DriverHubViewModel(vehicles, premium, sessions, store)
     }
 
-    private fun openShift(owner: String = "acct", id: String = car.id.value) = DriverShiftEntity(
+    private fun openShift(owner: String = "acct", id: String = car.id.value) = DriverShiftRecord(
         owner, "android", "shift", id, "UTC", "PAUSED", 2L,
         "boot", 3000L, 5000L, 1000L, 0L, 0L, null, 0L, 5000L,
     )

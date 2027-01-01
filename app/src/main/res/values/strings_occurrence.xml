@@ -27,4 +27,9 @@
     <string name="occurrence_global_section">Source-wide records</string>
     <string name="occurrence_filter_segment">Segment</string>
     <string name="occurrence_filter_kind">Subject type</string>
+    <string name="occurrence_refresh">Refresh</string>
+    <string name="occurrence_load_more">Load more</string>
+    <string name="occurrence_company">Company</string>
+    <string name="occurrence_person">Person</string>
+    <string name="occurrence_other">Other</string>
 </resources>

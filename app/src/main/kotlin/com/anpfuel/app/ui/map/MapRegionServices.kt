@@ -6,11 +6,11 @@ import android.net.NetworkCapabilities
 import com.anpfuel.data.map.MapDistribution
 import com.anpfuel.data.map.MapDistributionConfig
 import com.anpfuel.data.map.MapManifestVerifier
-import com.anpfuel.data.map.MapPackageRepository
+import com.anpfuel.application.usecase.map.OfflineMaps
 import com.anpfuel.data.map.MapPackageStore
 import com.anpfuel.data.map.MapRegionDismissalStore
 import com.anpfuel.data.map.MapRegionResolver
-import com.anpfuel.data.repository.NetworkConnectivityRepositoryImpl
+import com.anpfuel.application.usecase.map.MobileDataUsage
 import com.anpfuel.domain.map.MapRegionCatalog
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.ConcurrentHashMap
@@ -87,8 +87,8 @@ class DefaultMapRegionServices @Inject constructor(
     private val config: MapDistributionConfig,
     private val distribution: MapDistribution,
     private val store: MapPackageStore,
-    private val repository: MapPackageRepository,
-    private val connectivity: NetworkConnectivityRepositoryImpl,
+    private val repository: OfflineMaps,
+    private val connectivity: MobileDataUsage,
 ) : MapRegionServices {
     override val downloadsConfigured: Boolean get() = config.configured
 

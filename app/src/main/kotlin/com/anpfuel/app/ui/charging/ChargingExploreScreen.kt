@@ -42,8 +42,8 @@ import com.anpfuel.app.ui.designsystem.FilterChip
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.designsystem.TextButton
 import com.anpfuel.app.ui.theme.AnpFuelTheme
-import com.anpfuel.data.repository.DiscoveryRow
-import com.anpfuel.data.repository.PlaceDetail
+import com.anpfuel.application.usecase.charging.DiscoveryRow
+import com.anpfuel.application.usecase.charging.PlaceDetail
 import com.anpfuel.domain.charging.ChargingAccess
 import com.anpfuel.domain.charging.ChargingSnapshotAge
 import com.anpfuel.domain.charging.ChargingConnector

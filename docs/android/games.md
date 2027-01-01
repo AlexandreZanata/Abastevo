@@ -55,7 +55,9 @@ the page, the resting finger adds no move when it lifts. In Carga Certa both han
 play at the same time, so a tap of up to 400 milliseconds on the truck still turns the
 piece while a button is used. At the end of 2048, the result includes the score. At a
 Carga Certa pause, the screen reader can read the falling piece and all nine column
-heights.
+heights. The iPhone help and settings controls keep their 40-point artwork inside
+a 48 by 48 point rectangular touch area. The 2048 screen check measures the
+accessible frames and tests that both buttons are hittable.
 
 **B-BR-GAME-07 · Table.** The table is drawn on a page 412 units wide and scaled to
 the room it gets, at most 1.6 times. To keep the title it may shrink to 90 percent of

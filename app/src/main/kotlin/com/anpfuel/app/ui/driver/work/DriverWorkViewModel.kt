@@ -8,19 +8,19 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anpfuel.application.portable.AuthSessionStore
-import com.anpfuel.data.local.entity.DriverCostSettingEntity
-import com.anpfuel.data.local.entity.DriverDistanceEntity
-import com.anpfuel.data.local.entity.DriverEarningEntity
-import com.anpfuel.data.local.entity.DriverEarningRevisionEntity
-import com.anpfuel.data.local.entity.DriverGoalEntity
-import com.anpfuel.data.local.entity.DriverLocalCommandEntity
-import com.anpfuel.data.local.entity.DriverMaintenanceEntity
-import com.anpfuel.data.local.entity.DriverReconciliationEntity
-import com.anpfuel.data.local.entity.DriverPayoutEntity
-import com.anpfuel.data.local.entity.DriverShiftEntity
-import com.anpfuel.data.local.entity.DriverShiftGapEntity
+import com.anpfuel.application.usecase.driver.DriverCostSettingRecord
+import com.anpfuel.application.usecase.driver.DriverDistanceRecord
+import com.anpfuel.application.usecase.driver.DriverEarningRecord
+import com.anpfuel.application.usecase.driver.DriverEarningRevisionRecord
+import com.anpfuel.application.usecase.driver.DriverGoalRecord
+import com.anpfuel.application.usecase.driver.DriverLocalCommandRecord
+import com.anpfuel.application.usecase.driver.DriverMaintenanceRecord
+import com.anpfuel.application.usecase.driver.DriverReconciliationRecord
+import com.anpfuel.application.usecase.driver.DriverPayoutRecord
+import com.anpfuel.application.usecase.driver.DriverShiftRecord
+import com.anpfuel.application.usecase.driver.DriverShiftGapRecord
 import com.anpfuel.data.local.preferences.DriverDayStore
-import com.anpfuel.data.repository.DriverLocalStore
+import com.anpfuel.application.usecase.driver.DriverWork
 import com.anpfuel.domain.driver.DriverClock
 import com.anpfuel.domain.driver.DriverDayEarnings
 import com.anpfuel.domain.driver.DriverShiftAction
@@ -45,18 +45,18 @@ import kotlinx.coroutines.delay
 
 data class DriverWorkState(
     val loading: Boolean = true,
-    val shift: DriverShiftEntity? = null,
+    val shift: DriverShiftRecord? = null,
     val shiftBlocked: Boolean = false,
     val vehicleRemoved: Boolean = false,
     val removedShiftClosed: Boolean = false,
-    val gaps: List<DriverShiftGapEntity> = emptyList(),
-    val earnings: List<DriverEarningEntity> = emptyList(),
-    val payouts: List<DriverPayoutEntity> = emptyList(),
-    val distances: List<DriverDistanceEntity> = emptyList(),
-    val cost: DriverCostSettingEntity? = null,
-    val reconciliations: List<DriverReconciliationEntity> = emptyList(),
-    val goals: List<DriverGoalEntity> = emptyList(),
-    val maintenance: List<DriverMaintenanceEntity> = emptyList(),
+    val gaps: List<DriverShiftGapRecord> = emptyList(),
+    val earnings: List<DriverEarningRecord> = emptyList(),
+    val payouts: List<DriverPayoutRecord> = emptyList(),
+    val distances: List<DriverDistanceRecord> = emptyList(),
+    val cost: DriverCostSettingRecord? = null,
+    val reconciliations: List<DriverReconciliationRecord> = emptyList(),
+    val goals: List<DriverGoalRecord> = emptyList(),
+    val maintenance: List<DriverMaintenanceRecord> = emptyList(),
     val message: String? = null,
     val activeMillis: Long = 0,
 )
@@ -66,7 +66,7 @@ data class DriverDayRate(val day: LocalDate, val centavosPerKm: Long)
 
 @HiltViewModel
 class DriverWorkViewModel @Inject constructor(
-    private val store: DriverLocalStore,
+    private val store: DriverWork,
     private val sessions: AuthSessionStore,
     @ApplicationContext private val context: Context,
     private val drafts: DayEstimateDrafts = DayEstimateDrafts(),
@@ -211,7 +211,7 @@ class DriverWorkViewModel @Inject constructor(
                 if (!canRecord(vehicleId, ownerAtStart)) return@launch
                 val now = clock()
                 val id = UUID.randomUUID().toString()
-                val row = DriverShiftEntity(
+                val row = DriverShiftRecord(
                     ownerAtStart, origin, id, vehicleId, ZoneId.systemDefault().id, "RUNNING", 1,
                     now.bootId, now.elapsedMillis, now.utcMillis, 0, 0, null, null, now.utcMillis, now.utcMillis,
                 ).copy(startOdometerMetres = metres)
@@ -326,12 +326,12 @@ class DriverWorkViewModel @Inject constructor(
                 return@saveForVehicle false
             }
             val id = UUID.randomUUID().toString()
-            val revision = DriverEarningRevisionEntity(account, origin, id, 1, "{}", "a".repeat(64), System.currentTimeMillis())
-            val earning = DriverEarningEntity(
+            val revision = DriverEarningRevisionRecord(account, origin, id, 1, "{}", "a".repeat(64), System.currentTimeMillis())
+            val earning = DriverEarningRecord(
                 account, origin, id, vehicleId, platform, "SUMMARY", "BRL", day, end, ZoneId.systemDefault().id,
                 "DETAILED", null, fees, tips, null, null, net, 1, "a".repeat(64), System.currentTimeMillis(),
             )
-            val command = DriverLocalCommandEntity(account, origin, UUID.randomUUID().toString(), "EARNING_SAVE", "a".repeat(64), 0, "PENDING", 0, 0, null, 0, System.currentTimeMillis())
+            val command = DriverLocalCommandRecord(account, origin, UUID.randomUUID().toString(), "EARNING_SAVE", "a".repeat(64), 0, "PENDING", 0, 0, null, 0, System.currentTimeMillis())
             store.saveEarning(earning, revision, command)
             true
         }
@@ -343,7 +343,7 @@ class DriverWorkViewModel @Inject constructor(
         saveForVehicle(vehicleId) { account ->
             val now = System.currentTimeMillis()
             store.savePayout(
-                DriverPayoutEntity(account, origin, UUID.randomUUID().toString(), vehicleId, now, amount, kind, "manual", null, now),
+                DriverPayoutRecord(account, origin, UUID.randomUUID().toString(), vehicleId, now, amount, kind, "manual", null, now),
             )
             true
         }
@@ -353,7 +353,7 @@ class DriverWorkViewModel @Inject constructor(
         val amount = amountInput.takeIf { it.isNotBlank() }?.let { parseMoney(it) ?: return fail("Custo inválido.") }
         val personal = personalInput.toIntOrNull()?.takeIf { it in 0..100 } ?: return fail("Fração pessoal inválida.")
         saveForVehicle(vehicleId) { account ->
-            store.saveCostSetting(DriverCostSettingEntity(account, origin, vehicleId, ownership, amount, personal, LocalDate.now().toString(), System.currentTimeMillis()))
+            store.saveCostSetting(DriverCostSettingRecord(account, origin, vehicleId, ownership, amount, personal, LocalDate.now().toString(), System.currentTimeMillis()))
             true
         }
     }
@@ -366,7 +366,7 @@ class DriverWorkViewModel @Inject constructor(
         val personal = personalKm.takeIf { it.isNotBlank() }?.let { parseKm(it) ?: return fail("Km pessoal inválido.") }
         val empty = if (personal != null && paid <= odo && (paid + personal) <= odo) odo - paid - personal else null
         saveForVehicle(vehicleId) { account ->
-            store.saveReconciliation(DriverReconciliationEntity(
+            store.saveReconciliation(DriverReconciliationRecord(
                 account, origin, vehicleId, LocalDate.now().toString(), basis, odo, gps, paid, empty, personal,
                 empty != null, System.currentTimeMillis(),
             ))
@@ -377,7 +377,7 @@ class DriverWorkViewModel @Inject constructor(
     fun saveGoal(vehicleId: String, period: String, metric: String, targetInput: String) {
         val target = parseMoney(targetInput) ?: return fail("Meta inválida.")
         saveForVehicle(vehicleId) { account ->
-            store.saveGoal(DriverGoalEntity(account, origin, vehicleId, UUID.randomUUID().toString(), period, metric, target, true, System.currentTimeMillis()))
+            store.saveGoal(DriverGoalRecord(account, origin, vehicleId, UUID.randomUUID().toString(), period, metric, target, true, System.currentTimeMillis()))
             true
         }
     }
@@ -389,7 +389,7 @@ class DriverWorkViewModel @Inject constructor(
         if (intervalKm == null && intervalDays == null) return fail("Informe km ou dias.")
         val today = LocalDate.now()
         saveForVehicle(vehicleId) { account ->
-            store.saveMaintenance(DriverMaintenanceEntity(
+            store.saveMaintenance(DriverMaintenanceRecord(
                 account, origin, vehicleId, UUID.randomUUID().toString(), kind, intervalKm, intervalDays,
                 baseline, today.toString(), baseline?.let { intervalKm?.let { km -> it + km } }, intervalDays?.let { today.plusDays(it).toString() },
                 baseline, today.toString(), System.currentTimeMillis(),
@@ -398,7 +398,7 @@ class DriverWorkViewModel @Inject constructor(
         }
     }
 
-    fun markService(vehicleId: String, item: DriverMaintenanceEntity, kmInput: String) {
+    fun markService(vehicleId: String, item: DriverMaintenanceRecord, kmInput: String) {
         val km = if (kmInput.isBlank()) item.lastServiceKm else parseKm(kmInput) ?: return fail("Km do serviço inválido.")
         val today = LocalDate.now()
         saveForVehicle(vehicleId) { account ->
@@ -429,7 +429,7 @@ class DriverWorkViewModel @Inject constructor(
         fun recordedResult(earned: Long, cost: Long): Long = earned - cost
 
         /** Earnings per km of the day of the last saved distance (B-BR-DRV-15). */
-        fun dayEarnings(earnings: List<DriverEarningEntity>, distance: DriverReconciliationEntity?): DriverDayRate? {
+        fun dayEarnings(earnings: List<DriverEarningRecord>, distance: DriverReconciliationRecord?): DriverDayRate? {
             val day = distance?.let { runCatching { LocalDate.parse(it.day) }.getOrNull() } ?: return null
             val net = earnings.filter { row ->
                 runCatching { Instant.ofEpochMilli(row.fromMillis).atZone(ZoneId.of(row.timezone)).toLocalDate() }.getOrNull() == day

@@ -270,7 +270,11 @@ struct GameBarButton: View {
 
     var body: some View {
         Button(action: action) {
-            AbIcon(icon).frame(width: 40, height: 40).background(AbastevoTheme.chromeControl, in: Circle()).contentShape(Circle())
+            AbIcon(icon)
+                .frame(width: 40, height: 40)
+                .background(AbastevoTheme.chromeControl, in: Circle())
+                .frame(width: 48, height: 48)
+                .contentShape(Rectangle())
         }
         .tint(.white)
         .accessibilityLabel(label)
