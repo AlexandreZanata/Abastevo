@@ -553,7 +553,7 @@ const templates = `
 </main>
 {{template "foot" .}}{{end}}
 
-{{define "forumList"}}<ul class="station-list forum-list">{{range .}}<li data-forum-item><a href="{{.Route}}">{{.Title}}</a> <span class="muted">{{.CategoryName}} · {{.Day}}</span>{{if .Excerpt}}<br><span class="muted">{{.Excerpt}}</span>{{end}}</li>{{end}}</ul>{{end}}
+{{define "forumList"}}<ul class="station-list forum-list">{{range .}}<li data-forum-item>{{with .Image}}<img class="forum-thumb" src="{{.Src}}" srcset="{{.Srcset}}" sizes="(max-width: 40rem) 24vw, 180px" width="{{.Width}}" height="{{.Height}}" alt="{{.Alt}}" loading="lazy" decoding="async">{{end}}<a href="{{.Route}}">{{.Title}}</a> <span class="muted">{{.CategoryName}} · {{.Day}}</span>{{if .Excerpt}}<br><span class="muted">{{.Excerpt}}</span>{{end}}</li>{{end}}</ul>{{end}}
 
 {{define "forumCategory"}}{{template "head" .}}{{template "crumbs" .}}
 <main id="conteudo" class="wrap">

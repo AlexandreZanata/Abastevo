@@ -1395,88 +1395,184 @@ function setupDocIndex(doc: Document): void {
 
 interface ForumEntry { title: string; href: string; meta: string; text: string }
 
-function forumEntries(root: ParentNode): ForumEntry[] {
-  return Array.from(root.querySelectorAll<HTMLElement>('[data-forum-item]')).flatMap((item) => {
-    const link = item.querySelector<HTMLAnchorElement>('a[href]');
-    const href = link?.getAttribute('href') ?? '';
-    if (!link || !/^\/(?!\/)/.test(href)) return [];
-    const meta = item.querySelector<HTMLElement>('.row-meta, .post-meta, .muted')?.textContent?.trim() ?? '';
-    const title = link.textContent?.trim() ?? '';
-    return [{ title, href, meta, text: normalizeSearchText(`${title} ${meta}`) + ' ' + normalizeSearchText(item.textContent ?? '') }];
-  });
-}
-
 /** Every token of the query, ignoring case and accents. */
-export function matchForum(entries: ForumEntry[], query: string): ForumEntry[] {
+export function matchForum<T extends ForumEntry>(entries: T[], query: string): T[] {
   const tokens = searchTokens(query);
   return entries.filter((entry) => tokens.every((token) => entry.text.includes(token)));
 }
 
-/** Filters the publications on the page; older ones come from the category pages. */
+/** A title, its topic and its publication date stay together when filtering. */
+interface Story extends ForumEntry { topic: string; el: HTMLLIElement }
+type OlderStory = {
+  Title: string; Language: string; Href: string; Topic: string; TopicLabel: string; Date: string;
+  Image?: {Src: string; Srcset: string; Alt: string} | null;
+};
+
 function setupForumSearch(doc: Document, fetcher: typeof fetch): void {
   const root = doc.querySelector<HTMLElement>('[data-portal-forum]');
   if (!root) return;
-  const box = root.querySelector<HTMLElement>('[data-forum-search]');
-  const input = root.querySelector<HTMLInputElement>('[data-forum-query]');
-  const browse = root.querySelector<HTMLElement>('[data-forum-browse]');
-  const results = root.querySelector<HTMLElement>('[data-forum-results]');
-  const status = root.querySelector<HTMLElement>('[data-forum-status]');
-  if (!box || !input || !browse || !results || !status) return;
-  const entries = forumEntries(browse);
-  const known = new Set(entries.map((entry) => entry.href));
-  let archive: Promise<void> | undefined;
-  const loadArchive = (): Promise<void> => {
-    archive ??= (async () => {
-      if (known.size >= Number(root.dataset.forumTotal ?? 0)) return;
-      const links = Array.from(browse.querySelectorAll<HTMLAnchorElement>('a[data-forum-category]'));
-      for (const link of links) {
-        const href = link.getAttribute('href') ?? '';
-        if (!/^\/(?!\/)/.test(href)) continue;
-        try {
-          const response = await fetcher(href, { credentials: 'omit' });
-          if (!response.ok) continue;
-          const page = new DOMParser().parseFromString(await response.text(), 'text/html');
-          for (const entry of forumEntries(page)) {
-            if (known.has(entry.href)) continue;
-            known.add(entry.href);
-            entries.push(entry);
-          }
-        } catch {
-          // The listed publications stay searchable.
+  const get = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+  const query = get<HTMLInputElement>('#find');
+  const category = get<HTMLSelectElement>('#category');
+  const order = get<HTMLSelectElement>('#order');
+  const feed = get<HTMLUListElement>('#feed');
+  const heading = get('#list-title');
+  const expand = get<HTMLButtonElement>('#expand');
+  const reset = get<HTMLButtonElement>('#reset-all');
+  const clear = get<HTMLButtonElement>('#clear-query');
+  const links = [...root.querySelectorAll<HTMLAnchorElement>('a[data-category]')];
+  const initial = heading.textContent;
+  const more = expand.firstChild!.textContent;
+  const stories: Story[] = [];
+  const known = new Set<string>();
+  const add = (el: HTMLLIElement) => {
+    const href = el.querySelector('a')!.getAttribute('href')!;
+    if (known.has(href)) return;
+    known.add(href);
+    const title = el.querySelector('h3')!.textContent ?? '';
+    const meta = el.querySelector('.story-meta')!.textContent ?? '';
+    const text = normalizeSearchText(`${title} ${meta}`);
+    stories.push({ el, title, href, meta, text, topic: el.dataset.cat! });
+  };
+  feed.querySelectorAll<HTMLLIElement>('li').forEach(add);
+  if (!stories.length) return;
+
+  // Archive files contain only previously published public rows from this build.
+  // Reconstruct older results with DOM properties, never markup from the network.
+  const append = (record: OlderStory) => {
+    const topic = links.find(link => link.dataset.category === record.Topic);
+    const categoryURL = topic?.getAttribute('href');
+    if (!categoryURL || !record.Href.startsWith(categoryURL) || !/^\/(?!\/)[^\\?#]*\/$/.test(record.Href)
+        || record.Href.includes('..') || !record.Title || !record.Date) throw new Error('Invalid publication');
+    const el = stories[0].el.cloneNode(true) as HTMLLIElement;
+    el.dataset.cat = record.Topic;
+    const link = el.querySelector('a')!;
+    link.href = record.Href;
+    el.querySelector('.story-meta span')!.textContent = record.TopicLabel;
+    el.querySelector('time')!.textContent = record.Date;
+    const title = el.querySelector('h3')!;
+    title.textContent = record.Title;
+    title.lang = record.Language;
+    const image = el.querySelector('img');
+    if (image) {
+      const photo = record.Image;
+      const valid = (url: string) => /^\/assets\/art\/[\w-]+\.[a-f0-9]{8}\.webp$/.test(url);
+      if (photo && valid(photo.Src) && photo.Srcset.split(', ').every(part => valid(part.split(' ')[0]))) {
+        image.srcset = photo.Srcset;
+        image.src = photo.Src;
+        image.alt = photo.Alt;
+      } else image.remove();
+    }
+    add(el);
+  };
+  let expanded = false;
+  let visible = 30;
+  const render = () => {
+    const term = query.value.trim();
+    const active = category.value;
+    const filtering = Boolean(term) || active !== 'all';
+    const latest = !filtering && order.value === 'new';
+    const matches = matchForum(stories, term).filter(s => (!latest || s !== stories[0]) && (active === 'all' || s.topic === active));
+    if (order.value === 'old') matches.reverse();
+    get('#cover').hidden = !latest;
+    clear.hidden = !query.value;
+    get('kbd').hidden = !clear.hidden;
+    get('.journal-pickers').classList.toggle('specific', active !== 'all');
+    for (const link of links) {
+      if (link.dataset.category === active) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
+    }
+    heading.textContent = term ? root.dataset.search! : active !== 'all' ? category.selectedOptions[0].textContent
+      : latest ? initial : root.dataset.all!;
+    get('.journal-feedback').hidden = !filtering;
+    get('#found').textContent = `${matches.length} ${matches.length === 1 ? root.dataset.one : root.dataset.many}`;
+    get('.empty').hidden = Boolean(matches.length) || (latest && stories.length === 1);
+    feed.hidden = !matches.length;
+    const limit = latest && !expanded ? 3 : visible;
+    const rows = matches.slice(0, limit).map(s => { s.el.hidden = false; return s.el; });
+    feed.replaceChildren(...rows);
+    const hasMore = matches.length > limit || pending.length > 0;
+    expand.hidden = !hasMore && !expanded;
+    expand.firstChild!.textContent = hasMore ? more : root.dataset.less! + ' ';
+    expand.setAttribute('aria-expanded', String(expanded));
+  };
+  const pending = root.dataset.chunks?.split(' ').filter(Boolean) ?? [];
+  let loading: Promise<void> | undefined;
+  const load = () => {
+    if (loading || !pending.length) return;
+    loading = (async () => {
+      try {
+        while (pending.length) {
+          const url = pending[0];
+          if (!/^\/(?:forum|en\/forum|es\/foro)\/archive-[a-f0-9]{16}\.json$/.test(url)) throw new Error('Invalid archive');
+          const response = await fetcher(url, { credentials: 'omit', redirect: 'error' });
+          if (!response.ok) throw new Error('Unavailable');
+          const batch: OlderStory[] = await response.json();
+          if (!Array.isArray(batch) || batch.length > 100) throw new Error('Invalid archive');
+          batch.forEach(append);
+          pending.shift();
         }
+        get('[data-archive-status]').textContent = '';
+      } catch {
+        get('[data-archive-status]').textContent = root.dataset.partial!;
+      } finally {
+        loading = undefined;
+        render();
       }
     })();
-    return archive;
   };
-  const render = (): void => {
-    const query = input.value.trim();
-    browse.hidden = query !== '';
-    results.hidden = query === '';
-    if (!query) {
-      status.textContent = '';
-      return;
+  const update = () => { expanded = false; visible = 30; render(); load(); };
+  query.addEventListener('input', update);
+  order.addEventListener('change', update);
+  category.addEventListener('change', update);
+  clear.addEventListener('click', () => { query.value = ''; update(); query.focus(); });
+  reset.addEventListener('click', () => { query.value = ''; category.value = 'all'; order.value = 'new'; update(); query.focus(); });
+  links.forEach(link => link.addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    category.value = link.dataset.category!;
+    update();
+  }));
+  expand.addEventListener('click', () => {
+    if (expand.firstChild!.textContent === more) {
+      if (expanded || query.value.trim() || category.value !== 'all' || order.value !== 'new') visible += 30;
+      expanded = true;
+      load();
+    } else {
+      expanded = false;
+      visible = 30;
+      get('#publicacoes').scrollIntoView();
     }
-    const found = matchForum(entries, query);
-    results.replaceChildren(...found.map((entry) => {
-      const item = doc.createElement('li');
-      const link = doc.createElement('a');
-      link.href = entry.href;
-      link.textContent = entry.title;
-      const meta = doc.createElement('span');
-      meta.className = 'row-meta';
-      meta.textContent = entry.meta;
-      item.append(link, meta);
-      return item;
-    }));
-    status.textContent = found.length === 0 ? root.dataset.forumNone ?? 'Nenhuma publicação encontrada.' : '';
-  };
-  input.addEventListener('input', () => {
     render();
-    void loadArchive().then(render);
   });
-  box.hidden = false;
+  const trail = doc.querySelector('.crumb-row');
+  const nav = doc.querySelector('.portal-nav');
+  const section = doc.createElement('details');
+  if (trail && nav) {
+    section.className = 'section-switch';
+    const summary = doc.createElement('summary');
+    summary.textContent = root.dataset.sections!;
+    summary.append(get('.journal-sort svg:last-child').cloneNode(true));
+    section.append(summary, nav.cloneNode(true));
+    trail.append(section);
+    doc.addEventListener('click', event => { if (!section.contains(event.target as Node)) section.open = false; });
+  }
+  doc.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && section.open) {
+      section.open = false;
+      section.querySelector('summary')?.focus();
+    }
+    if (event.key !== '/' || event.altKey || event.ctrlKey || event.metaKey ||
+        (event.target as Element)?.closest?.('input,textarea,select,[contenteditable]')) return;
+    event.preventDefault();
+    query.focus();
+  });
+  get('.journal-find').hidden = false;
+  get('.journal-pickers').hidden = false;
+  root.classList.add('journal-ready');
   render();
 }
+
 
 /** Behaviour of the section pages that is not a search over data files. */
 // The share button ships hidden: without this script there is nothing it can

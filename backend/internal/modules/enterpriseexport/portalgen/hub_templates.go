@@ -173,46 +173,8 @@ const hubTemplates = `
 </main>
 {{template "foot" .}}{{end}}
 
-{{define "forumSearch"}}<div class="forum-search" role="search" data-forum-search hidden><span class="ico ico-search" aria-hidden="true"></span><input type="search" data-forum-query maxlength="80" autocomplete="off" aria-label="{{.}}" placeholder="{{.}}"></div>{{end}}
-
-{{define "forumMedia"}}{{if .Image}}<img class="feature-media" src="{{.Image.Src}}" srcset="{{.Image.Srcset}}" sizes="(min-width: 60rem) 42rem, 100vw" width="789" height="426" alt="" decoding="async">{{else}}<span class="feature-fallback" aria-hidden="true"><span class="ico ico-pump"></span></span>{{end}}{{end}}
-
 {{define "forumHub"}}{{template "head" .}}{{template "crumbs" .}}
-<main id="conteudo" class="wrap" data-portal-forum data-forum-total="{{.Total}}">
-  <div class="page-head ruled">
-    <div>
-      <h1>Fórum Abastevo</h1>
-      <p>Artigos da equipe Abastevo sobre combustíveis, economia e mobilidade.</p>
-    </div>
-    {{template "forumSearch" "Buscar publicações"}}
-  </div>
-  <p class="forum-results-status" data-forum-status role="status" aria-live="polite"></p>
-  <ul class="rows post-rows" data-forum-results aria-label="Resultados da busca" hidden></ul>
-  <div class="forum-hub" data-forum-browse>
-    <div class="split split-55">
-      {{with .Featured}}<article class="feature-post" data-forum-item>
-        {{template "forumMedia" .}}
-        <p class="post-meta">{{.CategoryName}} · {{.DayShort}}</p>
-        <h2><a href="{{.Route}}">{{.Title}}</a></h2>
-        {{if .Excerpt}}<p>{{.Excerpt}}</p>{{end}}
-        <span class="arrow-link" aria-hidden="true">Ler publicação <span class="ico ico-arrow"></span></span>
-      </article>{{end}}
-      {{if .More}}<section aria-labelledby="mais-publicacoes">
-        <h2 id="mais-publicacoes">Mais publicações</h2>
-        <ul class="rows post-rows">{{range .More}}<li data-forum-item><a href="{{.Route}}">{{.Title}}</a><span class="row-meta">{{.CategoryName}} · {{.DayShort}}</span></li>{{end}}</ul>
-      </section>{{end}}
-    </div>
-    {{if .Rest}}<h2>Publicações anteriores</h2>
-    <ul class="rows post-rows rows-columns">{{range .Rest}}<li data-forum-item><a href="{{.Route}}">{{.Title}}</a><span class="row-meta">{{.CategoryName}} · {{.DayShort}}</span></li>{{end}}</ul>{{end}}
-    {{if gt .Total (len .Posts)}}<p class="muted">Exibindo as {{len .Posts}} publicações mais recentes de {{.Total}}; as demais estão nas categorias.</p>{{end}}
-    <h2>Categorias</h2>
-    <ul class="rows rows-columns">{{range .Categories}}<li><a data-forum-category href="{{.Route}}">{{.Name}}</a><span class="row-meta">{{.Count}} {{plural .Count "publicação" "publicações"}}</span></li>{{end}}</ul>
-  </div>
-  {{if .AppHref}}<p><a class="arrow-link" href="{{.AppHref}}">Acompanhe o fórum e os preços no aplicativo abastevo <span class="ico ico-arrow" aria-hidden="true"></span></a></p>{{end}}
-  {{template "modules" .}}
-  <div class="source"><p>Publicações editoriais da Equipe abastevo. Os preços continuam nas páginas de cada cidade, sempre com fonte e data da pesquisa ANP.</p></div>
-  <div class="links"><a href="/precos/">Preços por região</a><a href="/consultar/">Consultar postos</a><a href="/metodologia/">Metodologia e fontes</a></div>
-</main>
+<main id="conteudo" class="wrap journal">{{template "journal" .Journal}}</main>
 {{template "foot" .}}{{end}}
 
 {{define "docIndex"}}<details class="doc-index" data-doc-index open><summary>{{.Title}}</summary><nav aria-label="{{.Title}}"><ul>{{range .Links}}<li><a href="{{.Href}}">{{.Label}}</a></li>{{end}}</ul></nav></details>{{end}}

@@ -40,8 +40,14 @@ func portalStyles() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return bytes.Join([][]byte{css, inviteCSS, footerCSS, fleetCSS, overviewCSS}, []byte("\n")), nil
+	return bytes.Join([][]byte{css, inviteCSS, footerCSS, fleetCSS, overviewCSS, journalCSS}, []byte("\n")), nil
 }
+
+//go:embed assets/journal.html
+var journalTemplate string
+
+//go:embed assets/journal.css
+var journalCSS []byte
 
 //go:embed assets/market-feature.html
 var sharedFleet string
@@ -232,7 +238,6 @@ func (g *generator) playInvite(view routedPage) *playInvitation {
 	default:
 		return nil
 	}
-	referrer := "utm_source=abastevo_site&utm_medium=web&utm_campaign=" + family
 	return &playInvitation{
 		Title:      locale.text("play." + family + ".title"),
 		Body:       locale.text("play." + family + ".body"),
@@ -241,8 +246,12 @@ func (g *generator) playInvite(view routedPage) *playInvitation {
 		Benefit:    locale.text("play." + family + ".benefit"),
 		Detail:     locale.text("play.detail"),
 		Action:     locale.text("play.action"),
-		Href:       "https://play.google.com/store/apps/details?id=com.abastevo&referrer=" + url.QueryEscape(referrer),
+		Href:       playURL(family),
 	}
+}
+
+func playURL(family string) string {
+	return "https://play.google.com/store/apps/details?id=com.abastevo&referrer=" + url.QueryEscape("utm_source=abastevo_site&utm_medium=web&utm_campaign="+family)
 }
 
 // crumbTrail is the visible breadcrumb (B-BR-SEO-77) with its accessible name.

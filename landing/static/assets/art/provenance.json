@@ -155,6 +155,76 @@
       "nativeDimensions": "1536x1024",
       "sha256": "bcaa122f408a3a907b06d57f86933ca36a59b7c7fc196367323273b6b8efad60",
       "source": "Built-in image generation, 2027-01-01. New text-free dial based on the owner-provided reference. Full native frame, Lanczos resize. FFmpeg libwebp quality 78, compression level 6."
+    },
+    {
+      "name": "forum-mistura",
+      "master": "docs/assets/landing/forum-20270101/mistura.png",
+      "sha256": "0e9b653c20f3c77b164444ae91e005edb2b10f9077716957cc25684687909bda",
+      "nativeDimensions": "1672x941",
+      "method": "Original color editorial illustration generated with image_gen. Lanczos resize, WebP quality 83, method 5."
+    },
+    {
+      "name": "forum-imposto",
+      "master": "docs/assets/landing/forum-20270101/imposto.png",
+      "sha256": "b9e13791e0c4fe777ba31bfb89ca3b7d634f5ea789ebc6232f07db8e81d8c748",
+      "nativeDimensions": "1672x941",
+      "method": "Original color editorial illustration generated with image_gen. Lanczos resize, WebP quality 83, method 5."
+    },
+    {
+      "name": "forum-semana",
+      "master": "docs/assets/landing/forum-20270101/semana.png",
+      "sha256": "5ae9a5ff97f23239cec5f5e2b47407d512f466c9b61fb4ab02f59bb66237a795",
+      "nativeDimensions": "1672x941",
+      "method": "Original image_gen color editorial illustration. 320 and 640 px WebP at quality 83, 1280 px WebP with a 109000 byte target, method 6."
+    },
+    {
+      "name": "forum-corrida",
+      "master": "docs/assets/landing/forum-20270101/corrida.png",
+      "sha256": "9ea90759d149997dacca2001ce0f71222772532fdbc3b2460d6f4502eedb26cb",
+      "nativeDimensions": "1672x941",
+      "method": "Original color editorial illustration generated with image_gen. Lanczos resize, WebP quality 83, method 5."
+    },
+    {
+      "name": "forum-viagem",
+      "master": "docs/assets/landing/forum-20270101/viagem.png",
+      "sha256": "e32c3ea395fcee2c04291f9c3c0f04d05ea26a8739d58a2db3927b57e21b3e2b",
+      "nativeDimensions": "1672x941",
+      "method": "Original image_gen color editorial illustration. 320 and 640 px WebP at quality 83, 1280 px WebP with a 109000 byte target, method 6."
+    },
+    {
+      "name": "forum-manutencao",
+      "master": "docs/assets/landing/forum-20270101/manutencao.png",
+      "sha256": "ea0fc3b9adc479014f6fb1a4ef94c37f902ed55ad786cc02cbb05614f32872fd",
+      "nativeDimensions": "1672x941",
+      "method": "Original color editorial illustration generated with image_gen. Lanczos resize, WebP quality 83, method 5."
+    },
+    {
+      "name": "forum-pane",
+      "master": "docs/assets/landing/forum-20270101/pane.png",
+      "sha256": "cc16e40903e18d1b33deeeacbbde2de423fd97093288910aac32278063657756",
+      "nativeDimensions": "1672x941",
+      "method": "Original image_gen color editorial illustration. 320 and 640 px WebP at quality 83, 1280 px WebP with a 109000 byte target, method 6."
+    },
+    {
+      "name": "forum-eletrico",
+      "master": "docs/assets/landing/forum-20270101/eletrico.png",
+      "sha256": "b9261989c8830158f2ab391ea20229f2ec2c7024d92e16d1f5e2387f4a06bb8f",
+      "nativeDimensions": "1672x941",
+      "method": "Original color editorial illustration generated with image_gen. Lanczos resize, WebP quality 83, method 5."
+    },
+    {
+      "name": "forum-pesquisa",
+      "master": "docs/assets/landing/forum-20270101/pesquisa.png",
+      "sha256": "65f5114725885ab3484c6f1e469040e3f3eca7031fee1b3fa42f816cad7c96c9",
+      "nativeDimensions": "1672x941",
+      "method": "Original color editorial illustration generated with image_gen. Lanczos resize, WebP quality 83, method 5."
+    },
+    {
+      "name": "forum-escolha",
+      "master": "docs/assets/landing/forum-20270101/escolha.png",
+      "sha256": "7a59016e30b814792e767f4d9ce6c1c8f7188cea4ff672c3f4b597007034db14",
+      "nativeDimensions": "1672x941",
+      "method": "Original color editorial illustration generated with image_gen. Lanczos resize, WebP quality 83, method 5."
     }
   ],
   "outputs": [
@@ -328,6 +398,246 @@
       "bytes": 116400,
       "width": 1344,
       "height": 896
+    },
+    {
+      "role": "forum-mistura",
+      "file": "forum-mistura-320w.c9c2ff8a.webp",
+      "sha256": "c9c2ff8ab4113dcc799fafcfbc2a9d8dfa5d398c5f9d0b47de3ef97657dc0510",
+      "bytes": 10358,
+      "width": 320,
+      "height": 180
+    },
+    {
+      "role": "forum-mistura",
+      "file": "forum-mistura-640w.043e6087.webp",
+      "sha256": "043e608708fc6f51d9cfe6f870e717c740521a566d86adc7285dbdd631b7370d",
+      "bytes": 25226,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "role": "forum-mistura",
+      "file": "forum-mistura-1280w.0dd0a2f0.webp",
+      "sha256": "0dd0a2f0fa75dcfa8bd931eb982602c2021e3cf90d5b5c61cdabd73fe10147c9",
+      "bytes": 62230,
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "role": "forum-imposto",
+      "file": "forum-imposto-320w.df85c170.webp",
+      "sha256": "df85c1709cbe4d0e0f03b9dbe9a2cb8386b5b4eba542c4c114752719294397b5",
+      "bytes": 11904,
+      "width": 320,
+      "height": 180
+    },
+    {
+      "role": "forum-imposto",
+      "file": "forum-imposto-640w.02b2d3f6.webp",
+      "sha256": "02b2d3f6dafbdcd727b49f95ef57249d55ecf6c3754dd1da4b394906e88d73fa",
+      "bytes": 32056,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "role": "forum-imposto",
+      "file": "forum-imposto-1280w.aa2e4b83.webp",
+      "sha256": "aa2e4b831dc90bb2a3c334f75f9aceae3d109005ed4625fab5f86ab366fd94b5",
+      "bytes": 83046,
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "role": "forum-semana",
+      "file": "forum-semana-320w.62c5fb9a.webp",
+      "sha256": "62c5fb9a11188273808ed4ad1b773ff97e90caa73c38294566dc2b858cd1dc59",
+      "bytes": 15978,
+      "width": 320,
+      "height": 180
+    },
+    {
+      "role": "forum-semana",
+      "file": "forum-semana-640w.3287d57a.webp",
+      "sha256": "3287d57a393f08368ecd0a8066f2f1e735ae1a1e1c746ffd4a112c4f71ef7634",
+      "bytes": 54704,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "role": "forum-semana",
+      "file": "forum-semana-1280w.f58505aa.webp",
+      "sha256": "f58505aa8e342534cadb121842a92ba6505aaaad31d59aa62a675c38f4cdfcb2",
+      "bytes": 108126,
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "role": "forum-corrida",
+      "file": "forum-corrida-320w.82e6e73d.webp",
+      "sha256": "82e6e73dfd3552bc61ee0fe503af194805e7d993ddfae80041ce9eaa0ed91388",
+      "bytes": 11764,
+      "width": 320,
+      "height": 180
+    },
+    {
+      "role": "forum-corrida",
+      "file": "forum-corrida-640w.8a2df7b5.webp",
+      "sha256": "8a2df7b586ee6dac3ad0a4a7a9e300a9311a0ed8e0e1764b09dd7a723f879ebf",
+      "bytes": 31970,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "role": "forum-corrida",
+      "file": "forum-corrida-1280w.cf7b6736.webp",
+      "sha256": "cf7b67361ed73e9ea209de333d1b778ff1a3173d27ea19fbea01a11eabd79f21",
+      "bytes": 99608,
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "role": "forum-viagem",
+      "file": "forum-viagem-320w.02ae6db1.webp",
+      "sha256": "02ae6db1492184620deef39ab8d21bf6506734ed79329e3d5ea14b836ea29791",
+      "bytes": 14856,
+      "width": 320,
+      "height": 180
+    },
+    {
+      "role": "forum-viagem",
+      "file": "forum-viagem-640w.d7a9caa1.webp",
+      "sha256": "d7a9caa1cabcb47123d4bee0864457c7db8d8912a35a022b8c9dfee673326c11",
+      "bytes": 53264,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "role": "forum-viagem",
+      "file": "forum-viagem-1280w.314e566b.webp",
+      "sha256": "314e566b9fc68f37e58d5ee5fb584b0f0bdc27767018f6fc3a644b32a49c35fe",
+      "bytes": 106456,
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "role": "forum-manutencao",
+      "file": "forum-manutencao-320w.2b55f919.webp",
+      "sha256": "2b55f91965eaf277d0b59887cd326938da9ae8904f0b93c216f2c565b920aae8",
+      "bytes": 12228,
+      "width": 320,
+      "height": 180
+    },
+    {
+      "role": "forum-manutencao",
+      "file": "forum-manutencao-640w.6749e068.webp",
+      "sha256": "6749e0682e3db5ad4d4b125a8dcd13d5d92f74551585ce68f5ed13e018f9abca",
+      "bytes": 35888,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "role": "forum-manutencao",
+      "file": "forum-manutencao-1280w.f5f48003.webp",
+      "sha256": "f5f48003abdf7ab125416769921bb677727d2c64073d1c263fac42c66f402eff",
+      "bytes": 98860,
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "role": "forum-pane",
+      "file": "forum-pane-320w.b3e8121d.webp",
+      "sha256": "b3e8121d58d9d83165adaddf3b8f112c841fa73fa6cdfa3bec39444ed43b6af2",
+      "bytes": 13552,
+      "width": 320,
+      "height": 180
+    },
+    {
+      "role": "forum-pane",
+      "file": "forum-pane-640w.7320908d.webp",
+      "sha256": "7320908d5a70ed6dec5433e3a550e964c2dc15d0d80e77c6c2ea9a8943610c4e",
+      "bytes": 42586,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "role": "forum-pane",
+      "file": "forum-pane-1280w.fb6656f2.webp",
+      "sha256": "fb6656f2f5056bef65c747e74417c6eea822111d45d65ec6a3726033f84597d9",
+      "bytes": 107074,
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "role": "forum-eletrico",
+      "file": "forum-eletrico-320w.63c6b9ac.webp",
+      "sha256": "63c6b9acfbe0ea7ea1a692c34b1155db97d2177a1b17c651b325e266e6f0d7f4",
+      "bytes": 13532,
+      "width": 320,
+      "height": 180
+    },
+    {
+      "role": "forum-eletrico",
+      "file": "forum-eletrico-640w.0a831ebe.webp",
+      "sha256": "0a831ebed4acc664d1c0a830596fc3004e1ef367b9611f436d7902da69339c03",
+      "bytes": 36680,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "role": "forum-eletrico",
+      "file": "forum-eletrico-1280w.a378f18d.webp",
+      "sha256": "a378f18d62d61166f4d8ac305de0ee99f3e99737a7e7adf9db77d0867d7484fe",
+      "bytes": 89310,
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "role": "forum-pesquisa",
+      "file": "forum-pesquisa-320w.61ca9c0d.webp",
+      "sha256": "61ca9c0d5d57334e34ef753ba78f29fc5c025c8353ae24ffb9417be8114d3e19",
+      "bytes": 11422,
+      "width": 320,
+      "height": 180
+    },
+    {
+      "role": "forum-pesquisa",
+      "file": "forum-pesquisa-640w.f68909e9.webp",
+      "sha256": "f68909e9535800732398f8f806faf0509481a7853377d6f1a4e9b394fcb9999d",
+      "bytes": 28734,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "role": "forum-pesquisa",
+      "file": "forum-pesquisa-1280w.04b295e8.webp",
+      "sha256": "04b295e84d0082094325a052075dc894c23c45cae9efc10d97d0e9a2029062ef",
+      "bytes": 71846,
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "role": "forum-escolha",
+      "file": "forum-escolha-320w.ead06bd8.webp",
+      "sha256": "ead06bd82c35dd91cbe55cdf9110fb49681387dd5c3aa12955ad78e32cd8faa8",
+      "bytes": 6676,
+      "width": 320,
+      "height": 180
+    },
+    {
+      "role": "forum-escolha",
+      "file": "forum-escolha-640w.0b4796b7.webp",
+      "sha256": "0b4796b7f354964ddb4b2baa43c1c4c469ff0a58559ead9a8a1100569baf2aed",
+      "bytes": 15968,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "role": "forum-escolha",
+      "file": "forum-escolha-1280w.fc2828b1.webp",
+      "sha256": "fc2828b1d0691c68ed8808bf9ae8ec6deb52f38e70bdb857f47d758d17abfb76",
+      "bytes": 43568,
+      "width": 1280,
+      "height": 720
     }
   ],
   "export4k": {

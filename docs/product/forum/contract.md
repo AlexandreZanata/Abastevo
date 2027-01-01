@@ -181,6 +181,13 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   The web body follows the Android formatting rules and stays plain escaped
   text. Hidden, removed and rejected posts leave the next export and release.
   News, bulletins, topics and comments are not projected until SEO-13.
+  On the static site, give each exported editorial row a locally hosted,
+  reviewed illustration. An editorial assignment takes precedence over the
+  category image. Apply the same rule after scheduled or manual publication.
+  The generator only sees the existing visible export. Never publish a
+  schedule, fetch an article image URL or infer permission for third-party
+  photos. Include responsive sizes and localized alt text. A standalone
+  export without the landing assets retains its text links.
   A change of the feed revision asks for the export check within one minute,
   when no export or portal build is already waiting or running. Hiding a public
   post always changes that revision, from the editor or from a moderation case. Edits made

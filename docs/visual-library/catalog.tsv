@@ -15775,3 +15775,211 @@ AV-015263	add	portal	token	--hair	backend/internal/modules/enterpriseexport/port
 AV-015264	add	portal	token	--jade	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
 AV-015265	add	portal	token	--link	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
 AV-015266	add	portal	token	--quiet	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-009701	move	landing	renderer	setupForumSearch.known	landing/src/search.ts
+AV-009723	move	landing	renderer	setupForumSearch.load	landing/src/search.ts
+AV-010367	move	portal	element	#cover	backend/internal/modules/enterpriseexport/portalgen/assets/journal.html
+AV-010368	move	portal	element	#find	backend/internal/modules/enterpriseexport/portalgen/assets/journal.html
+AV-011781	move	landing	renderer	setupForumSearch.add	landing/src/search.ts
+AV-011782	move	portal	css	.story-list a	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-011783	move	portal	css	.story-meta	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015267	add	landing	asset	forum-corrida-1280w.cf7b6736	landing/static/assets/art/forum-corrida-1280w.cf7b6736.webp
+AV-015268	add	landing	asset	forum-corrida-320w.82e6e73d	landing/static/assets/art/forum-corrida-320w.82e6e73d.webp
+AV-015269	add	landing	asset	forum-corrida-640w.8a2df7b5	landing/static/assets/art/forum-corrida-640w.8a2df7b5.webp
+AV-015270	add	landing	asset	forum-eletrico-1280w.a378f18d	landing/static/assets/art/forum-eletrico-1280w.a378f18d.webp
+AV-015271	add	landing	asset	forum-eletrico-320w.63c6b9ac	landing/static/assets/art/forum-eletrico-320w.63c6b9ac.webp
+AV-015272	add	landing	asset	forum-eletrico-640w.0a831ebe	landing/static/assets/art/forum-eletrico-640w.0a831ebe.webp
+AV-015273	add	landing	asset	forum-escolha-1280w.fc2828b1	landing/static/assets/art/forum-escolha-1280w.fc2828b1.webp
+AV-015274	add	landing	asset	forum-escolha-320w.ead06bd8	landing/static/assets/art/forum-escolha-320w.ead06bd8.webp
+AV-015275	add	landing	asset	forum-escolha-640w.0b4796b7	landing/static/assets/art/forum-escolha-640w.0b4796b7.webp
+AV-015276	add	landing	asset	forum-imposto-1280w.aa2e4b83	landing/static/assets/art/forum-imposto-1280w.aa2e4b83.webp
+AV-015277	add	landing	asset	forum-imposto-320w.df85c170	landing/static/assets/art/forum-imposto-320w.df85c170.webp
+AV-015278	add	landing	asset	forum-imposto-640w.02b2d3f6	landing/static/assets/art/forum-imposto-640w.02b2d3f6.webp
+AV-015279	add	landing	asset	forum-manutencao-1280w.f5f48003	landing/static/assets/art/forum-manutencao-1280w.f5f48003.webp
+AV-015280	add	landing	asset	forum-manutencao-320w.2b55f919	landing/static/assets/art/forum-manutencao-320w.2b55f919.webp
+AV-015281	add	landing	asset	forum-manutencao-640w.6749e068	landing/static/assets/art/forum-manutencao-640w.6749e068.webp
+AV-015282	add	landing	asset	forum-mistura-1280w.0dd0a2f0	landing/static/assets/art/forum-mistura-1280w.0dd0a2f0.webp
+AV-015283	add	landing	asset	forum-mistura-320w.c9c2ff8a	landing/static/assets/art/forum-mistura-320w.c9c2ff8a.webp
+AV-015284	add	landing	asset	forum-mistura-640w.043e6087	landing/static/assets/art/forum-mistura-640w.043e6087.webp
+AV-015285	add	landing	asset	forum-pane-1280w.fb6656f2	landing/static/assets/art/forum-pane-1280w.fb6656f2.webp
+AV-015286	add	landing	asset	forum-pane-320w.b3e8121d	landing/static/assets/art/forum-pane-320w.b3e8121d.webp
+AV-015287	add	landing	asset	forum-pane-640w.7320908d	landing/static/assets/art/forum-pane-640w.7320908d.webp
+AV-015288	add	landing	asset	forum-pesquisa-1280w.04b295e8	landing/static/assets/art/forum-pesquisa-1280w.04b295e8.webp
+AV-015289	add	landing	asset	forum-pesquisa-320w.61ca9c0d	landing/static/assets/art/forum-pesquisa-320w.61ca9c0d.webp
+AV-015290	add	landing	asset	forum-pesquisa-640w.f68909e9	landing/static/assets/art/forum-pesquisa-640w.f68909e9.webp
+AV-015291	add	landing	asset	forum-semana-1280w.f58505aa	landing/static/assets/art/forum-semana-1280w.f58505aa.webp
+AV-015292	add	landing	asset	forum-semana-320w.62c5fb9a	landing/static/assets/art/forum-semana-320w.62c5fb9a.webp
+AV-015293	add	landing	asset	forum-semana-640w.3287d57a	landing/static/assets/art/forum-semana-640w.3287d57a.webp
+AV-015294	add	landing	asset	forum-viagem-1280w.314e566b	landing/static/assets/art/forum-viagem-1280w.314e566b.webp
+AV-015295	add	landing	asset	forum-viagem-320w.02ae6db1	landing/static/assets/art/forum-viagem-320w.02ae6db1.webp
+AV-015296	add	landing	asset	forum-viagem-640w.d7a9caa1	landing/static/assets/art/forum-viagem-640w.d7a9caa1.webp
+AV-015297	add	landing	renderer	setupForumSearch.append	landing/src/search.ts
+AV-015298	add	landing	renderer	setupForumSearch.get	landing/src/search.ts
+AV-015299	add	landing	renderer	setupForumSearch.section	landing/src/search.ts
+AV-015300	add	landing	renderer	setupForumSearch.summary	landing/src/search.ts
+AV-015301	add	portal	css	#cover	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015302	add	portal	css	#cover:focus-within	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015303	add	portal	css	#cover:hover .cover-photo img	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015304	add	portal	css	#cover:hover .read	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015305	add	portal	css	#cover:hover .read svg	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015306	add	portal	css	#expand	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015307	add	portal	css	#expand:hover	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015308	add	portal	css	#expand[aria-expanded=true] svg	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015309	add	portal	css	#lead-title a:after	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015310	add	portal	css	#lead-title a:focus-visible	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015311	add	portal	css	.app-copy	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015312	add	portal	css	.app-copy .invite-play	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015313	add	portal	css	.app-copy .invite-play:hover	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015314	add	portal	css	.app-copy a	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015315	add	portal	css	.app-copy a.discover	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015316	add	portal	css	.app-copy small	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015317	add	portal	css	.app-copy>div	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015318	add	portal	css	.cover-photo	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015319	add	portal	css	.cover-photo img	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015320	add	portal	css	.cover-photo:after	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015321	add	portal	css	.cover-photo:before	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015322	add	portal	css	.cover-text	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015323	add	portal	css	.cover-text .story-meta	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015324	add	portal	css	.cover-text .story-meta span	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015325	add	portal	css	.cover-text .story-meta svg	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015326	add	portal	css	.cover-text i	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015327	add	portal	css	.cover-text>p	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015328	add	portal	css	.discover:hover	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015329	add	portal	css	.empty	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015330	add	portal	css	.empty h3	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015331	add	portal	css	.hub .journal .journal-app h2	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015332	add	portal	css	.hub .journal .journal-controls h2	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015333	add	portal	css	.hub .journal .journal-pickers .journal-cats select	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015334	add	portal	css	.hub .journal .journal-pickers .journal-sort select	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015335	add	portal	css	.hub .journal .journal-pickers select	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015336	add	portal	css	.hub .journal .journal-pickers select:hover	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015337	add	portal	css	.hub .journal .journal-pickers.specific .journal-sort select	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015338	add	portal	css	.hub .journal .journal-rail h2	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015339	add	portal	css	.hub .journal .journal-resources h2	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015340	add	portal	css	.hub .journal h2#lead-title	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015341	add	portal	css	.hub .journal-find #find	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015342	add	portal	css	.hub .journal-find #find:focus-visible	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015343	add	portal	css	.hub .journal-top h1	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015344	add	portal	css	.hub-forum:has(.section-switch) .crumb-row	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015345	add	portal	css	.hub-forum:has(.section-switch)>.portal-nav	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015346	add	portal	css	.journal	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015347	add	portal	css	.journal .app-copy .invite-play	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015348	add	portal	css	.journal .cover-text	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015349	add	portal	css	.journal .journal-feedback button	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015350	add	portal	css	.journal .story-copy	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015351	add	portal	css	.journal .story-list .story-copy	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015352	add	portal	css	.journal .story-meta	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015353	add	portal	css	.journal .story-symbol	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015354	add	portal	css	.journal .story-thumb	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015355	add	portal	css	.journal [hidden]	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015356	add	portal	css	.journal [id]	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015357	add	portal	css	.journal a	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015358	add	portal	css	.journal button	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015359	add	portal	css	.journal h3	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015360	add	portal	css	.journal li	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015361	add	portal	css	.journal p	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015362	add	portal	css	.journal select	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015363	add	portal	css	.journal svg	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015364	add	portal	css	.journal ul	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015365	add	portal	css	.journal-app	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015366	add	portal	css	.journal-app .app-copy	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015367	add	portal	css	.journal-app .app-copy>div	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015368	add	portal	css	.journal-app p	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015369	add	portal	css	.journal-body	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015370	add	portal	css	.journal-controls	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015371	add	portal	css	.journal-feed	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015372	add	portal	css	.journal-feedback	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015373	add	portal	css	.journal-feedback button	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015374	add	portal	css	.journal-find	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015375	add	portal	css	.journal-find #find::-webkit-search-cancel-button	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015376	add	portal	css	.journal-find #find::placeholder	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015377	add	portal	css	.journal-find button	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015378	add	portal	css	.journal-find button:hover	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015379	add	portal	css	.journal-find kbd	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015380	add	portal	css	.journal-find>svg	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015381	add	portal	css	.journal-pickers	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015382	add	portal	css	.journal-pickers label	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015383	add	portal	css	.journal-pickers label.journal-cats	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015384	add	portal	css	.journal-pickers label.journal-cats svg:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015385	add	portal	css	.journal-pickers label.journal-sort svg:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015386	add	portal	css	.journal-pickers svg	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015387	add	portal	css	.journal-pickers svg:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015388	add	portal	css	.journal-pickers svg:last-child	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015389	add	portal	css	.journal-pickers.specific .journal-sort select option	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015390	add	portal	css	.journal-pickers.specific .journal-sort svg:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015391	add	portal	css	.journal-pickers.specific .journal-sort svg:last-child	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015392	add	portal	css	.journal-pickers.specific label.journal-sort	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015393	add	portal	css	.journal-rail	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015394	add	portal	css	.journal-rail a	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015395	add	portal	css	.journal-rail b	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015396	add	portal	css	.journal-rail li	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015397	add	portal	css	.journal-rail li a::after	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015398	add	portal	css	.journal-rail li svg	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015399	add	portal	css	.journal-rail li:has(:focus-visible)	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015400	add	portal	css	.journal-rail li:has(a:hover)	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015401	add	portal	css	.journal-rail li:has(a[aria-current])	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015402	add	portal	css	.journal-rail li:has(a[aria-current]) a	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015403	add	portal	css	.journal-rail li:has(a[aria-current]) b	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015404	add	portal	css	.journal-ready .journal-rail	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015405	add	portal	css	.journal-resources	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015406	add	portal	css	.journal-resources a	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015407	add	portal	css	.journal-resources a:hover	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015408	add	portal	css	.journal-resources ul	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015409	add	portal	css	.journal-top	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015410	add	portal	css	.journal-top p	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015411	add	portal	css	.phone	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015412	add	portal	css	.phone img	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015413	add	portal	css	.portal-nav a	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015414	add	portal	css	.portal-nav-inner	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015415	add	portal	css	.read	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015416	add	portal	css	.read svg	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015417	add	portal	css	.section-switch	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015418	add	portal	css	.section-switch .portal-nav-inner	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015419	add	portal	css	.section-switch a[aria-current]	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015420	add	portal	css	.section-switch nav	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015421	add	portal	css	.section-switch nav a	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015422	add	portal	css	.section-switch nav a:hover	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015423	add	portal	css	.section-switch summary	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015424	add	portal	css	.section-switch summary::-webkit-details-marker	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015425	add	portal	css	.section-switch[open] summary svg	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015426	add	portal	css	.story-copy h3	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015427	add	portal	css	.story-go	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015428	add	portal	css	.story-list	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015429	add	portal	css	.story-list a:hover	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015430	add	portal	css	.story-list a:hover .story-go	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015431	add	portal	css	.story-list li	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015432	add	portal	css	.story-meta i	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015433	add	portal	css	.story-meta span	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015434	add	portal	css	.story-meta time	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015435	add	portal	css	.story-symbol	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015436	add	portal	css	.story-symbol svg	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015437	add	portal	css	.story-thumb	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015438	add	portal	css	body:not(:has(.journal-ready)) .journal-rail	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015439	add	portal	css	.forum-list .forum-thumb	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-015440	add	portal	css	.forum-list > li:has(.forum-thumb)	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-015441	add	portal	css	.forum-thumb	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-015442	add	portal	css	.post-rows > li > .forum-thumb	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-015443	add	portal	css	.post-rows > li:has(.forum-thumb)	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-015444	add	portal	css	.post-rows > li:has(.forum-thumb) > :is(a,.row-meta)	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-015445	add	portal	element	#app-title	backend/internal/modules/enterpriseexport/portalgen/assets/journal.html
+AV-015446	add	portal	element	#category	backend/internal/modules/enterpriseexport/portalgen/assets/journal.html
+AV-015447	add	portal	element	#clear-query	backend/internal/modules/enterpriseexport/portalgen/assets/journal.html
+AV-015448	add	portal	element	#expand	backend/internal/modules/enterpriseexport/portalgen/assets/journal.html
+AV-015449	add	portal	element	#feed	backend/internal/modules/enterpriseexport/portalgen/assets/journal.html
+AV-015450	add	portal	element	#found	backend/internal/modules/enterpriseexport/portalgen/assets/journal.html
+AV-015451	add	portal	element	#lead-title	backend/internal/modules/enterpriseexport/portalgen/assets/journal.html
+AV-015452	add	portal	element	#list-title	backend/internal/modules/enterpriseexport/portalgen/assets/journal.html
+AV-015453	add	portal	element	#order	backend/internal/modules/enterpriseexport/portalgen/assets/journal.html
+AV-015454	add	portal	element	#publicacoes	backend/internal/modules/enterpriseexport/portalgen/assets/journal.html
+AV-015455	add	portal	element	#rail-title	backend/internal/modules/enterpriseexport/portalgen/assets/journal.html
+AV-015456	add	portal	element	#reset-all	backend/internal/modules/enterpriseexport/portalgen/assets/journal.html
+AV-015457	add	portal	element	#resources-title	backend/internal/modules/enterpriseexport/portalgen/assets/journal.html
+AV-015458	add	portal	element	article	backend/internal/modules/enterpriseexport/portalgen/assets/journal.html
+AV-015459	add	portal	element	aside.journal-app	backend/internal/modules/enterpriseexport/portalgen/assets/journal.html
+AV-015460	add	portal	element	aside.journal-rail	backend/internal/modules/enterpriseexport/portalgen/assets/journal.html
+AV-015461	add	portal	element	section.journal-feed	backend/internal/modules/enterpriseexport/portalgen/assets/journal.html
+AV-015462	add	portal	element	section.journal-resources	backend/internal/modules/enterpriseexport/portalgen/assets/journal.html
+AV-015463	add	portal	page	internal/modules/enterpriseexport/portalgen/assets/journal.html	backend/internal/modules/enterpriseexport/portalgen/assets/journal.html
+AV-015464	add	portal	token	--green	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015465	add	portal	token	--line	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015466	add	portal	token	--mint	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css
+AV-015467	add	portal	token	--subtle	backend/internal/modules/enterpriseexport/portalgen/assets/journal.css

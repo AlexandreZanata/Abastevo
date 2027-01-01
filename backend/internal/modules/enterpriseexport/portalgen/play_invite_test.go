@@ -84,6 +84,13 @@ func checkPlayInvites(t *testing.T, pages map[string]string, enabled bool) {
 				}
 			}
 		}
+		if enabled && strings.Contains(body, `content="`+robotsIndexable+`"`) && (path == "forum/index.html" || path == "en/forum/index.html" || path == "es/foro/index.html") {
+			matches := links.FindAllStringSubmatch(body, -1)
+			if len(matches) != 1 || html.UnescapeString(matches[0][1]) != playURL("forum") || !strings.Contains(matches[0][0], `referrerpolicy="no-referrer"`) || !strings.Contains(body, `class="journal-app"`) {
+				t.Fatalf("missing private forum campaign on %s", path)
+			}
+			continue
+		}
 		if family == "" {
 			if strings.Contains(body, "play.google.com") || strings.Contains(body, `class="app-invite"`) {
 				t.Fatalf("unexpected Play promotion on %s", path)

@@ -403,7 +403,7 @@ const GeneratorRevision = "2026-12-30-citable-price-pages"
 
 // allTemplates is the one template source, both parsed and hashed.
 func allTemplates() string {
-	return priceTemplate + priceFleetTemplate() + templates + hubTemplates + localizedTemplates + localizedHubTemplates + stationForumTemplates + forumReadingTemplates + searchEnforcementTemplates + trendTemplate + historyTemplate + inviteTemplate + footerTemplate
+	return journalTemplate + priceTemplate + priceFleetTemplate() + templates + hubTemplates + localizedTemplates + localizedHubTemplates + stationForumTemplates + forumReadingTemplates + searchEnforcementTemplates + trendTemplate + historyTemplate + inviteTemplate + footerTemplate
 }
 
 // GenerationKey identifies every non-data input of a generation: generator
