@@ -414,6 +414,23 @@ view. If no board can be framed even after camera detail, only try an
 enlarged overview when both empty results show the same broken display
 beside multiple fuel captions. Never relax amount validation.
 
+B-BR-PC02-AMBER / BUC-PC02-AMBER. Some vertical amber panels use
+a small raised fourth digit. In a stack of at least three fully named
+products, check matching lamp banks against the original text and the
+existing product association. Only the same unit and cents may qualify.
+Require a separate low decimal mark, aligned large digits, a distinct
+raised glyph and consistent evidence from other displays. Never replace
+an explicitly printed third decimal, resolve a conflict, introduce a fuel
+or switch a grade. Keep payment warnings and require human confirmation.
+
+A failed segment can turn one valid digit into another. If the missing
+thousandth could result from a single dark segment in another digit,
+leave the observed full amount for manual selection. Otherwise the
+verified full price can supply one observation, regardless of how many
+generic crops lost its final digit. A failed shape check leaves ordinary
+recognition unchanged. This check cannot diagnose an already broken
+display from one photograph.
+
 B-BR-PC02-SEGMENTS / BUC-PC02-SEGMENTS. A regular stack of three or
 more named rows can use its illuminated displays directly. Require aligned
 decimal marks, three complete seven-segment digits per accepted amount,

@@ -1593,9 +1593,9 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "bd69b90ee8f2",
+        "change": "845b2d5e96e1",
         "as": "pending",
-        "why": "Android verifies partial divider strokes at price crop boundaries and checks measured baselines for uncertain currency marks. Native iOS remains deferred. Verify equivalent glyph and false-positive protections before adoption."
+        "why": "Android verifies a truncated amber price against raised seven-segment digits and withholds single-segment ambiguities for manual review. Native iOS remains deferred. Validate equivalent Vision evidence, alternatives and review safeguards before adoption."
       }
     },
     "rules-community": {
@@ -4145,6 +4145,13 @@
       "what": "Android verifies partial divider strokes at price crop boundaries and checks measured baselines for uncertain currency marks. Native iOS remains deferred. Verify equivalent glyph and false-positive protections before adoption.",
       "risk": "high",
       "since": "2adc459d1"
+    },
+    {
+      "unit": "rules-price-board",
+      "state": "pending",
+      "what": "Android verifies a truncated amber price against raised seven-segment digits and withholds single-segment ambiguities for manual review. Native iOS remains deferred. Validate equivalent Vision evidence, alternatives and review safeguards before adoption.",
+      "risk": "high",
+      "since": "d123da566"
     },
     {
       "unit": "rules-community",

@@ -13,6 +13,7 @@ import com.anpfuel.data.local.media.BoundedPhotoBitmap
 import com.anpfuel.domain.enterprise.attachment.ReceiptMoneyReading
 import com.anpfuel.domain.enterprise.attachment.ReceiptOriginal
 import com.anpfuel.domain.enterprise.attachment.ReceiptTextLine
+import com.anpfuel.domain.portable.FuelBoardAmber
 import com.anpfuel.domain.portable.FuelBoardDetail
 import com.anpfuel.domain.portable.FuelBoardDetail.Retry
 import com.anpfuel.domain.portable.FuelBoardDotMatrix
@@ -246,7 +247,14 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
                         views, verified?.result ?: views.first(), prefixes, verified?.repeatedSixes.orEmpty()
                     )
                 } else views
-                Analysis(finalViews, tokens, frame, width, height)
+                val checked = if (panel == null && raised.isEmpty()) {
+                    val readingContext = kotlin.coroutines.coroutineContext
+                    FuelBoardAmber.verify(width, height, first, finalViews) { x, y, w, h ->
+                        readingContext.ensureActive()
+                        IntArray(w * h).also { upright.getPixels(it, 0, w, x, y, w, h) }
+                    }
+                } else finalViews
+                Analysis(checked, tokens, frame, width, height)
             } finally { upright.recycle() }
         } finally { recognizer.close() }
     }

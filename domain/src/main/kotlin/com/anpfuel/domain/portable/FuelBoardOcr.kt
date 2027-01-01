@@ -60,7 +60,7 @@ object FuelBoardOcr {
      * Spaces between digits become a comma; a bare 3-digit token becomes
      * D,DD. Only whole-token values near a fuel label survive: matching
      * still requires anchor proximity and the review screen confirms. */
-    private const val MAX_ORPHANS = 5
+    internal const val MAX_ORPHANS = 5
     /** Readings of one photo that may be reconciled together. */
     const val MAX_VIEWS = 4
 
