@@ -316,7 +316,7 @@ theorem never_after_the_national_term (o : Original) (r : Request) (rule : Rule)
     exact ⟨window, sequence, c, by omega, by omega, by omega⟩
 
 /-- Without a named, current and exact rule nothing is admitted: the code has no default. -/
-@[rule "B-BR-FIS-160"]
+@[rule "B-BR-FIS-160" "BR-FIS-009"]
 theorem needs_a_current_reviewed_rule (o : Original) (r : Request) (rule : Rule) (now : Int) (t : String)
     (h : admit o r rule now = .ok t) :
     rule.kind = r.kind ∧ rule.review.named = true ∧ rule.review.reviewed ≤ now ∧ rule.review.from_ ≤ now ∧
@@ -343,7 +343,7 @@ theorem impossible_events_are_refused (o : Original) (r : Request) (rule : Rule)
   simp [admit, this]
 
 /-- A fact that nobody knows refuses the event, and so does an original without its protocol. -/
-@[rule "B-BR-FIS-160" "B-BR-FIS-161" "B-BR-FIS-163"]
+@[rule "B-BR-FIS-160" "B-BR-FIS-161" "B-BR-FIS-163" "BR-FIS-009"]
 theorem unknown_is_refused (o : Original) (r : Request) (rule : Rule) (now : Int) (t : String)
     (h : admit o r rule now = .ok t) :
     o.authorized = .yes ∧ o.protocol = true ∧
@@ -363,7 +363,7 @@ theorem unknown_is_refused (o : Original) (r : Request) (rule : Rule) (now : Int
   · exact s.2
 
 /-- An event is not older than the document or its authorization, nor from the future. -/
-@[rule "B-BR-FIS-161"]
+@[rule "B-BR-FIS-161" "BR-FIS-009"]
 theorem event_time_is_between (o : Original) (r : Request) (rule : Rule) (now : Int) (t : String)
     (h : admit o r rule now = .ok t) :
     o.issued ≤ r.at_ ∧ o.authorizedAt ≤ r.at_ ∧ r.at_ ≤ now ∧ o.issued - 300 ≤ o.authorizedAt := by

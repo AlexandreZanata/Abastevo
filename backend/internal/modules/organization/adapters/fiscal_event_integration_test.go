@@ -54,6 +54,7 @@ func TestFiscalEventCancellation(t *testing.T) {
 	r := eventEnd(event.Cancel)
 	a := c.approve(t, d, r, "")
 	c.stored(t, [3]int{})
+	outside := fiscalFacts(t, c.x.f.Admin, false)
 	if replay, err := c.w.Reserve(ctx, c.p, a, r); err != nil || replay {
 		t.Fatal("reservation", err)
 	}
@@ -120,10 +121,11 @@ func TestFiscalEventCancellation(t *testing.T) {
 	if c.count(t, eventLedger) != ledger || journalSteps(t, c.x, "org_fiscal_nfe_steps", d.id) != invoice {
 		t.Fatal("the event changed the ledger or the invoice")
 	}
+	sameFacts(t, "a cancellation", outside, fiscalFacts(t, c.x.f.Admin, false)) // BR-FIS-011
 	back := c.returned(t, d.sale)
 	second := c.document(t, "55")
 	strange := c.returned(t, second.sale)
-	ledger = c.count(t, eventLedger)
+	ledger, outside = c.count(t, eventLedger), fiscalFacts(t, c.x.f.Admin, false)
 	if _, _, err := link(id, strange); !errors.Is(err, app.ErrConflict) {
 		t.Fatal("the return of another sale was linked", err)
 	}
@@ -140,6 +142,7 @@ func TestFiscalEventCancellation(t *testing.T) {
 	if c.count(t, eventLedger) != ledger || c.count(t, "SELECT count(*) FROM org_fiscal_event_returns WHERE org_id=$1") != 1 || journalAudits(t, c.x, "fiscal.event.return_linked") != 1 {
 		t.Fatal("the link moved money, stock or wrote twice")
 	}
+	sameFacts(t, "a link to the return", outside, fiscalFacts(t, c.x.f.Admin, false))
 	if sends, lookups := c.authority.calls(); sends != 1 || lookups != 0 {
 		t.Fatal("unexpected traffic", sends, lookups)
 	}
@@ -152,19 +155,39 @@ func (c *eventCase) returned(t *testing.T, sale string) string {
 	return id
 }
 
-// B-BR-FIS-219. A lost reply never leads to another submission.
+// B-BR-FIS-219 and 221. A lost reply never leads to another submission, and
+// the return waits for the registration.
 func TestFiscalEventLostReply(t *testing.T) {
 	c := newEventCase(t)
 	ctx, d := t.Context(), c.document(t, "55")
 	id := c.reserve(t, d, eventEnd(event.Cancel), "")
+	// BR-FIS-009. The sale is already returned, but an event has no effect
+	// before the authority registers it: not reserved, signed or unanswered.
+	back := fiscal.EventReturn{CommandID: onboardingID(t), OperationID: id, EntryID: c.returned(t, d.sale)}
+	early := func(stage dispatch.State) {
+		t.Helper()
+		if replay, err := c.w.LinkReturn(ctx, c.p, back); replay || !errors.Is(err, app.ErrConflict) {
+			t.Error("the return was linked to an event in", stage, err)
+		}
+		if code := journalSQL(t, c.w.Store.Pool, c.p, `INSERT INTO org_fiscal_event_returns(org_id,operation_id,actor_membership_id,event_operation_id,event_revision,event_stage,event_checks,entry_id)
+			SELECT org_id,operation_id,actor_membership_id,operation_id,revision,stage,checks,$2::uuid FROM org_fiscal_event_steps WHERE operation_id=$1::uuid ORDER BY revision DESC LIMIT 1`, id, back.EntryID); code != "23514" {
+			t.Errorf("the database linked an event in %s: %q", stage, code)
+		}
+	}
+	early(dispatch.Reserved)
 	c.progress(t, c.w, id, dispatch.Signed)
+	early(dispatch.Signed)
 	c.authority.set("", true, false)
 	got := c.progress(t, c.w, id, dispatch.Uncertain)
 	if got.Checks != 0 || c.progress(t, c.other, id, dispatch.Uncertain) != got {
 		t.Fatal("looked up too early", got)
 	}
+	early(dispatch.Uncertain)
 	ageEvent(t, c.x, id)
 	got = c.progress(t, c.other, id, dispatch.Matched)
+	if replay, err := c.w.LinkReturn(ctx, c.p, back); replay || err != nil {
+		t.Fatal("the registered event was not linked", err)
+	}
 	if sends, lookups := c.authority.calls(); got.Checks != 1 || sends != 1 || lookups != 1 {
 		t.Fatal("the lookup did not resolve the lost reply", got, sends, lookups)
 	}
@@ -278,7 +301,9 @@ func TestFiscalEventRefusalAndSuccessor(t *testing.T) {
 func TestFiscalEventLetters(t *testing.T) {
 	c := newEventCase(t)
 	ctx, d := t.Context(), c.document(t, "55")
+	outside := fiscalFacts(t, c.x.f.Admin, false)
 	first := c.register(t, d, eventLetter(1, eventLetterField), "")
+	sameFacts(t, "a letter", outside, fiscalFacts(t, c.x.f.Admin, false)) // BR-FIS-011
 	for name, bad := range map[string]struct {
 		r    fiscal.EventRequest
 		want error
@@ -375,6 +400,7 @@ func TestFiscalEventRetail(t *testing.T) {
 	}
 	refused("a substitute for an ordinary cancellation", eventEnd(event.Cancel))
 	c.facts = reviewed
+	outside := fiscalFacts(t, c.x.f.Admin, false)
 	id := c.reserve(t, d, r, "")
 	c.retail(nil)
 	if _, err := c.w.Preview(ctx, c.p, fiscal.EventApproval{DocumentID: d.id}, eventEnd(event.Cancel)); !errors.Is(err, app.ErrConflict) {
@@ -383,6 +409,7 @@ func TestFiscalEventRetail(t *testing.T) {
 	c.retail(&substitute)
 	c.progress(t, c.w, id, dispatch.Signed)
 	c.progress(t, c.w, id, dispatch.Matched)
+	sameFacts(t, "a substitution", outside, fiscalFacts(t, c.x.f.Admin, false)) // BR-FIS-011
 	if c.count(t, "SELECT count(DISTINCT lot_no) FROM org_fiscal_event_jobs WHERE org_id=$1 AND model='65'") != 2 {
 		t.Fatal("event lots repeated")
 	}
@@ -406,7 +433,10 @@ func TestFiscalEventAuthority(t *testing.T) {
 			r.At = r.At.Add(time.Hour)
 		},
 		"other leaf": func(w *fiscal.EventWorker, _ *fiscal.EventApproval, _ *fiscal.EventRequest) {
-			w.LeafDER = nfeTestLeafDER()
+			// It works today, so only the review can refuse it.
+			if w.LeafDER = renewedLeaf(eventTestIdentity()); !nfe.CompatibleLeaf55(w.LeafDER, time.Now()) {
+				t.Fatal("the renewed certificate must be usable")
+			}
 		},
 		"closed gate": func(w *fiscal.EventWorker, _ *fiscal.EventApproval, _ *fiscal.EventRequest) { w.Gate = nfe.EventGate{} },
 		"no policy":   func(w *fiscal.EventWorker, _ *fiscal.EventApproval, _ *fiscal.EventRequest) { w.Policy = nil },

@@ -796,4 +796,23 @@ func fiscalJournalNFeOutcomes(t *testing.T, model string) {
 		series[0].Unused != unused || series[0].Open != inFlight || series[0].UnusedNumbers[0] != 7 {
 		t.Fatal("number report", series, err)
 	}
+
+	// BR-FIS-005. A signed document that an operator abandoned keeps its
+	// number, so the next sale takes the following one.
+	next := func(number int, lot int64) nfeCommand {
+		t.Helper()
+		in := goodsAt(t, x, model, c.in.EntityID, c.in.EstablishmentID)
+		in["number"] = number
+		return nfeApproval(t, x, in, lot)
+	}
+	dropped := next(10, 45)
+	nfeReserve(t, w, p, dropped)
+	nfeProgress(t, w, p, dropped.a.OperationID, dispatch.Signed)
+	if got, err := w.Abandon(ctx, p, journalCommand(t, dropped.a.OperationID, "operator_request", 3)); err != nil || got.Stage != dispatch.Abandoned {
+		t.Fatal("abandon", got, err)
+	}
+	if _, err := next(10, 46).reserve(ctx, w, p); !errors.Is(err, app.ErrConflict) {
+		t.Fatal("abandoned number reused", err)
+	}
+	nfeReserve(t, w, p, next(11, 46))
 }

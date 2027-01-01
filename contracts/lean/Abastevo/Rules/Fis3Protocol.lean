@@ -151,7 +151,7 @@ theorem archived_facts {r : Reply} {p : Protocol} (h : r.archived = some p) :
 
 /-- Only 100, 120 and 150 authorize a document, and the outer code must agree: 104 on a submission, 100 or the same
 code on a lookup. A denial, a cancellation or a new code leaves no evidence. -/
-@[rule "B-BR-FIS-102" "B-BR-FIS-038"]
+@[rule "B-BR-FIS-102" "B-BR-FIS-038" "BR-FIS-007"]
 theorem only_three_codes_authorize (r : Reply) (p : Protocol) (h : r.archived = some p) :
     (p.status = "100" ∨ p.status = "120" ∨ p.status = "150") ∧ get r.inner "cStat" = p.status ∧
       (r.lookup = false → get r.top "cStat" = "104") ∧
@@ -453,7 +453,7 @@ theorem not_found_has_no_protocol (r : Reply) (h : r.read = .missing) :
 
 /-- An archived reply is about this sale and nothing else: its key, the digest of its signature, Mato Grosso, the test
 environment, a number of 15 or 17 digits, and an independent review that agreed. -/
-@[rule "B-BR-FIS-038"]
+@[rule "B-BR-FIS-038" "BR-FIS-007"]
 theorem the_evidence_is_about_this_sale (r : Reply) (p : Protocol) (h : r.archived = some p) :
     get r.inner "chNFe" = "KEY" ∧ get r.inner "digVal" = "DIGEST" ∧ get r.top "cUF" = "51" ∧ get r.top "tpAmb" = "2" ∧
       (p.number.length = 15 ∨ p.number.length = 17) ∧ (r.id = "" ∨ r.id = "ID" ++ p.number) ∧

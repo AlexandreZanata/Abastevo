@@ -174,7 +174,7 @@ theorem refused_only (a : Answer) (h : a.meaning = some .refused) : a.status ∈
   · cases h
 
 /-- Only an ordinary registration with its own new protocol, accepted by the policy, has an effect. -/
-@[rule "B-BR-FIS-166" "B-BR-FIS-219"]
+@[rule "B-BR-FIS-166" "B-BR-FIS-219" "BR-FIS-009"]
 theorem only_a_registration_matches (a : Answer) (h : event a = .matched) :
     a.status = 135 ∧ a.number = .new ∧ a.key = true ∧ a.approved = true ∧ (a.lot = true ∨ a.lookup = true) := by
   unfold event at h
