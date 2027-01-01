@@ -239,7 +239,7 @@ func TestFindingSettingsAreReadAndSavedOverTheirRevision(t *testing.T) {
 		t.Fatal("the limits in use before any change", first)
 	}
 	limits := first["limits"].(map[string]any)
-	if window := limits["duplicate_window_minutes"].(map[string]any); window["min"] != float64(5) || window["max"] != float64(1440) || len(limits) != 10 {
+	if window := limits["duplicate_window_minutes"].(map[string]any); window["min"] != float64(5) || window["max"] != float64(1440) || limits["min_sample_intervals"] == nil || limits["missing_reading_days"] == nil || len(limits) != 11 {
 		t.Fatal("accepted ranges", limits)
 	}
 	save := func(revision any, window int, types []string) map[string]any {
