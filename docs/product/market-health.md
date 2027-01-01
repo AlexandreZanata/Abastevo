@@ -33,7 +33,8 @@ source rows, credentials, local paths or arbitrary server responses.
   municipality of the repository's IBGE table, the 27 UFs and Brazil, and
   nothing else. `release.py` holds the rule for the scheduled check and for the
   edition that a person prepares. A new municipality enters with its IBGE code
-  in that table first.
+  in that table first. From then on a month whose files do not have it yet is
+  refused as `incomplete-output`, the serving month in a forced check too.
 - **B-BR-MARKET-HEALTH-05 — The same sources give the same edition.** A forced
   run over the serving month and sources must produce the content that is being
   served, byte by byte before compression. Another content means that the reader,
