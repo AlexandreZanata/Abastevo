@@ -30,7 +30,9 @@ function init(card: HTMLElement) {
   const select = tools.querySelector('select')!;
   const options = new Map([...select.options].map(option => [option.value, option]));
   const reset = tools.querySelector('button')!;
-  const hint = tools.querySelector('span')!;
+  const hint = tools.querySelector<HTMLElement>('.mf-hint')!;
+  const compact = tools.querySelector('.mf-choice span')!;
+  const desktop = matchMedia('(width > 57rem)');
   const title = card.querySelector('.mf-title span')!;
   const total = card.querySelector('.mf-total strong')!;
   const change = card.querySelector<HTMLElement>('.mf-total span')!;
@@ -51,6 +53,7 @@ function init(card: HTMLElement) {
     preview();
     if (current === id || !options.has(id)) return;
     current = select.value = id;
+    compact.textContent = id === 'BR' ? options.get(id)!.text : id;
     const data = options.get(id)!.dataset;
     title.textContent = data.title!;
     total.textContent = data.total!;
@@ -75,6 +78,10 @@ function init(card: HTMLElement) {
     }
   }
 
+  // A browser can restore the native form after module evaluation on reload.
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted && desktop.matches) select.value = current;
+  });
   select.value = current;
   select.addEventListener('change', () => choose(select.value));
   reset.addEventListener('click', () => {

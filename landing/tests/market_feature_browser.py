@@ -75,6 +75,11 @@ def check_homepage(browser, origin):
         select = page.get_by_label("Brasil ou estado")
         pin = page.locator(".mf-pin")
         check(page, "BR")
+        if width > 912:
+            expect(page.locator(".mf-choice")).to_contain_text("Brasil")
+            expect(page.locator(".mf-click")).to_be_visible()
+            expect(page.locator(".mf-tools button")).to_be_hidden()
+            panel_height = page.locator(".mf-panel").bounding_box()["height"]
         expect(pin).to_be_hidden()
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         # Collect points from the marker, then use actual hit testing and pointer
@@ -83,6 +88,11 @@ def check_homepage(browser, origin):
         for code in mesh["paths"]:
             select.select_option(code)
             check(page, code)
+            if width > 912:
+                expect(page.locator(".mf-choice")).to_contain_text(code)
+                expect(page.locator(".mf-click")).to_be_hidden()
+                expect(page.locator(".mf-tools button")).to_be_visible()
+                assert page.locator(".mf-panel").bounding_box()["height"] == panel_height
             expect(page.locator(".mf-selected")).to_have_attribute(
                 "href", "#mf-" + code
             )
@@ -150,6 +160,11 @@ def check_homepage(browser, origin):
         assert not [
             path for path in requests if path.startswith("/v1/") or "market" in path
         ], requests
+        if width > 912:
+            page.reload()
+            expect(select).to_have_value("BR")
+            check(page, "BR")
+            expect(pin).to_be_hidden()
         page.close()
 
     interact(1440, 900)

@@ -14755,3 +14755,24 @@ AV-014475	add	landing	token	--light	landing/static/assets/styles.css
 AV-014476	add	landing	token	--shade	landing/static/assets/styles.css
 AV-014477	add	landing	token	--symbol	landing/static/assets/styles.css
 AV-014478	add	landing	token	--tint	landing/static/assets/styles.css
+AV-014479	add	landing	css	.market-feature .mf-copy	landing/static/assets/market-feature.css
+AV-014480	add	landing	css	.market-feature .mf-df	landing/static/assets/market-feature.css
+AV-014481	add	landing	css	.market-feature .mf-panel	landing/static/assets/market-feature.css
+AV-014482	add	landing	css	.market-feature .mf-stage	landing/static/assets/market-feature.css
+AV-014483	add	landing	css	.market-feature .mf-tools .mf-choice	landing/static/assets/market-feature.css
+AV-014484	add	landing	css	.market-feature .mf-tools select	landing/static/assets/market-feature.css
+AV-014485	add	landing	css	.mf-choice svg:last-child	landing/static/assets/market-feature.css
+AV-014486	add	landing	css	.mf-panel .mf-source	landing/static/assets/market-feature.css
+AV-014487	add	landing	css	.mf-panel .mf-title	landing/static/assets/market-feature.css
+AV-014488	add	landing	css	.mf-panel .mf-tools:not([hidden])	landing/static/assets/market-feature.css
+AV-014489	add	landing	css	.mf-panel .mf-total	landing/static/assets/market-feature.css
+AV-014490	add	landing	css	.mf-panel .mf-total [data-direction=none]	landing/static/assets/market-feature.css
+AV-014491	add	landing	css	.mf-panel .mf-total b	landing/static/assets/market-feature.css
+AV-014492	add	landing	css	.mf-panel .mf-total strong	landing/static/assets/market-feature.css
+AV-014493	add	landing	css	.mf-panel > [aria-live]	landing/static/assets/market-feature.css
+AV-014494	add	landing	css	.mf-tools .mf-hint	landing/static/assets/market-feature.css
+AV-014495	add	landing	css	.mf-tools .mf-hint .mf-click	landing/static/assets/market-feature.css
+AV-014496	add	landing	css	.mf-tools .mf-hint .mf-wide	landing/static/assets/market-feature.css
+AV-014497	add	landing	css	.mf-tools select:focus-visible ~ .mf-choice	landing/static/assets/market-feature.css
+AV-014498	add	landing	css	.mf-tools select:is(:hover,:focus-visible) ~ .mf-choice	landing/static/assets/market-feature.css
+AV-014499	add	landing	css	.mf-tools:has(button:not([hidden])) .mf-choice svg:first-child	landing/static/assets/market-feature.css

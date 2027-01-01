@@ -99,8 +99,13 @@ export function marketFeature({ places, month, meta, children }, arrow, locale) 
         </div>
         <div class="mf-tools" hidden>
           <select aria-label="Brasil ou estado">${options.join('')}</select>
-          <span><span class="mf-wide">Selecione um estado no mapa</span><span class="mf-short">Toque no mapa</span></span>
+          <span class="mf-hint"><span class="mf-click" hidden><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 2v17l4-4 4 7 3-2-4-7 6-1Z"/></svg>Clique em um estado</span><span class="mf-wide">Selecione um estado no mapa</span><span class="mf-short">Toque no mapa</span></span>
           <button type="button" hidden>Ver Brasil</button>
+          <div class="mf-choice" aria-hidden="true" hidden>
+            <svg viewBox="0 0 32 24" width="28" height="21"><rect width="32" height="24" rx="10" fill="#009739"/><path d="M2 12 16 3 30 12 16 21Z" fill="#ffdf00"/><circle cx="16" cy="12" r="5.6" fill="#012776"/><path d="M11 10Q16 9 21 14" fill="none" stroke="white"/></svg>
+            <span>Brasil</span>
+            <svg width="16" height="16" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
         </div>
       </div>
     </div>
