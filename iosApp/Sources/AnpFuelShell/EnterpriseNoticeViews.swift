@@ -157,12 +157,17 @@ enum EnterpriseNoticeLabels {
     static func title(_ subject: EnterpriseNoticeSubject) -> String {
         switch subject {
         case .closure: return String(localized: "android.enterprise_notices_closure_title")
+        case .suspension: return String(localized: "android.enterprise_notices_suspension_title")
+        case .invitationLocked: return String(localized: "android.enterprise_notices_invitation_title")
         case .reimbursement: return String(localized: "android.enterprise_notices_reimbursement_title")
         case .advance: return String(localized: "android.enterprise_notices_advance_title")
         case .delegation: return String(localized: "android.enterprise_notices_delegation_title")
         case .decision(_, let isRejected):
             return isRejected ? String(localized: "android.enterprise_notices_rejected_title") : String(localized: "android.enterprise_notices_returned_title")
         case .findings: return String(localized: "android.enterprise_notices_findings_title")
+        case .fleet(.tenureEnded, _): return String(localized: "android.enterprise_notices_tenure_title")
+        case .fleet(.serviceOverdue, _): return String(localized: "android.enterprise_notices_service_title")
+        case .fleet(.readingMissing, _): return String(localized: "android.enterprise_notices_reading_title")
         case .prices: return String(localized: "android.enterprise_notices_prices_title")
         case .other: return String(localized: "android.enterprise_notices_other_title")
         }
@@ -171,6 +176,10 @@ enum EnterpriseNoticeLabels {
     static func sentence(_ subject: EnterpriseNoticeSubject) -> String {
         switch subject {
         case .closure(let day): return fill(String(localized: "android.enterprise_notices_closure"), EnterpriseLabels.day(day))
+        case .suspension(let reason, let isEnded):
+            return isEnded ? String(localized: "android.enterprise_notices_reactivated")
+                           : fill(String(localized: "android.enterprise_notices_suspended"), EnterpriseStatusLabels.reason(reason))
+        case .invitationLocked: return String(localized: "android.enterprise_notices_invitation")
         case .reimbursement(let isReversed):
             return isReversed ? String(localized: "android.enterprise_notices_reimbursement_reversed")
                               : String(localized: "android.enterprise_notices_reimbursement_paid")
@@ -180,6 +189,9 @@ enum EnterpriseNoticeLabels {
                                 : String(localized: "android.enterprise_notices_delegation_given"), EnterpriseCoordinator.roleLabel(role))
         case .decision(let record, let isRejected): return decision(record, isRejected: isRejected)
         case .findings(let count): return fill(String(localized: "android.enterprise_notices_findings"), String(count))
+        case .fleet(.tenureEnded, let count): return fill(String(localized: "android.enterprise_notices_tenure"), String(count))
+        case .fleet(.serviceOverdue, let count): return fill(String(localized: "android.enterprise_notices_service"), String(count))
+        case .fleet(.readingMissing, let count): return fill(String(localized: "android.enterprise_notices_reading"), String(count))
         case .prices(let rose, let day):
             return fill(rose ? String(localized: "android.enterprise_notices_prices_up") : String(localized: "android.enterprise_notices_prices_down"),
                         EnterpriseLabels.day(day))

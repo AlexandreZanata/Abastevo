@@ -46,6 +46,17 @@
     <string name="enterprise_notices_prices_title">Цены ANP</string>
     <string name="enterprise_notices_prices_up">Отслеживаемая цена выросла в исследовании ANP, завершённом %1$s.</string>
     <string name="enterprise_notices_prices_down">Отслеживаемая цена снизилась в исследовании ANP, завершённом %1$s.</string>
+    <string name="enterprise_notices_suspension_title">Приостановка компании</string>
+    <string name="enterprise_notices_suspended">Abastevo приостановил работу компании. %1$s.</string>
+    <string name="enterprise_notices_reactivated">Приостановка работы компании закончилась.</string>
+    <string name="enterprise_notices_invitation_title">Приглашение отменено</string>
+    <string name="enterprise_notices_invitation">Отправленное вами приглашение отменено после пяти неверных кодов. Если человеку всё ещё нужен доступ, отправьте новое в панели компании.</string>
+    <string name="enterprise_notices_tenure_title">Транспорт третьих лиц</string>
+    <string name="enterprise_notices_tenure">Транспорт или оборудование третьих лиц, у которых наступил плановый срок окончания: %1$s. Проверьте в панели компании.</string>
+    <string name="enterprise_notices_service_title">Просроченное обслуживание</string>
+    <string name="enterprise_notices_service">Просроченные плановые работы по обслуживанию: %1$s. Проверьте в панели компании.</string>
+    <string name="enterprise_notices_reading_title">Нет показаний счётчика</string>
+    <string name="enterprise_notices_reading">Планы обслуживания транспорта без показаний счётчика дольше срока компании: %1$s. Проверьте в панели компании.</string>
     <string name="enterprise_notices_other_title">Уведомление компании</string>
     <string name="enterprise_notices_other">Эта версия приложения ещё не знает такого уведомления. Обновите приложение или откройте панель компании.</string>
 </resources>

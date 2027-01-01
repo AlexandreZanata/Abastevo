@@ -1017,6 +1017,14 @@ private fun EnterpriseOrganizationStatus.title() = when (state) {
     EnterpriseOrganizationState.ACTIVE -> R.string.enterprise_context_confirmed
 }
 
+internal fun EnterpriseSuspensionReason.label(): Int = when (this) {
+    EnterpriseSuspensionReason.BILLING -> R.string.enterprise_context_reason_billing
+    EnterpriseSuspensionReason.SECURITY -> R.string.enterprise_context_reason_security
+    EnterpriseSuspensionReason.TERMS -> R.string.enterprise_context_reason_terms
+    EnterpriseSuspensionReason.LEGAL -> R.string.enterprise_context_reason_legal
+    EnterpriseSuspensionReason.OWNER_REQUEST -> R.string.enterprise_context_reason_owner
+}
+
 /** SCR-ORG-12. Keep the compact warning in the header and the details scrollable at large font scales. */
 @Composable
 private fun OrganizationNotice(status: EnterpriseOrganizationStatus) {
@@ -1025,15 +1033,7 @@ private fun OrganizationNotice(status: EnterpriseOrganizationStatus) {
         DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(locale).withZone(ZoneId.systemDefault())
             .format(status.observedAt)
     }
-    status.reason?.let { reason ->
-        Text(stringResource(when (reason) {
-            EnterpriseSuspensionReason.BILLING -> R.string.enterprise_context_reason_billing
-            EnterpriseSuspensionReason.SECURITY -> R.string.enterprise_context_reason_security
-            EnterpriseSuspensionReason.TERMS -> R.string.enterprise_context_reason_terms
-            EnterpriseSuspensionReason.LEGAL -> R.string.enterprise_context_reason_legal
-            EnterpriseSuspensionReason.OWNER_REQUEST -> R.string.enterprise_context_reason_owner
-        }))
-    }
+    status.reason?.let { Text(stringResource(it.label())) }
     if (status.state == EnterpriseOrganizationState.SUSPENDED) Text(stringResource(R.string.enterprise_context_finish))
     Text(stringResource(R.string.enterprise_context_pending_help))
     Text(stringResource(R.string.enterprise_context_checked, date), style = MaterialTheme.typography.bodySmall)

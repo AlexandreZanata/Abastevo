@@ -6,10 +6,13 @@ import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.data.enterprise.notice.EnterpriseNoticeHttpGateway
 import com.anpfuel.domain.enterprise.EnterprisePartition
+import com.anpfuel.domain.enterprise.EnterpriseSuspensionReason
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Advance
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Decision
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Delegation
+import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Fleet
+import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Suspension
 import com.anpfuel.domain.portable.PortableAuth
 import io.mockk.every
 import io.mockk.mockk
@@ -102,6 +105,12 @@ class EnterpriseNoticeHttpGatewayTest {
             Triple("find.finding.raised", params("count" to "9999999999"), CompanyNoticeSubject.Findings(9_999_999_999)),
             Triple("data.watch.changed", params("change" to "DECREASE", "source" to "ANP", "survey_end" to "2026-12-12"),
                 CompanyNoticeSubject.PriceSeries(rose = false, surveyEnd = LocalDate.parse("2026-12-12"))),
+            Triple("org.lifecycle.suspension_changed", params("change" to "SUSPENDED", "reason" to "BILLING"), Suspension(EnterpriseSuspensionReason.BILLING, ended = false)),
+            Triple("org.lifecycle.suspension_changed", params("change" to "REACTIVATED", "reason" to "OWNER_REQUEST"), Suspension(EnterpriseSuspensionReason.OWNER_REQUEST, ended = true)),
+            Triple("idn.invitation.locked", params(), CompanyNoticeSubject.InvitationLocked),
+            Triple("fleet.tenure.ended", params("count" to "1"), Fleet(Fleet.Need.TENURE_ENDED, 1)),
+            Triple("maint.service.overdue", params("count" to "7"), Fleet(Fleet.Need.SERVICE_OVERDUE, 7)),
+            Triple("maint.reading.missing", params("count" to "3"), Fleet(Fleet.Need.READING_MISSING, 3)),
             Triple("report.export.ready", params("format" to "CSV"), CompanyNoticeSubject.Other),
         )
         val all = page(*cases.mapIndexed { n, (kind, values, _) -> notice(40 + n, kind, values) }.toTypedArray())
@@ -118,6 +127,11 @@ class EnterpriseNoticeHttpGatewayTest {
             "owner role" to page(notice(kind = "auth.delegation.changed", params = params("change" to "GIVEN", "role" to "OWNER"))),
             "approved record" to page(notice(kind = "appr.record.decided", params = params("record" to "TRIP", "outcome" to "APPROVED"))),
             "reason in the notice" to page(notice(kind = "appr.record.decided", params = params("record" to "TRIP", "outcome" to "RETURNED", "reason" to "text"))),
+            "unknown suspension" to page(notice(kind = "org.lifecycle.suspension_changed", params = params("change" to "CLOSED", "reason" to "BILLING"))),
+            "unknown suspension reason" to page(notice(kind = "org.lifecycle.suspension_changed", params = params("change" to "SUSPENDED", "reason" to "OTHER"))),
+            "person of an invitation" to page(notice(kind = "idn.invitation.locked", params = params("person" to "x"))),
+            "no service" to page(notice(kind = "maint.service.overdue", params = params("count" to "0"))),
+            "supplier of a tenure" to page(notice(kind = "fleet.tenure.ended", params = params("count" to "1", "supplier" to "x"))),
             "zero findings" to page(notice(kind = "find.finding.raised", params = params("count" to "0"))),
             "other source" to page(notice(kind = "data.watch.changed", params = params("change" to "INCREASE", "source" to "OTHER", "survey_end" to "2026-12-12"))),
             "impossible day" to page(notice(kind = "org.lifecycle.closure_requested", params = params("closes_on" to "2026-02-30"))),

@@ -46,6 +46,17 @@
     <string name="enterprise_notices_prices_title">ANP 价格</string>
     <string name="enterprise_notices_prices_up">在%1$s结束的 ANP 调查中，你关注的价格上涨了。</string>
     <string name="enterprise_notices_prices_down">在%1$s结束的 ANP 调查中，你关注的价格下降了。</string>
+    <string name="enterprise_notices_suspension_title">公司暂停</string>
+    <string name="enterprise_notices_suspended">Abastevo 已暂停该公司。%1$s。</string>
+    <string name="enterprise_notices_reactivated">公司的暂停已结束。</string>
+    <string name="enterprise_notices_invitation_title">邀请已取消</string>
+    <string name="enterprise_notices_invitation">你发出的一份邀请因五次输入错误代码而被取消。如果对方仍需要访问权限，请在公司面板中重新发送邀请。</string>
+    <string name="enterprise_notices_tenure_title">第三方车辆</string>
+    <string name="enterprise_notices_tenure">已到预计结束日期的第三方车辆或设备：%1$s。请在公司面板中查看。</string>
+    <string name="enterprise_notices_service_title">保养逾期</string>
+    <string name="enterprise_notices_service">已逾期的预防性保养：%1$s。请在公司面板中查看。</string>
+    <string name="enterprise_notices_reading_title">车辆缺少读数</string>
+    <string name="enterprise_notices_reading">依赖车辆计量表、但超过公司期限仍没有读数的保养计划：%1$s。请在公司面板中查看。</string>
     <string name="enterprise_notices_other_title">公司通知</string>
     <string name="enterprise_notices_other">此版本的应用还不认识这条通知。请更新应用或打开公司面板。</string>
 </resources>
