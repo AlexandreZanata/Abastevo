@@ -811,5 +811,21 @@ class PortalFrameTest(unittest.TestCase):
                 self.assertEqual([], alone)
 
 
+
+class EvExistingAccountingTest(unittest.TestCase):
+    """B-BR-MAP28-06: the EV journey writes no new money or restriction gate."""
+
+    def test_ev_journey_reuses_existing_accounting_without_new_restrictions(self):
+        files = {
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/EvTripSection.kt": code(ROOT / "app/src/main/kotlin/com/anpfuel/app/ui/map/EvTripSection.kt"),
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/EvTripViewModel.kt": code(ROOT / "app/src/main/kotlin/com/anpfuel/app/ui/map/EvTripViewModel.kt"),
+            "application/src/main/kotlin/com/anpfuel/application/usecase/ev/PlanEvTripUseCase.kt": code(ROOT / "application/src/main/kotlin/com/anpfuel/application/usecase/ev/PlanEvTripUseCase.kt"),
+        }
+        forbidden = re.compile(r"\b(?:Premium|Entitlement|Entitlements|Subscription|Checkout|Billing|Payment|Paywall|Coins|PrivacyGate)\w*\b")
+        for name, text in files.items():
+            self.assertIsNone(forbidden.search(text), name)
+        self.assertIn("HomeChargingAction(", files["app/src/main/kotlin/com/anpfuel/app/ui/map/EvTripSection.kt"])
+        self.assertIn("EvChargingPlanRules", files["application/src/main/kotlin/com/anpfuel/application/usecase/ev/PlanEvTripUseCase.kt"])
+
 if __name__ == "__main__":
     unittest.main()
