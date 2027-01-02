@@ -94,7 +94,7 @@ type FindingLimit struct {
 // Limits lists every threshold under its contract name.
 func (s FindingSettings) Limits() []FindingLimit {
 	return []FindingLimit{
-		{"duplicate_window_minutes", int64(s.DuplicateWindowMinutes), 5, 1440},
+		{"duplicate_window_minutes", int64(s.DuplicateWindowMinutes), 5, 240},
 		{"max_speed_kmh", int64(s.MaxSpeedKmh), 80, 200},
 		{"tank_tolerance_percent", int64(s.TankTolerancePercent), 0, 20},
 		{"outlier_threshold_percent", int64(s.OutlierThresholdPercent), 10, 50},

@@ -112,7 +112,7 @@ theorem a_finding_is_answered_by_another_person_in_writing (s : State) (author a
 def shownCases : Array Json :=
   let one (values : List Int) := vector (toJson values)
     (Json.arr ((shown values).map fun (n, v, a, b) => toJson [n, toString v, toString a, toString b]).toArray)
-  #[one defaults, one [5, 80, 0, 10, 0, 0, 1, 0, 0], one [1440, 200, 20, 50, 5, 7, 30, 50000, 90],
+  #[one defaults, one [5, 80, 0, 10, 0, 0, 1, 0, 0], one [240, 200, 20, 50, 5, 7, 30, 50000, 90],
     one [1, 2, 3, 4, 5, 6, 7, 8, 9]]
 
 def typeCases : Array Json :=

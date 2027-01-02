@@ -267,7 +267,7 @@ func TestFindingSettingsAreReadAndSavedOverTheirRevision(t *testing.T) {
 		t.Fatal("the limits in use before any change", first)
 	}
 	limits := first["limits"].(map[string]any)
-	if window := limits["duplicate_window_minutes"].(map[string]any); window["min"] != float64(5) || window["max"] != float64(1440) || limits["min_sample_intervals"] == nil || limits["missing_reading_days"] == nil || len(limits) != 11 {
+	if window := limits["duplicate_window_minutes"].(map[string]any); window["min"] != float64(5) || window["max"] != float64(240) || limits["min_sample_intervals"] == nil || limits["missing_reading_days"] == nil || len(limits) != 11 {
 		t.Fatal("accepted ranges", limits)
 	}
 	save := func(revision any, window int, types []string) map[string]any {
@@ -279,6 +279,7 @@ func TestFindingSettingsAreReadAndSavedOverTheirRevision(t *testing.T) {
 		return body
 	}
 	x.post(t, "/intelligence/settings/save", save(nil, 4, []string{"FT-001"}), 422, "VALIDATION_FAILED")
+	x.post(t, "/intelligence/settings/save", save(nil, 241, []string{"FT-001"}), 422, "VALIDATION_FAILED")
 	x.post(t, "/intelligence/settings/save", save(nil, 60, []string{"FT-009"}), 422, "VALIDATION_FAILED")
 	x.post(t, "/intelligence/settings/save", save(nil, 60, []string{"FT-001", "FT-001"}), 422, "VALIDATION_FAILED")
 	x.post(t, "/intelligence/settings/save", save(nil, 60, []string{"FT-001", "FT-004"}), 200, "")

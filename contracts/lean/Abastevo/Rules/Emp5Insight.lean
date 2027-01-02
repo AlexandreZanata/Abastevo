@@ -45,7 +45,7 @@ theorem an_amount_is_given_only_for_a_like_reference (c : Comparison) :
 
 /-- The nine thresholds with the least and the greatest value, in the order of `FindingSettings.Limits`. -/
 def limits : List (String × Int × Int) :=
-  [("duplicate_window_minutes", 5, 1440), ("max_speed_kmh", 80, 200), ("tank_tolerance_percent", 0, 20),
+  [("duplicate_window_minutes", 5, 240), ("max_speed_kmh", 80, 200), ("tank_tolerance_percent", 0, 20),
     ("outlier_threshold_percent", 10, 50), ("doc_quantity_tolerance_percent", 0, 5), ("doc_date_tolerance_days", 0, 7),
     ("price_threshold_percent", 1, 30), ("price_min_diff_cents", 0, 50000), ("late_entry_days", 0, 90)]
 
